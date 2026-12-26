@@ -32,7 +32,7 @@ import com.tuvin.pixelautomations.ui.reachable
 /** What there is to say about the car, in both designs. */
 object CarWords {
     val aTap get() = t("A tap on the car's screen runs a shortcut at once. One that sends a message asks first. Switching the car off may end one that is still running.")
-    val voice get() = t("In the car, asking by voice may work too, with the assistant in English: “Play Good Night on Cuelet”.")
+    val voice get() = t("In the car, asking by voice may work too, with the assistant in English: “Play Good Night on Cuelet”. A shortcut that sends a message then runs without asking, if you say its exact name.")
     val hidden get() = t("Android Auto hides apps that don't come from the Play Store until you allow them.")
     val steps get() = listOf(
         t("Open Android Auto's settings with the button below."),

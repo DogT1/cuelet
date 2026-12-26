@@ -14,10 +14,11 @@ which was never released by itself: most of all the new look, and that a tap on 
   each step. It comes by itself when you first open the app and nothing is there yet. Later it's at the top of Settings,
   under **How to Use Cuelet**.
 - **Your shortcuts in Android Auto.** The car's screen lists them, and a tap runs one. One that sends a message asks
-  first. Those that need you at the phone aren't shown, for example with **Choose from Menu**. Switch it on in Settings,
-  under **Android Auto**. The page there says what to do once in Android Auto itself, which hides apps that don't come
-  from the Play Store until you allow "Unknown sources". This is built from Google's documentation. It hasn't been tried
-  in a real car yet, and neither has asking for a shortcut by voice there ("Play Good Night on Cuelet").
+  first, but not if you ask for it by voice with its exact name. Those that need you at the phone aren't shown, for
+  example with **Choose from Menu**. Switch it on in Settings, under **Android Auto**. The page there says what to do
+  once in Android Auto itself, which hides apps that don't come from the Play Store until you allow "Unknown sources".
+  This is built from Google's documentation. It hasn't been tried in a real car yet, and neither has asking for a
+  shortcut by voice there ("Play Good Night on Cuelet").
 - **Swipe left or right** to go to the next tab.
 - **The old design, for those who prefer it.** Settings, **Design**, **Classic** brings back the pages as they were up to
   version 0.1.2.

@@ -1076,8 +1076,8 @@ object HebrewStrings {
         "Show Shortcuts in Android Auto" to "הצגת קיצורים ב-Android Auto",
         "A tap on the car's screen runs a shortcut at once. One that sends a message asks first. Switching the car off may end one that is still running." to
             "הקשה במסך הרכב מפעילה קיצור מיד. קיצור ששולח הודעה שואל קודם. כיבוי הרכב עלול לעצור קיצור שעדיין פועל.",
-        "In the car, asking by voice may work too, with the assistant in English: “Play Good Night on Cuelet”." to
-            "ייתכן שברכב אפשר גם לבקש בקול, כשהעוזר הקולי מוגדר לאנגלית: “Play Good Night on Cuelet”.",
+        "In the car, asking by voice may work too, with the assistant in English: “Play Good Night on Cuelet”. A shortcut that sends a message then runs without asking, if you say its exact name." to
+            "ייתכן שברכב אפשר גם לבקש בקול, כשהעוזר הקולי מוגדר לאנגלית: “Play Good Night on Cuelet”. קיצור ששולח הודעה פועל אז בלי לשאול, אם אומרים את שמו המדויק.",
         "Once, in Android Auto" to "פעם אחת, ב-Android Auto",
         "Android Auto hides apps that don't come from the Play Store until you allow them." to
             "אפליקציות שלא הגיעו מחנות Play מוסתרות ב-Android Auto עד שמאפשרים אותן.",

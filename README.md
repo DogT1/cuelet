@@ -71,9 +71,10 @@ once and allow Physical activity.
   log records a generic reason ("Message (WhatsApp)").
 - If you switch on shortcuts in Android Auto, then Android Auto and the Google app on your phone get what the car shows of
   them: names, symbols, triggers, and for some what they do, such as whom they text. Of a link (`https://…`) they only
-  get the site's name. Android Auto can run them, and the Google app too while the phone is connected to a car. Cuelet
-  refuses every other app. While one runs from the car, apps that may read your notifications can see its name too, as
-  with any music player.
+  get the site's name. Android Auto can run them, and the Google app too while the phone is connected to a car. A tap on
+  one that sends a message asks first; asked for by voice with its exact name, it runs at once. Cuelet refuses every
+  other app. While one runs from the car, apps that may read your notifications can see its name too, as with any music
+  player.
 - To find an address, or the name of the place you are at, Cuelet asks Android's address service, which on most phones
   is Google's.
 - The accessibility service receives only "which app came to the front" events. It reads the screen only to press Send in
