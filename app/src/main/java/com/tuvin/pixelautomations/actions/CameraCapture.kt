@@ -1,7 +1,6 @@
 package com.tuvin.pixelautomations.actions
 
 import com.tuvin.pixelautomations.setup.t
-
 import android.content.Context
 import android.graphics.ImageFormat
 import android.hardware.SensorManager
@@ -16,6 +15,7 @@ import android.media.ImageReader
 import android.os.Handler
 import android.os.HandlerThread
 import android.view.OrientationEventListener
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
@@ -38,15 +38,12 @@ object CameraCapture {
         val handler = Handler(thread.looper)
         val reader = ImageReader.newInstance(1280, 960, ImageFormat.JPEG, 1)
         val phone = PhoneTurn(ctx).apply { enable() }
+        val opened = AtomicReference<CameraDevice>() // a run that is stopped at that very moment never gets it, but it is open
         try {
             return withTimeoutOrNull(15_000) {
-                val device = openCamera(manager, cameraId, handler)
-                try {
-                    // The front camera looks the other way, so for it the phone turns the other way too.
-                    captureStill(device, reader, handler) { (chip + (if (front) 360 - phone.degrees else phone.degrees)) % 360 }
-                } finally {
-                    device.close()
-                }
+                val device = openCamera(manager, cameraId, handler, opened)
+                // The front camera looks the other way, so for it the phone turns the other way too.
+                captureStill(device, reader, handler) { (chip + (if (front) 360 - phone.degrees else phone.degrees)) % 360 }
             } ?: error(t("no answer from the camera"))
         } catch (e: CameraAccessException) {
             throw IllegalStateException(
@@ -59,6 +56,7 @@ object CameraCapture {
                 e,
             )
         } finally {
+            opened.get()?.close()
             phone.disable()
             reader.close()
             thread.quitSafely()
@@ -75,10 +73,13 @@ object CameraCapture {
     }
 
     @Suppress("MissingPermission")
-    private suspend fun openCamera(manager: CameraManager, id: String, handler: Handler): CameraDevice =
+    private suspend fun openCamera(manager: CameraManager, id: String, handler: Handler, opened: AtomicReference<CameraDevice>): CameraDevice =
         suspendCancellableCoroutine { cont ->
             manager.openCamera(id, object : CameraDevice.StateCallback() {
-                override fun onOpened(camera: CameraDevice) { if (cont.isActive) cont.resume(camera) else camera.close() }
+                override fun onOpened(camera: CameraDevice) {
+                    opened.set(camera)
+                    if (cont.isActive) cont.resume(camera) else camera.close()
+                }
                 override fun onDisconnected(camera: CameraDevice) = fail(camera, CameraAccessException.CAMERA_DISCONNECTED)
                 override fun onError(camera: CameraDevice, error: Int) = fail(
                     camera,

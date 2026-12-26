@@ -11,7 +11,9 @@ import android.content.IntentFilter
 import android.provider.Settings
 import android.telephony.SmsManager
 import com.tuvin.pixelautomations.setup.Permissions
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 
@@ -38,10 +40,13 @@ object Sms {
             } else {
                 manager.sendMultipartTextMessage(to, null, parts, ArrayList(parts.map { sent }), null)
             }
-            withTimeoutOrNull(30_000) {
-                repeat(maxOf(parts.size, 1)) {
-                    val code = reports.receive()
-                    check(code == Activity.RESULT_OK) { reason(ctx, code) }
+            // The text is on its way now. A run that is stopped here still has to say what became of it.
+            withContext(NonCancellable) {
+                withTimeoutOrNull(30_000) {
+                    repeat(maxOf(parts.size, 1)) {
+                        val code = reports.receive()
+                        check(code == Activity.RESULT_OK) { reason(ctx, code) }
+                    }
                 }
             } ?: error(t("Text not confirmed: the phone didn't say whether it was sent"))
         } finally {

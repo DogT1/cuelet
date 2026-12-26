@@ -30,7 +30,7 @@ class NotifListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         // Prime with what's already showing so a restart doesn't re-fire "goes off" or "bedtime".
-        runCatching { activeNotifications }.getOrNull()?.forEach { sbn ->
+        runCatching { activeNotifications }.getOrNull()?.filter { it.packageName in watched }?.forEach { sbn ->
             val n = info(sbn)
             alarms.posted(n, System.currentTimeMillis())
             sleep.posted(n)

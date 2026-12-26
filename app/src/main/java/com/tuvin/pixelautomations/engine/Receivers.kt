@@ -27,10 +27,9 @@ class AlarmReceiver : BroadcastReceiver() {
                 is Trigger.BeforeCommute -> {
                     val here = Locations.current(ctx)
                     if (CommuteTrigger.isAt(trig.origin, here)) {
-                        Engine.onTriggered(ctx, id, t("Before commute to %s", trig.destination.name))
+                        Engine.onTriggered(ctx, id, t("Before commute to %s", trig.destination.label))
                     } else {
-                        Log.i(TAG, "commute skipped: not at ${trig.origin.name}")
-                        Engine.logSkip(ctx, a, t("Before commute"), t("Skipped: not at %s", trig.origin.name))
+                        Engine.logSkip(ctx, a, t("Before commute"), t("Skipped: not at %s", trig.origin.label))
                     }
                 }
                 is Trigger.TimeOfDay -> Engine.onTriggered(ctx, id, t(if (trig.solar == null) "Time of Day" else if (trig.solar == com.tuvin.pixelautomations.model.SolarEvent.SUNRISE) "Sunrise" else "Sunset"))
@@ -62,7 +61,7 @@ class GeofenceReceiver : BroadcastReceiver() {
                 if (a.enabled && ArriveLeaveTrigger.matches(a.trigger, entered, now.hour * 60 + now.minute)) {
                     AutomationService.bringBack(ctx)
                     val place = (a.trigger as? Trigger.Arrive)?.place ?: (a.trigger as Trigger.Leave).place
-                    Engine.onTriggered(ctx, id, t(if (entered) "Arrived at %s" else "Left %s", place.name))
+                    Engine.onTriggered(ctx, id, t(if (entered) "Arrived at %s" else "Left %s", place.label))
                 }
             }
         }
@@ -77,8 +76,7 @@ class ConfirmReceiver : BroadcastReceiver() {
         Notifications.cancelAsk(ctx, id)
         launchAsync {
             val a = ctx.app.repo.get(id) ?: return@launchAsync
-            if (a.enabled) AutomationService.bringBack(ctx)
-            Engine.launchRun(ctx) { Engine.run(ctx, a, t("%s (confirmed)", why), notify = false, tapped = true) }
+            Engine.launchRun(ctx, id) { Engine.run(ctx, a, t("%s (confirmed)", why), notify = false, tapped = true) }
         }
     }
 
@@ -100,7 +98,7 @@ class MenuReceiver : BroadcastReceiver() {
         }
         val menu = a.actions.getOrNull(index) as? com.tuvin.pixelautomations.model.Action.ChooseFromMenu ?: return
         val chosen = menu.options.getOrNull(option) ?: return
-        Engine.launchRun(ctx) {
+        Engine.launchRun(ctx, a.id) {
             Engine.runFrom(ctx, a, index + 1, t("Chose “%s”", chosen.label), notify = false, prefix = chosen.actions, tapped = true)
         }
     }

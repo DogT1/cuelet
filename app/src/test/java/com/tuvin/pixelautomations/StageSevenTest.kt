@@ -70,6 +70,16 @@ class StageSevenTest {
     @Test fun importRemapsRunAutomationEverywhere() {
         val remapped = ImportRemap.remap(nested + Action.RunAutomation(3, "Other") + Action.RunAutomation(99, "Gone"), mapOf(3L to 103L))
         val runs = flatten(remapped).filterIsInstance<Action.RunAutomation>()
-        assertEquals(listOf(103L, 103L, 99L), runs.map { it.automationId }) // unknown IDs left as they are
+        assertEquals(listOf(103L, 103L, 0L), runs.map { it.automationId }) // number 99 may be any other here
+    }
+
+    /** What isn't in the file may still be on this phone, but only number and name together make it the same one. */
+    @Test fun importFindsWhatIsHere() {
+        val here = listOf(Automation(7, "Light", trigger = Trigger.Manual), Automation(8, "Music", trigger = Trigger.Manual))
+        fun target(id: Long, name: String, ids: Map<Long, Long> = emptyMap()) =
+            (ImportRemap.remap(listOf(Action.RunAutomation(id, name)), ids, here).single() as Action.RunAutomation).automationId
+        assertEquals(7L, target(7, "Light"))
+        assertEquals(0L, target(8, "Light"))
+        assertEquals(107L, target(7, "Light", mapOf(7L to 107L)), "the one in the file comes first")
     }
 }

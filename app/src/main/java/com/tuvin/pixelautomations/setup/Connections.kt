@@ -17,5 +17,5 @@ class Connections(ctx: Context) {
         get() = prefs.getString("ha_token", "")!!
         set(v) = prefs.edit().putString("ha_token", v.trim()).apply()
 
-    val homeAssistantReady get() = homeAssistantUrl.isNotBlank() && homeAssistantToken.isNotBlank()
+    val homeAssistantReady get() = homeAssistantUrl.matches(Regex("(?i)https?://.+")) && homeAssistantToken.isNotBlank()
 }

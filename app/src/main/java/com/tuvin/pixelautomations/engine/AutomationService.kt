@@ -35,8 +35,8 @@ import com.tuvin.pixelautomations.triggers.StateTracker
 import com.tuvin.pixelautomations.triggers.WifiTrigger
 
 /**
- * Always-on listener for system events that Android only delivers to running apps.
- * Started while at least one automation is enabled.
+ * Always-on listener for system events that Android only delivers to running apps. Started while at least one automation
+ * waits for something, and for every run.
  */
 class AutomationService : Service() {
 
@@ -59,6 +59,7 @@ class AutomationService : Service() {
     override fun onCreate() {
         super.onCreate()
         goForeground()
+        up = true
         listenCharger()
         listenBattery()
         listenPowerSave()
@@ -74,6 +75,11 @@ class AutomationService : Service() {
         // Android ends the app 30 seconds after a startForegroundService that no startForeground follows. With background
         // usage turned off in the app's battery settings, this service can be running without its foreground status.
         if (foregroundServiceType == 0) goForeground()
+        // What it was started for was over before it was there. If it has been started once more, that start asks again. It
+        // may also have been stopped already, and then this has no say about the next one.
+        synchronized(Engine) { if (!needed && stopSelfResult(startId)) up = false }
+        // Android ended the app and only started this again: a run is over then, and it may not be needed any more.
+        if (intent == null) Engine.sync(applicationContext)
         return START_STICKY
     }
 
@@ -81,6 +87,7 @@ class AutomationService : Service() {
         startForeground(Notifications.SERVICE_ID, Notifications.service(this), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
 
     override fun onDestroy() {
+        up = false
         receivers.forEach { runCatching { unregisterReceiver(it) } }
         wifiCallback?.let { runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) } }
         carConnection?.type?.removeObserver(carObserver)
@@ -201,22 +208,36 @@ class AutomationService : Service() {
 
     private fun fireWifi(e: WifiTrigger.Event) {
         val name = e.ssid ?: t("Wi-Fi")
-        fire(t(if (e is WifiTrigger.Event.Joined) "Joined %s" else "Left %s", name)) { t ->
+        fire(t(if (e is WifiTrigger.Event.Joined) "Joined %s" else "Disconnected from %s", name)) { t ->
             t is Trigger.WiFi && WifiTrigger.matches(t, e)
         }
     }
 
     companion object {
         /**
-         * For runs that an alarm, a place, an NFC tag or a tap starts: those still arrive after someone tapped Stop in
-         * Android's list of active apps, and without this service Android freezes a run within seconds. All may start it.
+         * For what an alarm, a place or an NFC tag sets off: those still arrive after someone tapped Stop in Android's list
+         * of active apps. All may start it.
          */
         fun bringBack(ctx: Context) = update(ctx, needed = true)
 
+        @Volatile private var needed = true
+
+        /**
+         * Whether the service that was started last has its notification. Android ends an app that stops one before that, and
+         * the next one may be on its way while the one before hasn't heard yet that it is over.
+         */
+        @Volatile private var up = false
+
         fun update(ctx: Context, needed: Boolean) {
+            this.needed = needed
             val intent = Intent(ctx, AutomationService::class.java)
             try {
-                if (needed) ctx.startForegroundService(intent) else ctx.stopService(intent)
+                if (needed) {
+                    ctx.startForegroundService(intent)
+                } else if (up) {
+                    up = false
+                    ctx.stopService(intent)
+                }
             } catch (e: Exception) {
                 // Android refuses a start from some background states; the next boot or app open retries.
                 Log.w(TAG, "service start refused", e)

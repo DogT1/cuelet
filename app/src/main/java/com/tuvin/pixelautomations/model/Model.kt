@@ -1,15 +1,23 @@
 package com.tuvin.pixelautomations.model
 
+import com.tuvin.pixelautomations.setup.I18n
+import java.util.Locale
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import com.tuvin.pixelautomations.setup.Clock
 import com.tuvin.pixelautomations.setup.t
 import com.tuvin.pixelautomations.setup.weekOrder
 
 /** What starts an automation. One subtype per iOS trigger; more are added phase by phase. */
 @Serializable
 sealed interface Trigger {
+    /** No trigger: a shortcut that runs when its card is tapped, or when another automation runs it. */
+    @Serializable
+    @SerialName("manual")
+    data object Manual : Trigger
+
     /**
      * iOS "Time of Day". [days] are ISO day numbers (1 = Monday … 7 = Sunday); empty means every day.
      * With [solar] set it runs at sunrise or sunset (shifted by [offsetMinutes]) for the stored [lat]/[lng],
@@ -234,7 +242,17 @@ enum class SolarEvent { SUNRISE, SUNSET }
 
 /** A named circle on the map. [radius] in metres (Android geofences work best from about 100 m). */
 @Serializable
-data class Place(val name: String, val lat: Double, val lng: Double, val radius: Int = 150)
+data class Place(val name: String, val lat: Double, val lng: Double, val radius: Int = 150) {
+    /** False for [NONE], which stands in an automation being made until a place is chosen. */
+    val isSet get() = lat != 0.0 || lng != 0.0
+
+    /** Its name, or where it is if it has none. */
+    val label: String get() = name.ifBlank { "%.4f, %.4f".format(Locale.ROOT, lat, lng) }
+
+    companion object {
+        val NONE = Place("", 0.0, 0.0)
+    }
+}
 
 /** A daily window in minutes since midnight; may wrap past midnight (e.g. 22:00–06:00). */
 @Serializable
@@ -243,7 +261,7 @@ data class TimeWindow(val fromMinute: Int, val toMinute: Int) {
         if (fromMinute <= toMinute) minuteOfDay in fromMinute..toMinute
         else minuteOfDay >= fromMinute || minuteOfDay <= toMinute
 
-    fun label() = "%02d:%02d–%02d:%02d".format(fromMinute / 60, fromMinute % 60, toMinute / 60, toMinute % 60)
+    fun label() = t("%s–%s", Clock.text(fromMinute), Clock.text(toMinute))
 }
 
 /** iOS sunrise/sunset offsets: at the event, 15/30/45 minutes or 1 hour before or after. */
@@ -460,31 +478,60 @@ sealed interface Condition {
     @Serializable @SerialName("chance") data class Chance(val percent: Int = 50) : Condition
 }
 
-fun Condition.label(): String = when (this) {
-    is Condition.BatteryAbove -> t("battery is above %d%%", percent)
-    is Condition.BatteryBelow -> t("battery is below %d%%", percent)
-    is Condition.Charging -> t(if (yes) "phone is charging" else "phone isn't charging")
-    is Condition.WifiIs -> t("connected to Wi-Fi “%s”", ssid)
-    is Condition.TimeBetween -> t("time is %s", window.label())
-    is Condition.DndOn -> t(if (yes) "Do Not Disturb is on" else "Do Not Disturb is off")
-    is Condition.Weekday -> t("today is %s", daysLabel(days))
-    is Condition.BatterySaver -> t(if (on) "battery saver is on" else "battery saver is off")
-    is Condition.Airplane -> t(if (on) "airplane mode is on" else "airplane mode is off")
-    is Condition.DarkMode -> t(if (on) "dark mode is on" else "dark mode is off")
-    is Condition.InternetVia -> t(when (via) { Internet.WIFI -> "internet is over Wi-Fi"; Internet.MOBILE -> "internet is over mobile data"; Internet.NONE -> "there's no internet" })
+/**
+ * What the condition says, such as “battery is above 50%”, cut into words and values. Its first words that are no value
+ * themselves say what is asked: a tap on them offers other conditions.
+ */
+fun Condition.sentence(): Sentence {
+    val pieces = pieces()
+    val at = pieces.indexOfFirst { it.slot == null && it.text.any(Char::isLetter) }
+    if (at < 0) return pieces
+    val (before, asked, after) = asking.matchEntire(pieces[at].text)!!.destructured
+    val cut = listOf(Piece(before), Piece(asked, Slot.CONDITION), Piece(after)).filter { it.text.isNotEmpty() }
+    return pieces.take(at) + cut + pieces.drop(at + 1)
+}
+
+/** Words without what only leads to the value next to them: a space, a quote, or a Hebrew prefix such as “ל-”. */
+private val asking = Regex("([\\s“”„«»\"״]*)(.*?)((?:\\s+\\S*-)?[\\s“”„«»\"״]*)", RegexOption.DOT_MATCHES_ALL)
+
+private fun Condition.pieces(): Sentence = when (this) {
+    is Condition.BatteryAbove -> say("battery is above %d%%", Piece("$percent", Slot.LEVEL))
+    is Condition.BatteryBelow -> say("battery is below %d%%", Piece("$percent", Slot.LEVEL))
+    is Condition.Charging -> vary(Slot.EVENT, if (yes) 0 else 1, listOf("phone is charging", "phone isn't charging"))
+    is Condition.WifiIs -> say("connected to Wi-Fi “%s”", value(Slot.NETWORK, ssid))
+    is Condition.TimeBetween -> say("time is %s", Piece(window.label(), Slot.HOURS))
+    is Condition.DndOn -> vary(Slot.EVENT, if (yes) 0 else 1, listOf("Do Not Disturb is on", "Do Not Disturb is off"))
+    is Condition.Weekday -> say("today is %s", if (days.isEmpty()) Piece(t("Day of week"), Slot.DAYS, blank = true) else Piece(dayLabel(days), Slot.DAYS))
+    is Condition.BatterySaver -> vary(Slot.EVENT, if (on) 0 else 1, listOf("battery saver is on", "battery saver is off"))
+    is Condition.Airplane -> vary(Slot.EVENT, if (on) 0 else 1, listOf("airplane mode is on", "airplane mode is off"))
+    is Condition.DarkMode -> vary(Slot.EVENT, if (on) 0 else 1, listOf("dark mode is on", "dark mode is off"))
+    is Condition.InternetVia ->
+        vary(Slot.EVENT, via.ordinal, listOf("internet is over Wi-Fi", "internet is over mobile data", "there's no internet"))
     is Condition.BluetoothConnected -> when (device) {
-        null -> t(if (connected) "a Bluetooth device is connected" else "no Bluetooth device is connected")
-        else -> t(if (connected) "%s is connected over Bluetooth" else "%s isn't connected over Bluetooth", device.name)
+        null -> listOf(Piece(t(if (connected) "a Bluetooth device is connected" else "no Bluetooth device is connected"), Slot.DEVICE))
+        else -> vary(
+            Slot.EVENT, if (connected) 0 else 1, listOf("%s is connected over Bluetooth", "%s isn't connected over Bluetooth"),
+            Piece(device.name, Slot.DEVICE),
+        )
     }
-    is Condition.Headphones -> t(if (connected) "headphones are connected" else "headphones aren't connected")
-    is Condition.Ringer -> t(when (mode) { RingerMode.NORMAL -> "ringer is normal"; RingerMode.VIBRATE -> "ringer is on vibrate"; RingerMode.SILENT -> "ringer is silent" })
-    is Condition.Volume -> t(if (above) "volume is above %d%%" else "volume is below %d%%", percent)
-    is Condition.MusicPlaying -> t(if (yes) "music is playing" else "music isn't playing")
-    is Condition.OnCall -> t(if (yes) "I'm on a call" else "I'm not on a call")
-    is Condition.AtPlace -> t(if (there) "I'm at %s" else "I'm not at %s", place?.name ?: t("a place"))
-    is Condition.Locked -> t(if (yes) "the phone is locked" else "the phone is unlocked")
-    is Condition.AppInFront -> t(if (yes) "%s is in front" else "%s isn't in front", app.name)
-    is Condition.Chance -> t("%d%% of the time", percent)
+    is Condition.Headphones -> vary(Slot.EVENT, if (connected) 0 else 1, listOf("headphones are connected", "headphones aren't connected"))
+    is Condition.Ringer -> vary(Slot.EVENT, mode.ordinal, listOf("ringer is normal", "ringer is on vibrate", "ringer is silent"))
+    is Condition.Volume ->
+        vary(Slot.EVENT, if (above) 0 else 1, listOf("volume is above %d%%", "volume is below %d%%"), Piece("$percent", Slot.LEVEL))
+    is Condition.MusicPlaying -> vary(Slot.EVENT, if (yes) 0 else 1, listOf("music is playing", "music isn't playing"))
+    is Condition.OnCall -> vary(Slot.EVENT, if (yes) 0 else 1, listOf("I'm on a call", "I'm not on a call"))
+    is Condition.AtPlace -> vary(Slot.EVENT, if (there) 0 else 1, listOf("I'm at %s", "I'm not at %s"), (place ?: Place.NONE).piece())
+    is Condition.Locked -> vary(Slot.EVENT, if (yes) 0 else 1, listOf("the phone is locked", "the phone is unlocked"))
+    is Condition.AppInFront ->
+        vary(Slot.EVENT, if (yes) 0 else 1, listOf("%s is in front", "%s isn't in front"), value(Slot.APPS, app.name))
+    is Condition.Chance -> say("%d%% of the time", Piece("$percent", Slot.LEVEL))
+}
+
+fun Condition.label(): String = sentence().text()
+
+private fun Place.piece(slot: Slot = Slot.PLACE): Piece = when {
+    !isSet -> Piece(t("a place"), slot, blank = true)
+    else -> Piece(label, slot)
 }
 
 /** Every action in [actions], including those nested inside If and Choose from Menu. */
@@ -494,6 +541,17 @@ fun flatten(actions: List<Action>): List<Action> = actions.flatMap { a ->
         is Action.ChooseFromMenu -> a.options.flatMap { flatten(it.actions) }
         else -> emptyList()
     }
+}
+
+/** The same, with the steps of the automations they run in place of “Run Shortcut”. [all]: the saved ones. */
+fun everyStep(actions: List<Action>, all: List<Automation>, seen: MutableSet<Long> = mutableSetOf()): List<Action> = flatten(actions).flatMap { a ->
+    if (a !is Action.RunAutomation) listOf(a)
+    else if (seen.add(a.automationId)) everyStep(all.find { it.id == a.automationId }?.actions.orEmpty(), all, seen) else emptyList()
+}
+
+/** Whether running it sends someone a message without another tap. */
+fun Automation.sends(all: List<Automation>): Boolean = everyStep(actions, all).any {
+    it is Action.SendSms || it is Action.SendLocation && (it.via == SendVia.SMS || it.mode == SendMode.AUTO)
 }
 
 @Serializable
@@ -532,12 +590,22 @@ data class Automation(
     val runMode: RunMode = RunMode.AFTER_CONFIRMATION,
     /** iOS "Notify When Run"; only used with [RunMode.IMMEDIATELY]. */
     val notifyWhenRun: Boolean = true,
+    /** The colour and the symbol picked for its card, by name. Null: those of its trigger. */
+    val color: String? = null,
+    val symbol: String? = null,
 ) {
-    val title: String get() = name.ifBlank { trigger.label() }
+    val title: String get() = name.ifBlank { titleFor(trigger, actions) }
+
+    /** Whether the phone has to watch for something on its behalf. */
+    val waits: Boolean get() = enabled && trigger != Trigger.Manual
 }
 
+/** What an automation without a name is called: by when it runs, or by what it does. */
+fun titleFor(trigger: Trigger?, actions: List<Action>): String =
+    trigger?.takeIf { it != Trigger.Manual }?.label() ?: actions.firstOrNull()?.label() ?: t("New Shortcut")
+
 object AutomationJson {
-    private val json = Json {
+    internal val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
         classDiscriminator = "type"
@@ -545,8 +613,15 @@ object AutomationJson {
     }
     private val listSerializer = ListSerializer(Automation.serializer())
 
-    fun encode(a: Automation): String = json.encodeToString(Automation.serializer(), a)
-    fun decode(s: String): Automation = json.decodeFromString(Automation.serializer(), s)
+    /**
+     * Half an emoji, which a keyboard can leave behind in a name, becomes a "?" here. In the database it would swallow the
+     * quotation mark after it, and then the app could no longer read its list.
+     */
+    fun encode(a: Automation): String = json.encodeToString(Automation.serializer(), a).encodeToByteArray().decodeToString()
+
+    /** An older version may have stored one like that. The quotation mark is then in the second half of a whole emoji. */
+    fun decode(s: String): Automation = runCatching { read(s) }.getOrElse { read(s.replace('\uDC22', '"')) }
+    private fun read(s: String) = json.decodeFromString(Automation.serializer(), s)
     fun encodeAll(list: List<Automation>): String = json.encodeToString(listSerializer, list)
     fun decodeAll(s: String): List<Automation> = json.decodeFromString(listSerializer, s)
 }
@@ -562,108 +637,147 @@ fun daysLabel(days: Set<Int>): String = when {
     else -> weekOrder().filter { it in days }.joinToString(", ") { t(dayNames[it - 1]) }
 }
 
-/** iOS-style summary, e.g. "At 07:30, daily" or "When charger is connected". Whole sentences, so Hebrew reads naturally. */
-fun Trigger.label(): String = when (this) {
-    is Trigger.TimeOfDay -> when (solar) {
-        null -> t("At %02d:%02d, %s", hour, minute, daysLabel(days))
-        else -> {
-            val sunrise = solar == SolarEvent.SUNRISE
-            val at = if (offsetMinutes == 0) t(if (sunrise) "At sunrise" else "At sunset")
-                else t(if (sunrise) "%s sunrise" else "%s sunset", offsetLabel(offsetMinutes))
-            "$at, ${daysLabel(days)}"
+/** The same for “today is …”. */
+private fun dayLabel(days: Set<Int>): String = when {
+    days.size == 7 -> t("any day")
+    days == setOf(1, 2, 3, 4, 5) -> t("a weekday")
+    days == setOf(6, 7) -> t("a weekend day")
+    else -> daysLabel(days)
+}
+
+/** 90 seconds as “1 min 30 s”. */
+fun duration(seconds: Int): String = when {
+    seconds < 60 -> t("%d s", seconds)
+    seconds % 60 == 0 -> t("%d min", seconds / 60)
+    else -> t("%d min %d s", seconds / 60, seconds % 60)
+}
+
+/** What starts the automation, e.g. “At 07:30, daily”, cut into words and values. Whole sentences, so Hebrew reads naturally. */
+fun Trigger.sentence(): Sentence = when (this) {
+    is Trigger.Manual -> say("When I tap it")
+    is Trigger.TimeOfDay -> {
+        val every = Piece(daysLabel(days), Slot.DAYS)
+        val rise = solar == SolarEvent.SUNRISE
+        when {
+            solar == null -> say("At %02d:%02d, %s", Piece(Clock.text(hour, minute), Slot.TIME), every)
+            offsetMinutes == 0 -> listOf(Piece(t(if (rise) "At sunrise" else "At sunset"), Slot.EVENT), Piece(", "), every)
+            else -> vary(Slot.EVENT, if (rise) 0 else 1, listOf("%s sunrise", "%s sunset"), Piece(offsetLabel(offsetMinutes), Slot.BEFORE)) +
+                Piece(", ") + every
         }
     }
-    is Trigger.Arrive -> t("When I arrive at %s", place.name) + (window?.let { ", ${it.label()}" } ?: "")
-    is Trigger.Leave -> t("When I leave %s", place.name) + (window?.let { ", ${it.label()}" } ?: "")
-    is Trigger.BeforeCommute -> if (minutesBefore == 0) {
-        t("At my %02d:%02d commute to %s", departHour, departMinute, destination.name)
-    } else {
-        t("%d min before my %02d:%02d commute to %s", minutesBefore, departHour, departMinute, destination.name)
+    is Trigger.Arrive -> say("When I arrive at %s", place.piece()) + within(window)
+    is Trigger.Leave -> say("When I leave %s", place.piece()) + within(window)
+    is Trigger.BeforeCommute -> {
+        val time = Piece(Clock.text(departHour, departMinute), Slot.TIME)
+        val to = destination.piece(Slot.DESTINATION)
+        if (minutesBefore == 0) say("At my %02d:%02d commute to %s", time, to)
+        else say("%d min before my %02d:%02d commute to %s", Piece("$minutesBefore", Slot.BEFORE), time, to)
     }
-    is Trigger.Charger -> t(if (connected) "When charger is connected" else "When charger is disconnected")
-    is Trigger.BatteryLevel -> when (condition) {
-        LevelCondition.EQUALS -> t("When battery equals %d%%", percent)
-        LevelCondition.RISES_ABOVE -> t("When battery rises above %d%%", percent)
-        LevelCondition.FALLS_BELOW -> t("When battery falls below %d%%", percent)
-    }
-    is Trigger.LowPowerMode -> t(if (on) "When Battery Saver is turned on" else "When Battery Saver is turned off")
-    is Trigger.AirplaneMode -> t(if (on) "When Airplane Mode is turned on" else "When Airplane Mode is turned off")
+    is Trigger.Charger -> vary(Slot.EVENT, if (connected) 0 else 1, listOf("When charger is connected", "When charger is disconnected"))
+    is Trigger.BatteryLevel -> vary(
+        Slot.EVENT, condition.ordinal,
+        listOf("When battery equals %d%%", "When battery rises above %d%%", "When battery falls below %d%%"), Piece("$percent", Slot.LEVEL),
+    )
+    is Trigger.LowPowerMode -> vary(Slot.EVENT, if (on) 0 else 1, listOf("When Battery Saver is turned on", "When Battery Saver is turned off"))
+    is Trigger.AirplaneMode -> vary(Slot.EVENT, if (on) 0 else 1, listOf("When Airplane Mode is turned on", "When Airplane Mode is turned off"))
     is Trigger.Bluetooth -> {
         val who = if (devices.isEmpty()) t("any Bluetooth device") else devices.joinToString { it.name }
-        t(if (connected) "When %s connects" else "When %s disconnects", who)
+        vary(Slot.EVENT, if (connected) 0 else 1, listOf("When %s connects", "When %s disconnects"), Piece(who, Slot.DEVICE))
     }
     is Trigger.WiFi -> {
         val which = if (networks.isEmpty()) t("any Wi-Fi") else networks.joinToString()
-        t(if (joins) "When phone joins %s" else "When phone leaves %s", which)
+        vary(Slot.EVENT, if (joins) 0 else 1, listOf("When phone joins %s", "When phone leaves %s"), Piece(which, Slot.NETWORK))
     }
-    is Trigger.AndroidAuto -> t(if (connects) "When Android Auto connects" else "When Android Auto disconnects")
-    is Trigger.Email -> t("When I get an email") + fromLabel(senders) + containsLabel(" subject has “%s”", subjectContains)
-    is Trigger.Message -> t("When I get a message") + fromLabel(senders) + containsLabel(" containing “%s”", contains)
-    is Trigger.Alarm -> when (event) {
-        AlarmEvent.GOES_OFF -> t("When an alarm goes off")
-        AlarmEvent.SNOOZED -> t("When an alarm is snoozed")
-        AlarmEvent.STOPPED -> t("When an alarm is stopped")
-    }
-    is Trigger.Sleep -> t(if (phase == SleepPhase.BEDTIME) "When Bedtime begins" else "When waking up") + ", ${hours.label()}"
-    is Trigger.Focus -> t(if (on) "When Do Not Disturb turns on" else "When Do Not Disturb turns off")
-    is Trigger.Transaction -> t("When I pay with Wallet") + containsLabel(" at “%s”", merchantContains)
-    is Trigger.SoundRecognition -> t("When a sound is recognised") + if (sounds.isEmpty()) "" else ": " + sounds.joinToString()
+    is Trigger.AndroidAuto -> vary(Slot.EVENT, if (connects) 0 else 1, listOf("When Android Auto connects", "When Android Auto disconnects"))
+    is Trigger.Email -> say("When I get an email") + from(senders) + holding(" subject has “%s”", subjectContains)
+    is Trigger.Message -> say("When I get a message") + from(senders) + holding(" containing “%s”", contains)
+    is Trigger.Alarm ->
+        vary(Slot.EVENT, event.ordinal, listOf("When an alarm goes off", "When an alarm is snoozed", "When an alarm is stopped"))
+    is Trigger.Sleep -> vary(Slot.EVENT, phase.ordinal, listOf("When Bedtime begins", "When waking up")) + within(hours)
+    is Trigger.Focus -> vary(Slot.EVENT, if (on) 0 else 1, listOf("When Do Not Disturb turns on", "When Do Not Disturb turns off"))
+    is Trigger.Transaction -> say("When I pay with Wallet") + holding(" at “%s”", merchantContains)
+    is Trigger.SoundRecognition ->
+        say("When a sound is recognised") + if (sounds.isEmpty()) emptyList() else listOf(Piece(": "), Piece(sounds.joinToString(), Slot.WORDS))
     is Trigger.App -> {
-        val which = apps.joinToString { it.name }.ifEmpty { t("an app") }
-        t(
-            when {
-                opened && closed -> "When %s is opened or closed"
-                closed -> "When %s is closed"
-                else -> "When %s is opened"
-            },
-            which,
-        )
+        val which = if (apps.isEmpty()) Piece(t("an app"), Slot.APPS, blank = true) else Piece(apps.joinToString { it.name }, Slot.APPS)
+        val event = if (opened && closed) 2 else if (closed) 1 else 0
+        vary(Slot.EVENT, event, listOf("When %s is opened", "When %s is closed", "When %s is opened or closed"), which)
     }
-    is Trigger.Nfc -> t("When I tap %s", name)
+    is Trigger.Nfc -> say("When I tap %s", Piece(name.ifBlank { t("NFC tag") }, Slot.TAG, blank = tagId.isBlank()))
     is Trigger.Workout -> {
         val which = if (types.isEmpty()) t("a workout") else types.joinToString { t(workoutName(it)) }
-        t(if (starts) "When %s starts on the watch" else "When %s ends on the watch", which)
+        vary(Slot.EVENT, if (starts) 0 else 1, listOf("When %s starts on the watch", "When %s ends on the watch"), Piece(which, Slot.WORKOUT))
     }
 }
 
-private fun fromLabel(senders: List<String>) = if (senders.isEmpty()) "" else t(" from %s", senders.joinToString())
-private fun containsLabel(template: String, text: String) = if (text.isBlank()) "" else t(template, text)
+/** iOS-style summary, e.g. "At 07:30, daily" or "When charger is connected". */
+fun Trigger.label(): String = sentence().text()
 
-fun Action.label(): String = when (this) {
-    is Action.ShowNotification -> t("Show notification “%s”", title)
-    is Action.OpenApp -> t("Open %s", app.name)
-    is Action.OpenUrl -> t("Open %s", url)
-    is Action.Webhook -> "$method ${url.substringAfter("://").take(40)}"
-    is Action.HomeAssistant -> t("Home Assistant: %s", service) + if (entityId.isBlank()) "" else t(" on %s", entityId)
-    is Action.SetVolume -> t("Set %s volume to %d%%", t(stream.name.lowercase()), percent)
-    is Action.SetRinger -> t("Set ringer to %s", t(mode.name.lowercase()))
-    is Action.SetDnd -> t(if (on) "Turn Do Not Disturb on" else "Turn Do Not Disturb off")
-    is Action.Flashlight -> t("Flashlight %s", t(mode.name.lowercase()))
-    is Action.Brightness -> t("Set brightness to %d%%", percent)
-    is Action.Speak -> t("Speak “%s”", text.take(30))
-    is Action.CopyToClipboard -> t("Copy “%s”", text.take(30))
-    is Action.Wait -> t("Wait %d s", seconds)
-    is Action.Media -> t("Media: %s", t(command.name.lowercase().replace('_', '/')))
-    is Action.Vibrate -> t("Vibrate")
-    is Action.RunAutomation -> t("Run “%s”", name)
-    is Action.SetRadio -> radio.label + " " + t(mode.name.lowercase())
-    is Action.ForceStop -> t("Force-stop %s", app.name)
-    is Action.If -> t("If %s", condition.label())
-    is Action.ChooseFromMenu -> t("Choose: %s", options.joinToString(" / ") { it.label })
-    is Action.SendLocation -> t("Send location")
-    is Action.CapturePhoto -> t(
-        when {
-            front && back -> "Capture front & back photo"
-            back -> "Capture back photo"
-            else -> "Capture front photo"
-        },
+private fun within(window: TimeWindow?): Sentence =
+    if (window == null) emptyList() else listOf(Piece(", "), Piece(window.label(), Slot.HOURS))
+
+private fun from(senders: List<String>): Sentence =
+    if (senders.isEmpty()) emptyList() else say(" from %s", Piece(senders.joinToString(), Slot.SENDER))
+
+private fun holding(template: String, text: String): Sentence =
+    if (text.isBlank()) emptyList() else say(template, Piece(text, Slot.WORDS))
+
+/** The start of a long text, on one line. Never half of an emoji. */
+private fun short(text: String): String {
+    val line = text.replace('\n', ' ')
+    if (line.codePointCount(0, line.length) <= 40) return line
+    return line.substring(0, line.offsetByCodePoints(0, 39)).trimEnd() + "…"
+}
+
+/** What the action does, e.g. “Set media volume to 50%”, cut into words and values. */
+fun Action.sentence(): Sentence = when (this) {
+    is Action.ShowNotification -> say("Show notification “%s”", value(Slot.TEXT, title))
+    is Action.OpenApp -> say("Open %s", value(Slot.APPS, app.name))
+    is Action.OpenUrl -> say("Open %s", value(Slot.URL, url, blank = url.substringAfter("://").isBlank()))
+    is Action.Webhook -> listOf(Piece(method, Slot.METHOD), Piece(" "), value(Slot.URL, url.substringAfter("://").take(40)))
+    is Action.HomeAssistant -> say("Home Assistant: %s", value(Slot.SERVICE, service)) +
+        if (entityId.isBlank()) emptyList() else say(" on %s", Piece(entityId, Slot.ENTITY))
+    is Action.SetVolume -> say("Set %s volume to %d%%", Piece(t(stream.name.lowercase()), Slot.STREAM), Piece("$percent", Slot.LEVEL))
+    is Action.SetRinger -> say("Set ringer to %s", Piece(t(mode.name.lowercase()), Slot.MODE))
+    is Action.SetDnd -> vary(Slot.MODE, if (on) 0 else 1, listOf("Turn Do Not Disturb on", "Turn Do Not Disturb off"))
+    is Action.Flashlight -> say("Flashlight %s", Piece(t(mode.name.lowercase()), Slot.MODE))
+    is Action.Brightness -> say("Set brightness to %d%%", Piece("$percent", Slot.LEVEL))
+    is Action.Speak -> say("Speak “%s”", value(Slot.TEXT, short(text)))
+    is Action.CopyToClipboard -> say("Copy “%s”", value(Slot.TEXT, short(text), blank = text.isEmpty()))
+    is Action.Wait -> say("Wait %s", Piece(duration(seconds), Slot.LENGTH))
+    is Action.Media -> say("Media: %s", Piece(t(command.name.lowercase().replace('_', '/')), Slot.COMMAND))
+    is Action.Vibrate -> say("Vibrate")
+    is Action.RunAutomation -> say("Run “%s”", value(Slot.AUTOMATION, name, blank = automationId == 0L))
+    is Action.SetRadio -> listOf(Piece(radio.label, Slot.RADIO), Piece(if (I18n.hebrew) ": " else " "), Piece(t(mode.name.lowercase()), Slot.MODE))
+    is Action.ForceStop -> say("Force-stop %s", value(Slot.APPS, app.name))
+    is Action.If -> say("If %s", condition.sentence())
+    is Action.ChooseFromMenu -> say("Choose: %s", value(Slot.CHOICES, options.joinToString(" / ") { it.label }))
+    // Telegram's own list asks which chat it goes to.
+    is Action.SendLocation -> if (via == SendVia.TELEGRAM) say("Send location via %s", Piece(via.label, Slot.MODE))
+        else say("Send location to %s via %s", value(Slot.CONTACT, toName.ifBlank { to }), Piece(via.label, Slot.MODE))
+    is Action.CapturePhoto -> vary(
+        Slot.CAMERA, if (front && back) 0 else if (back) 1 else 2,
+        listOf("Capture front & back photo", "Capture back photo", "Capture front photo"),
     )
-    is Action.RecordAudio -> t("Record %d s audio", seconds)
-    is Action.SendSms -> if (to.isBlank()) t("Text back the sender") else t("Text %s", to)
-    is Action.LockScreen -> t("Lock the screen")
-    is Action.TakeScreenshot -> t("Take a screenshot")
-    is Action.SetAlarm -> t("Set alarm for %02d:%02d", hour, minute)
-    is Action.StartTimer -> t("Start a %d s timer", seconds)
+    is Action.RecordAudio -> say("Record %s of audio", Piece(duration(seconds), Slot.LENGTH))
+    is Action.SendSms -> say("Text %s", value(Slot.PHONE, to))
+    is Action.LockScreen -> say("Lock the screen")
+    is Action.TakeScreenshot -> say("Take a screenshot")
+    is Action.SetAlarm -> say("Set alarm for %02d:%02d", Piece(Clock.text(hour, minute), Slot.TIME))
+    is Action.StartTimer -> say("Start a %s timer", Piece(duration(seconds), Slot.LENGTH))
+}
+
+/** The action in one line, for the list, the log and notifications. */
+fun Action.label(): String = when {
+    this is Action.SendLocation && to.isBlank() -> t("Send location")
+    this is Action.SendSms && to.isBlank() -> t("Send SMS")
+    else -> sentence().text()
+}
+
+val SendVia.label: String get() = when (this) {
+    SendVia.SMS -> "SMS"
+    SendVia.WHATSAPP -> "WhatsApp"
+    SendVia.TELEGRAM -> "Telegram"
 }
 
 val Radio.label: String get() = t(

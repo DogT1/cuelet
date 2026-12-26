@@ -34,17 +34,19 @@ object Notifications {
         )
     }
 
+    /** Every notification has the app's symbol, in the app's blue. */
+    fun builder(ctx: Context, channel: String): Notification.Builder =
+        Notification.Builder(ctx, channel).setSmallIcon(R.drawable.ic_automation).setColor(0xFF007AFF.toInt())
+
     /** Shown while CaptureService grabs location/photo/audio (a foreground service must show something). */
     fun capture(ctx: Context): Notification =
-        Notification.Builder(ctx, SERVICE)
-            .setSmallIcon(R.drawable.ic_automation)
-            .setContentTitle(t("Automation running"))
+        builder(ctx, SERVICE)
+            .setContentTitle(t("Shortcut running"))
             .build()
 
     fun service(ctx: Context): Notification =
-        Notification.Builder(ctx, SERVICE)
-            .setSmallIcon(R.drawable.ic_automation)
-            .setContentTitle(t("Automations are on"))
+        builder(ctx, SERVICE)
+            .setContentTitle(t("Active in the background"))
             .setContentIntent(openApp(ctx))
             .setOngoing(true)
             .build()
@@ -56,8 +58,7 @@ object Notifications {
             Intent(ctx, ConfirmReceiver::class.java).putExtra(ConfirmReceiver.EXTRA_ID, a.id).putExtra(ConfirmReceiver.EXTRA_WHY, why),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val n = Notification.Builder(ctx, CONFIRM)
-            .setSmallIcon(R.drawable.ic_automation)
+        val n = builder(ctx, CONFIRM)
             .setContentTitle(t("Run “%s”?", a.title))
             .setContentText(why)
             .setContentIntent(run)
@@ -80,8 +81,7 @@ object Notifications {
 
     /** iOS "Choose from Menu": one button per option (Android shows up to 3). */
     fun menu(ctx: Context, a: Automation, index: Int, menu: Action.ChooseFromMenu, token: Int) {
-        val b = Notification.Builder(ctx, CONFIRM)
-            .setSmallIcon(R.drawable.ic_automation)
+        val b = builder(ctx, CONFIRM)
             .setContentTitle(menu.prompt.ifBlank { a.title })
             .setContentText(a.title)
             .setAutoCancel(true)
@@ -104,8 +104,7 @@ object Notifications {
 
     /** iOS "Notify When Run". Also shown when a run you tapped has [failed]. */
     fun ran(ctx: Context, a: Automation, details: String, failed: Boolean) {
-        val n = Notification.Builder(ctx, RAN)
-            .setSmallIcon(R.drawable.ic_automation)
+        val n = builder(ctx, RAN)
             .setContentTitle(t(if (failed) "“%s” failed" else "Ran “%s”", a.title))
             .setContentText(details)
             .setStyle(Notification.BigTextStyle().bigText(details))
@@ -120,7 +119,9 @@ object Notifications {
 
     private fun nm(ctx: Context) = ctx.getSystemService(NotificationManager::class.java)
 
+    /** Brings back the app as it was left, instead of a second one over it. */
     private fun openApp(ctx: Context) = PendingIntent.getActivity(
-        ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
+        ctx, 0, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 }

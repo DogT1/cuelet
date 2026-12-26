@@ -1,6 +1,9 @@
 package com.tuvin.pixelautomations.actions
 
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -19,10 +22,12 @@ data class HttpResult(val code: Int, val body: String) {
 }
 
 object Http {
-    /** One HTTP request with a 15 s timeout. Throws on network errors; non-2xx comes back as a result. */
+    /** One HTTP request with a 15 s timeout. Throws on network errors; non-2xx comes back as a result. Cancelling cuts it off. */
     suspend fun request(url: String, method: String, headers: Map<String, String> = emptyMap(), body: String? = null): HttpResult =
         withContext(Dispatchers.IO) {
             val conn = URL(url).openConnection() as HttpURLConnection
+            // Waiting for an answer can only be ended from outside, by closing the line.
+            val open = launch(start = CoroutineStart.UNDISPATCHED) { try { awaitCancellation() } finally { conn.disconnect() } }
             try {
                 conn.requestMethod = method.uppercase()
                 conn.connectTimeout = 15_000
@@ -39,7 +44,7 @@ object Http {
                 val stream = if (code >= 400) conn.errorStream else conn.inputStream
                 HttpResult(code, stream?.bufferedReader()?.use { it.readText() }.orEmpty().take(4_000))
             } finally {
-                conn.disconnect()
+                open.cancel()
             }
         }
 

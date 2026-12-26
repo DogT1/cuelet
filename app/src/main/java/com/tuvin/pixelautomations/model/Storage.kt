@@ -85,6 +85,9 @@ class AutomationRepository(private val db: AppDb) {
 
     suspend fun delete(id: Long) = db.automations().delete(id)
 
+    /** Puts a deleted automation back where it was. Others may run it by its id, so it keeps that. */
+    suspend fun restore(a: Automation) = db.automations().insert(AutomationRow(a.id, AutomationJson.encode(a)))
+
     suspend fun addLog(row: RunLogRow) = db.runLog().insert(row)
 
     private fun toAutomation(row: AutomationRow) = AutomationJson.decode(row.json).copy(id = row.id)

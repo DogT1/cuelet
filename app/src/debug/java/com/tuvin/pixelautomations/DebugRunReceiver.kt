@@ -18,7 +18,7 @@ class DebugRunReceiver : BroadcastReceiver() {
         launchAsync {
             val a = ctx.app.repo.all().firstOrNull { it.name == name }
             if (a == null) Log.w(TAG, "debug run: no automation named $name")
-            else Engine.launchRun(ctx) { Engine.run(ctx, a, "Debug run", notify = false) }
+            else Engine.launchRun(ctx, a.id) { Engine.run(ctx, a, "Debug run", notify = false) }
         }
     }
 }

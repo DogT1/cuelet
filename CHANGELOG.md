@@ -3,7 +3,33 @@
 Notable changes per release. **Before tagging a new version, add a `## vX.Y.Z` section here** — the release
 workflow pulls the matching section into the GitHub Release notes, so every version ships with its fixes listed.
 
-## Unreleased
+## v0.2.0
+
+### Changed
+- **A new look, close to the iPhone's Shortcuts app.** Three tabs: **My Shortcuts**, with a coloured card for each,
+  **Automation**, with those that wait for a trigger, and the **Run Log**. Settings are at the top left of My Shortcuts.
+- **Tapping a card runs it**, also one that has a trigger. To change it, tap the round button on the card, or its row in
+  Automation, where the on/off switches are now.
+- **A new editor.** Each step is a sentence, and you tap the blue words in it to change them. Hold a step to drag it, also
+  into and out of **If / Otherwise** and **Choose from Menu**, or move it with its menu. There is a search for actions,
+  **Undo**, **Redo**, **Share** and **Run**. Closing the editor saves, and it only asks if something is still missing.
+  What you haven't saved yet is still there after Android ended the app.
+- Colours with more contrast, in Light, Dark and AMOLED. The pages work with text twice as large, on narrow phones, with
+  a screen reader and with a keyboard.
+- **Notify When Run** is off for new automations, and a new **Send SMS** step attaches your location only if you switch
+  that on. What you already have keeps its settings.
+- **Export** and **Import** are in Settings, under Backup. What you type in Connections is kept at once.
+- New names: Webhook is **Get Contents of URL**, Run Another Automation is **Run Shortcut**, and Wi-Fi, Bluetooth, mobile
+  data and airplane mode each have their own **Set** action.
+- The new texts are complete in English and Hebrew. In Russian, German, French, Spanish and Italian, a good part of the
+  app is still in English.
+
+### Added
+- Shortcuts without a trigger, which run when you tap their card.
+- A card shows when it is running, whatever started it, and can stop it.
+- An icon and a colour for each shortcut, a search, **Select** for several at once, **Duplicate**, and **Share** as a file.
+- **Undo** after Delete. If another shortcut still runs the one you delete, the app asks first.
+- A shortcut that still lacks something opens there when you run it or turn it on, instead of failing.
 
 ### Fixed
 - **Capture Photo** and **Record Audio** no longer crash the app when Android refuses the camera or microphone, which
@@ -20,9 +46,24 @@ workflow pulls the matching section into the GitHub Release notes, so every vers
   yours. It can't tell whether Auto-send pressed Send in WhatsApp or Telegram.
 - **Auto-send** presses Send only in WhatsApp or Telegram itself. If another app came to the front just after the
   chat opened, it could press a Send button there.
-- If a run you started with a tap fails, a notification tells you.
-- An automation that runs long, such as a recording or a wait, no longer delays the others, and it keeps the phone
-  awake for up to 10 minutes so that it can finish.
+- If a run fails, a notification tells you, whether or not **Notify When Run** is on. While the app is open, it tells you
+  itself about a run you started there.
+- **Set Alarm** and **Start Timer** work. They need Android's "Set an alarm" permission, which every phone gives at
+  install without asking.
+- **Open URL** and **Get Contents of URL** also take addresses that begin with HTTPS:// in capitals, as some QR codes have
+  them.
+- Half an emoji in a name, which a keyboard can leave behind, can no longer keep the app from opening.
+- What you run in the app opens other apps and pages at once, instead of leaving a notification to tap.
+- "Needs setup" now names every permission an automation needs, also those of an automation that it runs.
+- **Run Shortcut** in an imported file runs the imported one. If that is neither in the file nor on your phone, you choose
+  again, so it can't run another of yours by mistake.
+- Every weekday can be tapped on a narrow phone, and all choices of an If can be reached.
+- A notification from Cuelet no longer opens the app a second time, on top of what you were editing.
+- Hebrew and English names, times and numbers in one line keep their order.
+- Connections says so if the Home Assistant address lacks its http:// or https://.
+- An automation that runs long, such as a recording or a wait, no longer delays the others. It keeps the phone awake for
+  up to 10 minutes and goes on after you leave the app, so that it can finish. The new permission for that, "Prevent phone
+  from sleeping", is also given at install without asking.
 - After Stop in Android's list of active apps, the next alarm, place, NFC tag or Run tap switches the background service
   on again.
 - **Allow** in the editor leads somewhere: first Android's pop-ups, then the Settings page for what is left, also for a

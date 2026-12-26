@@ -5,7 +5,9 @@ import androidx.test.core.app.ApplicationProvider
 import com.tuvin.pixelautomations.model.Action
 import com.tuvin.pixelautomations.model.AppDb
 import com.tuvin.pixelautomations.model.Automation
+import com.tuvin.pixelautomations.model.AutomationJson
 import com.tuvin.pixelautomations.model.AutomationRepository
+import com.tuvin.pixelautomations.model.AutomationRow
 import com.tuvin.pixelautomations.model.Trigger
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -44,5 +46,27 @@ class StorageTest {
 
         repo.delete(id)
         assertNull(repo.get(id))
+    }
+
+    /** A keyboard can leave half an emoji behind. In the database it would swallow the quotation mark after it. */
+    @Test fun halfAnEmojiDoesNoHarm() = runTest {
+        suspend fun saved(name: String) = repo.get(repo.save(Automation(name = name, trigger = Trigger.Manual, actions = emptyList())))?.name
+        assertEquals("Sun ?", saved("Sun \uD83D"))
+        assertEquals("Sun ?", saved("Sun \uDF1E"))
+        assertEquals("Sun \uD83C\uDF1E", saved("Sun \uD83C\uDF1E"))
+        assertEquals(3, repo.all().size)
+    }
+
+    /** Versions before 0.2.0 stored it as it was, and after that the app closed at every start. */
+    @Test fun halfAnEmojiFromAnOlderVersionCanBeRead() = runTest {
+        suspend fun stored(name: String) {
+            val json = AutomationJson.encode(Automation(name = "NAME", trigger = Trigger.Manual, actions = listOf(Action.Vibrate())))
+            db.automations().insert(AutomationRow(json = json.replace("NAME", name)))
+        }
+        for (name in listOf("Sun \uD83D", "Sun \uDF1E", "Turtle \uD83D\uDC22")) stored(name)
+        assertEquals(listOf("Sun", "Sun", "Turtle"), repo.all().map { it.name.substringBefore(' ') })
+        assertEquals("Turtle \uD83D\uDC22", repo.all().last().name, "a whole one stays")
+        repo.all().forEach { repo.save(it) }
+        assertEquals("Sun ?", repo.all().first().name)
     }
 }

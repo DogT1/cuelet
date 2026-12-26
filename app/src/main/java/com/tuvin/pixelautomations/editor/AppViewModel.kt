@@ -1,79 +1,339 @@
 package com.tuvin.pixelautomations.editor
 
 import android.app.Application
+import android.util.AtomicFile
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import com.tuvin.pixelautomations.App
 import com.tuvin.pixelautomations.app
 import com.tuvin.pixelautomations.engine.Engine
+import com.tuvin.pixelautomations.engine.RunResult
 import com.tuvin.pixelautomations.model.Action
 import com.tuvin.pixelautomations.model.Automation
 import com.tuvin.pixelautomations.model.AutomationJson
-import com.tuvin.pixelautomations.model.MenuOption
-
-
 import com.tuvin.pixelautomations.model.RunLogRow
+import com.tuvin.pixelautomations.model.Trigger
+import com.tuvin.pixelautomations.setup.Clock
+import com.tuvin.pixelautomations.setup.I18n
+import com.tuvin.pixelautomations.setup.bare
 import com.tuvin.pixelautomations.triggers.TimeOfDayTrigger
+import com.tuvin.pixelautomations.ui.Hue
+import java.io.File
+import java.io.FileOutputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-class AppViewModel(application: Application) : AndroidViewModel(application) {
+/** The pages that open over the three tabs. */
+enum class Screen { EDITOR, SETTINGS, CONNECTIONS }
+
+/** How an automation's run is going or, if it was started here, how it ended. */
+enum class RunState { RUNNING, DONE, FAILED }
+
+/** A run that was started here and failed: which one, and why. */
+class Failure(val name: String, val why: String)
+
+/**
+ * What the app shows and does. Android may end the app behind your back, so the open pages are in [saved], and the draft in
+ * the editor is in a file of its own until it is saved or thrown away.
+ */
+class AppViewModel(application: Application, private val saved: SavedStateHandle = SavedStateHandle()) : AndroidViewModel(application) {
     private val repo = application.app.repo
 
-    val automations: StateFlow<List<Automation>> =
-        repo.automations.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-    val log: StateFlow<List<RunLogRow>> =
-        repo.log.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    /** Null until they are read. An automation that runs another one shows the name that one has now. */
+    val automations: StateFlow<List<Automation>?> = combine(
+        // One without a name is called by its trigger, in the app's language.
+        repo.automations, snapshotFlow { I18n.locale to Clock.is24Hour },
+    ) { all, _ ->
+        val names = all.associate { it.id to it.title.bare() }
+        all.map { a -> a.copy(actions = a.actions.eachStep { if (it is Action.RunAutomation) it.copy(name = names[it.automationId] ?: it.name) else it }) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val log: StateFlow<List<RunLogRow>?> =
+        repo.log.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun save(a: Automation) = viewModelScope.launch {
-        repo.save(a)
+    // ---- Pages ----
+
+    var tab by mutableIntStateOf(saved["tab"] ?: 0)
+        private set
+
+    /** The pages over the tabs, the one in front last. */
+    var screens by mutableStateOf(saved.get<String>("screens").orEmpty().split(',').mapNotNull { name -> Screen.entries.find { it.name == name } })
+        private set
+
+    var editing by mutableStateOf<Editing?>(null)
+        private set
+
+    /** Goes up with every editor that opens. Its page keeps its state under this number, also when Android ended the app meanwhile. */
+    var number by mutableIntStateOf(saved["number"] ?: 0)
+        private set
+
+    /** The automation that was just saved: the lists bring it into view. */
+    var fresh by mutableStateOf<Long?>(null)
+
+    fun show(tab: Int) {
+        this.tab = tab
+        saved["tab"] = tab
+    }
+
+    fun open(screen: Screen) {
+        if (screen !in screens) go(screens + screen)
+    }
+
+    /** Closes [screen], if it is still the one in front: a second tap on Back closes no second page. */
+    fun close(screen: Screen) {
+        if (screens.lastOrNull() == screen) go(screens - screen)
+    }
+
+    private fun go(to: List<Screen>) {
+        screens = to
+        saved["screens"] = to.joinToString(",") { it.name }
+    }
+
+    // ---- The editor ----
+
+    private val file = AtomicFile(File(application.noBackupFilesDir, "draft.json"))
+    private var keeping: Job? = null
+
+    /** A new automation; without a [trigger] it runs when it is tapped. */
+    fun new(trigger: Trigger? = null) {
+        val color = Hue.after(automations.value.orEmpty().maxByOrNull { it.id }?.look?.hue)
+        edit(Kept(Draft(trigger = trigger, color = color.name)))
+        if (trigger != null) editing?.unfold(Editing.TRIGGER, trigger.missing().firstOrNull()?.first)
+    }
+
+    fun edit(a: Automation) {
+        edit(Kept(Draft.of(a), a))
+        editing?.strict = a.gaps(automations.value.orEmpty()).isNotEmpty()
+    }
+
+    /** One whose steps can't run yet opens where something is missing. False: they lack nothing. The trigger may still be unfinished. */
+    fun finish(a: Automation): Boolean {
+        val gap = a.gaps(automations.value.orEmpty()).firstOrNull { it.at.isNotEmpty() } ?: return false
+        edit(a)
+        editing?.show(gap)
+        return true
+    }
+
+    /** [again]: it was open when Android ended the app. */
+    private fun edit(kept: Kept, again: Boolean = false) {
+        if (!again) saved["number"] = ++number
+        if (ends[kept.draft.id] == RunState.FAILED) ends.remove(kept.draft.id)
+        editing = Editing(kept.base, kept.draft, kept.ids, onChange = ::keep)
+        open(Screen.EDITOR)
+        keep()
+    }
+
+    private fun keep() {
+        keeping?.cancel()
+        keeping = viewModelScope.launch {
+            delay(400)
+            withContext(Dispatchers.IO) { write() }
+        }
+    }
+
+    /** Puts what was typed last on the phone now: the app is about to leave the screen. */
+    fun keepNow() {
+        if (keeping?.isActive == true) {
+            keeping?.cancel()
+            write()
+        }
+    }
+
+    private fun write() = synchronized(file) {
+        val kept = editing?.kept ?: return@synchronized
+        var out: FileOutputStream? = null
+        try {
+            out = file.startWrite()
+            out.write(AutomationJson.json.encodeToString(Kept.serializer(), kept).toByteArray())
+            file.finishWrite(out)
+        } catch (_: Exception) {
+            file.failWrite(out) // the draft stays in the editor, only not on the phone
+        }
+    }
+
+    fun saveDraft() {
+        val a = editing?.draft?.build() ?: return
+        close {
+            val id = repo.save(a)
+            if (a.id == 0L) numbered(id)
+            fresh = id
+            Engine.sync(getApplication())
+        }
+    }
+
+    /** What was never saved can't be stopped any more once its page is gone. */
+    fun discardDraft() {
+        if (editing?.base == null) stop(0)
+        close {}
+    }
+
+    private fun close(finish: suspend () -> Unit) {
+        val writing = keeping
+        editing = null
+        go(screens.takeWhile { it != Screen.EDITOR })
+        viewModelScope.launch {
+            writing?.cancelAndJoin()
+            finish()
+            withContext(Dispatchers.IO) { file.delete() }
+        }
+    }
+
+    // ---- The saved automations ----
+
+    /** Keeps what was changed in the lists. One that is turned on but still lacks something opens instead and shows what. */
+    fun save(a: Automation) {
+        val all = automations.value.orEmpty()
+        val before = all.firstOrNull { it.id == a.id }
+        val gap = if (a.enabled && before?.enabled == false) a.gaps(all).firstOrNull() else null
+        if (gap != null) {
+            edit(Kept(Draft.of(a), before))
+            editing?.show(gap)
+            return
+        }
+        viewModelScope.launch {
+            repo.save(a)
+            Engine.sync(getApplication())
+        }
+    }
+
+    /** Copies start switched off, or both would run. One without a name goes on being called by what is in it. */
+    fun duplicate(list: List<Automation>) = viewModelScope.launch {
+        val names = automations.value.orEmpty().map { it.title.bare() }.toMutableSet()
+        list.forEach { a ->
+            val name = if (a.name.isBlank()) "" else nextName(a.title.bare(), names).also { names += it }
+            fresh = repo.save(a.copy(id = 0, name = name, enabled = a.trigger == Trigger.Manual, color = a.look.hue.name))
+        }
         Engine.sync(getApplication())
     }
 
-    fun setEnabled(a: Automation, enabled: Boolean) = save(a.copy(enabled = enabled))
+    /** Those that were just deleted, for as long as that can be undone. */
+    var deleted by mutableStateOf(emptyList<Automation>())
 
-    fun delete(a: Automation) = viewModelScope.launch {
-        TimeOfDayTrigger.cancel(getApplication(), a.id)
-        repo.delete(a.id)
+    fun delete(list: List<Automation>) = viewModelScope.launch {
+        list.forEach {
+            stop(it.id)
+            TimeOfDayTrigger.cancel(getApplication(), it.id)
+            repo.delete(it.id)
+        }
         Engine.sync(getApplication())
+        deleted = (deleted + list).distinctBy { it.id } // those from a moment ago can still come back too
+    }
+
+    fun undoDelete() {
+        val list = deleted
+        deleted = emptyList()
+        viewModelScope.launch {
+            list.forEach { repo.restore(it) }
+            Engine.sync(getApplication())
+        }
+    }
+
+    // ---- Running ----
+
+    /** How those ended that were started here. A failure stays until its automation is run or opened again. */
+    private val ends = mutableStateMapOf<Long, RunState>()
+
+    /** By the automation's id; a draft that was never saved has the id 0. */
+    val runs: Map<Long, RunState> get() = ends + Engine.runs.associateWith { RunState.RUNNING }
+    var failure by mutableStateOf<Failure?>(null)
+
+    // Whatever runs it again, how it ended before is old then.
+    init {
+        Engine.begins = { ends -= it }
     }
 
     /** iOS ▶: run an automation's actions now, whatever its trigger. Works for unsaved drafts too. */
-    fun runNow(a: Automation) = Engine.launchRun(getApplication()) {
-        Engine.run(getApplication(), a, "Run Now", notify = false, tapped = true)
+    fun runNow(a: Automation) {
+        if (a.id in Engine.runs) return
+        val app = getApplication<App>()
+        var result: RunResult? = null
+        fun done(id: Long) {
+            val why = result?.failure
+            if (why != null) {
+                ends[id] = RunState.FAILED
+                if (app.inFront) failure = Failure(a.title, why)
+            } else if (result?.waits != true) { // it isn't done while it waits for a choice, and the notification says so
+                ends[id] = RunState.DONE
+                viewModelScope.launch {
+                    delay(1_500)
+                    if (ends[id] == RunState.DONE) ends.remove(id)
+                }
+            }
+        }
+        Engine.launchRun(app, a.id, ::done) {
+            result = Engine.run(app, a, "Run Now", notify = false, tapped = true, seen = { app.inFront && viewModelScope.isActive })
+        }
     }
 
-    /** All automations as one JSON file (Connections' passwords and tokens are stored separately, so not included). */
+    /** The draft is saved as number [id], and so its run goes on under that. */
+    private fun numbered(id: Long) {
+        Engine.saved(id)
+        ends.remove(0)?.takeIf { it != RunState.DONE }?.let { ends[id] = it }
+    }
+
+    /** Ends what is going on of it, whatever started it. */
+    fun stop(id: Long) {
+        Engine.stop(getApplication(), id)
+        ends.remove(id)
+    }
+
+    // ---- Files ----
+
+    /** Automations as one JSON file (Connections' passwords and tokens are stored separately, so not included). */
     suspend fun exportJson(): String = AutomationJson.encodeAll(repo.all())
 
     /**
-     * Adds the automations in [json] as new ones. "Run Another Automation" references are remapped to the new IDs.
-     * Returns how many were imported.
+     * Adds the automations in [json] as new ones, which run each other as the old ones did. Returns how many were imported.
      */
     suspend fun importJson(json: String): Int {
-        val incoming = AutomationJson.decodeAll(json)
-        val newIds = incoming.associate { it.id to repo.save(it.copy(id = 0)) }
-        incoming.forEach { a ->
-            val remapped = a.copy(id = newIds.getValue(a.id), actions = ImportRemap.remap(a.actions, newIds))
-            repo.save(remapped)
-        }
+        val here = repo.all()
+        val incoming = AutomationJson.decodeAll(json).map { it to repo.save(it.copy(id = 0)) }
+        // One that was shared before it was ever saved has the number 0, which in a step says that nothing is chosen yet.
+        val ids = incoming.associate { (old, id) -> old.id to id } - 0L
+        incoming.forEach { (old, id) -> repo.save(old.copy(id = id, actions = ImportRemap.remap(old.actions, ids, here))) }
         Engine.sync(getApplication())
         return incoming.size
     }
 
     /** Re-arm alarms and the service whenever the app opens. */
     fun refresh() = Engine.sync(getApplication())
+
+    // The draft that was open when Android ended the app. Last in here, because it needs everything above.
+    init {
+        val kept = runCatching { AutomationJson.json.decodeFromString(Kept.serializer(), file.readFully().decodeToString()) }.getOrNull()
+        if (kept != null && (kept.changed || Screen.EDITOR in screens)) edit(kept, again = true) else go(screens - Screen.EDITOR)
+    }
 }
 
-/** Points "Run Another Automation" at the imported copies' new IDs, including inside If and menus. */
+/** “Morning” becomes “Morning 2”, and that “Morning 3”: the first that isn't among [taken]. “Route 66” is a copy only if there is a “Route”. */
+fun nextName(name: String, taken: Set<String>): String {
+    val base = name.replace(Regex(" \\d{1,3}$"), "").takeIf { it in taken } ?: name
+    return generateSequence(2) { it + 1 }.map { "$base $it" }.first { it !in taken }
+}
+
+/**
+ * Points “Run Shortcut” at the imported copies' new numbers, including inside If and menus. One that isn't in the file is
+ * looked for among those [here]. Its number may belong to any other there, so the name has to be the same too.
+ */
 object ImportRemap {
-    fun remap(actions: List<Action>, ids: Map<Long, Long>): List<Action> = actions.map { a ->
-        when (a) {
-            is Action.RunAutomation -> ids[a.automationId]?.let { a.copy(automationId = it) } ?: a
-            is Action.If -> a.copy(then = remap(a.then, ids), otherwise = remap(a.otherwise, ids))
-            is Action.ChooseFromMenu -> a.copy(options = a.options.map { o: MenuOption -> o.copy(actions = remap(o.actions, ids)) })
-            else -> a
-        }
+    fun remap(actions: List<Action>, ids: Map<Long, Long>, here: List<Automation> = emptyList()): List<Action> = actions.eachStep { a ->
+        if (a !is Action.RunAutomation) return@eachStep a
+        val same = here.firstOrNull { it.id == a.automationId && it.title.bare() == a.name.bare() }?.id
+        a.copy(automationId = ids[a.automationId] ?: same ?: 0)
     }
 }

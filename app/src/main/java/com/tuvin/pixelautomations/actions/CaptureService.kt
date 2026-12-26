@@ -20,7 +20,9 @@ import com.tuvin.pixelautomations.setup.Permissions
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.completeWith
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
@@ -111,6 +113,7 @@ class CaptureService : Service() {
                 try {
                     withTimeoutOrNull(10_000) { allowed.await() } ?: error("no answer from the service")
                 } catch (e: Exception) {
+                    currentCoroutineContext().ensureActive()
                     Log.w(TAG, "capture refused", e)
                     error(t(
                         if (Permissions.granted(ctx, Permissions.ACCESSIBILITY)) "%s: Android didn't allow it in the background"
@@ -142,6 +145,7 @@ object Capture {
                     save(ctx, jpeg, name, "image/jpeg", IMAGES, "Pictures/Automations")
                     report.notes += t(if (isFront) "Front photo saved" else "Back photo saved")
                 } catch (e: Exception) {
+                    currentCoroutineContext().ensureActive()
                     Log.w(TAG, "photo failed, front=$isFront", e)
                     report.failures += "${t(if (isFront) "Front camera" else "Back camera")}: ${e.reason}"
                 }
@@ -176,6 +180,7 @@ object Capture {
             recorder.stop()
             return muted
         } catch (e: RuntimeException) { // "start failed: -38", "stop failed: -1007"
+            currentCoroutineContext().ensureActive()
             throw IllegalStateException("${t("Microphone")}: ${t("it didn't work (%s)", e.message)}", e)
         } finally {
             recorder.release()

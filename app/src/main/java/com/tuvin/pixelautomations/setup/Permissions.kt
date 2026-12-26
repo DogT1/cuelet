@@ -13,9 +13,13 @@ import com.tuvin.pixelautomations.actions.ShizukuShell
 import com.tuvin.pixelautomations.model.Action
 import com.tuvin.pixelautomations.model.Automation
 import com.tuvin.pixelautomations.model.Condition
+import com.tuvin.pixelautomations.model.RingerMode
 import com.tuvin.pixelautomations.model.RunMode
+import com.tuvin.pixelautomations.model.SendMode
+import com.tuvin.pixelautomations.model.SendVia
 import com.tuvin.pixelautomations.model.Trigger
 import com.tuvin.pixelautomations.model.VolumeStream
+import com.tuvin.pixelautomations.model.everyStep
 import com.tuvin.pixelautomations.model.flatten
 
 /** Which permissions each trigger needs. Asked for only when an automation uses that trigger. */
@@ -52,39 +56,74 @@ object Permissions {
     )
 
     fun needed(a: Action): List<String> = when (a) {
-        is Action.SetRinger, is Action.SetDnd -> listOf(DND_ACCESS)
+        is Action.SetDnd -> listOf(DND_ACCESS)
+        // Silent is a kind of Do Not Disturb to Android. Vibrate isn't, and any app may switch to it.
+        is Action.SetRinger -> if (a.mode == RingerMode.VIBRATE) emptyList() else listOf(DND_ACCESS)
         is Action.SetVolume -> if (a.stream == VolumeStream.RING || a.stream == VolumeStream.NOTIFICATION) listOf(DND_ACCESS) else emptyList()
         is Action.Brightness -> listOf(WRITE_SETTINGS)
         // SetRadio / ForceStop work without Shizuku too (they open the switch for a tap), so not listed as needed.
         is Action.HomeAssistant -> listOf(HOME_ASSISTANT)
+        is Action.ShowNotification, is Action.ChooseFromMenu -> listOf(POST_NOTIFICATIONS)
         // Anti-theft actions run from the background/lock screen, so location must be "all the time".
-        is Action.SendLocation -> listOf(FINE_LOCATION, BACKGROUND_LOCATION)
+        is Action.SendLocation -> listOf(FINE_LOCATION, BACKGROUND_LOCATION) + when {
+            a.via == SendVia.SMS -> listOf(SEND_SMS)
+            a.mode == SendMode.AUTO -> listOf(ACCESSIBILITY) // it presses Send in the other app
+            else -> emptyList()
+        }
         is Action.CapturePhoto -> listOf(CAMERA)
         is Action.RecordAudio -> listOf(RECORD_AUDIO)
         is Action.LockScreen, is Action.TakeScreenshot -> listOf(ACCESSIBILITY)
-        is Action.SendSms -> listOf(SEND_SMS)
+        is Action.SendSms -> listOf(SEND_SMS) + if (a.includeLocation) listOf(FINE_LOCATION, BACKGROUND_LOCATION) else emptyList()
         is Action.If -> needed(a.condition)
         else -> emptyList()
     }
 
     fun needed(c: Condition): List<String> = when (c) {
-        // The check runs from the background service.
-        is Condition.AtPlace -> listOf(FINE_LOCATION, BACKGROUND_LOCATION)
+        // The check runs from the background service. Android tells the name of a network only to apps that may know the place.
+        is Condition.AtPlace, is Condition.WifiIs -> listOf(FINE_LOCATION, BACKGROUND_LOCATION)
         is Condition.BluetoothConnected -> listOf(NEARBY)
         is Condition.AppInFront -> listOf(ACCESSIBILITY)
         else -> emptyList()
     }
 
     /**
-     * Everything an automation still needs: its trigger's and its actions' permissions. [all]: every saved automation,
-     * for the ones it runs.
+     * Everything an automation needs for its trigger and for its steps, those of the automations it runs too. [all]: every
+     * saved automation, to find those. [mayOpen]: the accessibility service is on, for whatever automation.
      */
-    fun missing(ctx: Context, a: Automation, all: List<Automation>): List<String> {
+    fun needed(a: Automation, all: List<Automation>, mayOpen: Boolean = false): List<String> {
+        val byItself = a.trigger != Trigger.Manual
+        val asks = byItself && a.runMode == RunMode.AFTER_CONFIRMATION
         // A tap on Run lets the app use the camera or microphone. Without a tap, only an app whose accessibility
         // service is on may use them in the background.
-        val untapped = a.runMode == RunMode.IMMEDIATELY && captures(a.actions, all).isNotEmpty()
-        return (needed(a.trigger) + flatten(a.actions).flatMap(::needed) + if (untapped) listOf(ACCESSIBILITY) else emptyList())
-            .distinct().filterNot { granted(ctx, it) }
+        val untapped = byItself && !asks && captures(a.actions, all).isNotEmpty()
+        val tells = byItself && !asks && a.notifyWhenRun
+        val steps = everyStep(a.actions, all)
+        return buildList {
+            addAll(needed(a.trigger))
+            steps.forEach { addAll(needed(it)) }
+            if (untapped) add(ACCESSIBILITY)
+            // Only an app with the accessibility service may open something by itself. Any other shows a notification to tap.
+            val taps = byItself && !mayOpen && ACCESSIBILITY !in this && steps.any(::opens)
+            if (asks || tells || taps) add(POST_NOTIFICATIONS)
+        }.distinct()
+    }
+
+    /** Whether a step puts something on the screen, or may have to: a switch needs a tap while Shizuku isn't running. */
+    private fun opens(a: Action): Boolean = when (a) {
+        is Action.OpenApp, is Action.OpenUrl, is Action.SetAlarm, is Action.StartTimer, is Action.SetRadio, is Action.ForceStop -> true
+        is Action.SendLocation -> a.via != SendVia.SMS
+        else -> false
+    }
+
+    /** What an automation still needs. */
+    fun missing(ctx: Context, a: Automation, all: List<Automation>): List<String> =
+        needed(a, all, granted(ctx, ACCESSIBILITY)).filterNot { granted(ctx, it) }
+
+    /** The same for all of them at once, by their ids: Android is asked only once for each permission. */
+    fun missing(ctx: Context, all: List<Automation>): Map<Long, List<String>> {
+        val answers = mutableMapOf<String, Boolean>()
+        fun has(permission: String) = answers.getOrPut(permission) { granted(ctx, permission) }
+        return all.associate { a -> a.id to needed(a, all, has(ACCESSIBILITY)).filterNot(::has) }
     }
 
     /**
@@ -191,7 +230,7 @@ object Permissions {
         ACCESSIBILITY -> "Accessibility (App trigger)"
         DND_ACCESS -> "Do Not Disturb access"
         WRITE_SETTINGS -> "Modify system settings"
-        SHIZUKU -> if (ShizukuShell.available()) "Shizuku permission" else "Shizuku running"
+        SHIZUKU -> "Shizuku"
         HOME_ASSISTANT -> "Home Assistant details (Connections)"
         else -> permission.substringAfterLast('.')
     }

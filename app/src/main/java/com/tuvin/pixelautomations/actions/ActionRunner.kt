@@ -1,7 +1,8 @@
 package com.tuvin.pixelautomations.actions
 
+import android.app.PendingIntent
+import com.tuvin.pixelautomations.setup.Permissions
 import com.tuvin.pixelautomations.setup.t
-
 import android.app.Notification
 import android.app.NotificationManager
 import android.bluetooth.BluetoothManager
@@ -40,7 +41,9 @@ import com.tuvin.pixelautomations.model.VolumeStream
 import com.tuvin.pixelautomations.model.label
 import com.tuvin.pixelautomations.setup.Connections
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
@@ -57,22 +60,32 @@ val Exception.reason: String get() = message ?: javaClass.simpleName
 
 /** Runs one action. Throws with a readable message when it can't; the engine logs it and stops the automation. */
 object ActionRunner {
-    /** "Run automation" may nest, but not forever (a loop of automations running each other). */
+    /** "Run Shortcut" may nest, but not forever (a loop of shortcuts running each other). */
     const val MAX_DEPTH = 5
 
     /**
      * [sender] is the phone number that triggered an SMS, for a "Send SMS" action that replies to it. What the action
      * did goes into [report].
      */
-    suspend fun run(ctx: Context, action: Action, report: RunReport, depth: Int = 0, sender: String? = null): Unit = when (action) {
+    suspend fun run(ctx: Context, action: Action, report: RunReport, depth: Int = 0, sender: String? = null) {
+        currentCoroutineContext().ensureActive() // a run that was stopped starts no other step
+        step(ctx, action, report, depth, sender)
+    }
+
+    private suspend fun step(ctx: Context, action: Action, report: RunReport, depth: Int, sender: String?): Unit = when (action) {
         is Action.ShowNotification -> attempt(report) { ShowNotificationAction.run(ctx, action) }
         is Action.OpenApp -> {
             val intent = ctx.packageManager.getLaunchIntentForPackage(action.app.pkg)
-                ?: error(t("%s isn't installed", action.app.name))
+                ?: error(if (action.app.pkg.isBlank()) t("Choose an app") else t("%s isn't installed", action.app.name))
             startFromBackground(ctx, intent, action.app.name, report)
         }
-        is Action.OpenUrl -> startFromBackground(ctx, Intent(Intent.ACTION_VIEW, Uri.parse(action.url)), action.url, report)
+        is Action.OpenUrl -> {
+            // Browsers only know “https”, but a QR code may say “HTTPS”. How other apps want theirs is up to them.
+            val address = Uri.parse(action.url).let { if (it.scheme?.lowercase() in setOf("http", "https")) it.normalizeScheme() else it }
+            startFromBackground(ctx, Intent(Intent.ACTION_VIEW, address), action.url, report)
+        }
         is Action.Webhook -> {
+            check(action.url.startsWith("http", ignoreCase = true)) { t("Type a web address") }
             val r = Http.request(action.url, action.method, Http.parseHeaders(action.headers), action.body.ifBlank { null })
             check(r.ok) { "${action.method} ${action.url} → HTTP ${r.code}" }
         }
@@ -141,8 +154,9 @@ object ActionRunner {
         is Action.Vibrate -> ctx.getSystemService(VibratorManager::class.java).defaultVibrator
             .vibrate(VibrationEffect.createOneShot(action.millis.coerceIn(10, 5_000).toLong(), VibrationEffect.DEFAULT_AMPLITUDE))
         is Action.RunAutomation -> {
-            check(depth < MAX_DEPTH) { t("Stopped: automations run each other more than %d deep", MAX_DEPTH) }
-            val other = ctx.app.repo.get(action.automationId) ?: error(t("“%s” no longer exists", action.name))
+            check(depth < MAX_DEPTH) { t("Stopped: shortcuts run each other more than %d deep", MAX_DEPTH) }
+            val other = ctx.app.repo.get(action.automationId)
+                ?: error(if (action.name.isBlank()) t("Choose a shortcut") else t("“%s” no longer exists", action.name))
             other.actions.forEach { run(ctx, it, report, depth + 1, sender) }
         }
         is Action.SetRadio -> {
@@ -166,7 +180,8 @@ object ActionRunner {
             val maps = "https://maps.google.com/?q=${loc.latitude},${loc.longitude}"
             val text = if (action.note.isBlank()) maps else "${action.note}\n$maps"
             val number = action.to.ifBlank { sender }
-            val byHand = action.mode != SendMode.AUTO
+            // The service in Accessibility presses Send, but only if it is on.
+            val byHand = action.mode != SendMode.AUTO || !Permissions.granted(ctx, Permissions.ACCESSIBILITY)
             when (action.via) {
                 SendVia.SMS -> {
                     Sms.send(ctx, number ?: error(t("No one to send to; pick a contact")), text)
@@ -184,7 +199,7 @@ object ActionRunner {
             }
         }
         is Action.CapturePhoto -> {
-            check(action.front || action.back) { "pick at least one camera" }
+            check(action.front || action.back) { t("Choose a camera") }
             attempt(report) { Capture.photos(ctx, action.front, action.back, report) }
         }
         is Action.RecordAudio -> attempt(report) { Capture.audio(ctx, action.seconds, report) }
@@ -194,20 +209,20 @@ object ActionRunner {
         is Action.TakeScreenshot -> check(com.tuvin.pixelautomations.engine.AppWatchService.globalAction(GLOBAL_ACTION_TAKE_SCREENSHOT)) {
             t("Turn on the App-trigger accessibility service first")
         }
-        is Action.SetAlarm -> {
+        is Action.SetAlarm -> attempt(report) {
             val intent = Intent(android.provider.AlarmClock.ACTION_SET_ALARM)
                 .putExtra(android.provider.AlarmClock.EXTRA_HOUR, action.hour)
                 .putExtra(android.provider.AlarmClock.EXTRA_MINUTES, action.minute)
                 .putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true)
             if (action.label.isNotBlank()) intent.putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, action.label)
-            startFromBackground(ctx, intent, "Clock", report)
+            startFromBackground(ctx, intent, t("the Clock app"), report)
         }
-        is Action.StartTimer -> {
+        is Action.StartTimer -> attempt(report) {
             val intent = Intent(android.provider.AlarmClock.ACTION_SET_TIMER)
                 .putExtra(android.provider.AlarmClock.EXTRA_LENGTH, action.seconds)
                 .putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true)
             if (action.label.isNotBlank()) intent.putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, action.label)
-            startFromBackground(ctx, intent, "Clock", report)
+            startFromBackground(ctx, intent, t("the Clock app"), report)
         }
         is Action.SendSms -> attempt(report) {
             val to = action.to.ifBlank { sender } ?: error(t("No one to text; set a number"))
@@ -230,7 +245,7 @@ object ActionRunner {
             branch.forEach { run(ctx, it, report, depth, sender) }
         }
         // The engine handles menus at the top level; nested ones can't wait for a tap.
-        is Action.ChooseFromMenu -> error(t("Choose from Menu only works as a top-level action"))
+        is Action.ChooseFromMenu -> error(t("Choose from Menu only works directly in the shortcut you start, not inside If or another shortcut"))
         is Action.ForceStop -> {
             if (ShizukuShell.permitted()) {
                 ShizukuShell.run(ShizukuShell.forceStopCommand(action.app.pkg))
@@ -245,29 +260,27 @@ object ActionRunner {
     }
 
     /**
-     * For photos, recordings, texts, the location, notifications, speech and Do Not Disturb: a failure goes into the log
-     * but doesn't cancel the steps after it, so a text that can't be sent doesn't cost you the photo that follows.
+     * For photos, recordings, texts, the location, notifications, speech, Do Not Disturb, alarms and timers: a failure goes
+     * into the log but doesn't cancel the steps after it, so a text that can't be sent doesn't cost you the photo that follows.
      */
-    private inline fun attempt(report: RunReport, step: () -> Unit) {
+    private suspend inline fun attempt(report: RunReport, step: () -> Unit) {
         try {
             step()
         } catch (e: Exception) {
+            currentCoroutineContext().ensureActive() // being stopped is no failure
             Log.w(TAG, "step failed, going on", e)
             report.failures += e.reason
         }
     }
 
     /**
-     * Android blocks background apps from opening screens unless they hold an exemption: an enabled Accessibility
-     * service (the App trigger) or "Display over other apps". Without one, the user gets a tap-to-open notification.
+     * Android blocks apps that aren't on the screen from opening something there unless they hold an exemption: an enabled
+     * Accessibility service (the App trigger) or "Display over other apps". Without one, the user gets a tap-to-open notification.
      * [lastTapIsYours]: the screen only holds the switch, Send or stop button, and pressing it is up to the user.
      */
-    private fun startFromBackground(ctx: Context, intent: Intent, what: String, report: RunReport, lastTapIsYours: Boolean = false) {
+    private suspend fun startFromBackground(ctx: Context, intent: Intent, what: String, report: RunReport, lastTapIsYours: Boolean = false) {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (Settings.canDrawOverlays(ctx) || com.tuvin.pixelautomations.setup.Permissions.granted(
-                ctx, com.tuvin.pixelautomations.setup.Permissions.ACCESSIBILITY,
-            )
-        ) {
+        if (ctx.app.inFront || Settings.canDrawOverlays(ctx) || Permissions.granted(ctx, Permissions.ACCESSIBILITY)) {
             ctx.startActivity(intent)
             if (lastTapIsYours) report.notes += t("Opened %s: the last tap is yours", what)
         } else attempt(report) {
@@ -294,11 +307,11 @@ object ActionRunner {
 
 /** iOS "Show Notification". */
 object ShowNotificationAction {
-    private val nextId = AtomicInteger(300_000)
+    /** Goes on from the clock: with a fixed start, those after a restart would take the place of older ones that are still there. */
+    private val nextId = AtomicInteger((System.currentTimeMillis() / 1000).toInt())
 
     fun run(ctx: Context, a: Action.ShowNotification) {
-        val n = Notification.Builder(ctx, Notifications.FROM_ACTIONS)
-            .setSmallIcon(R.drawable.ic_automation)
+        val n = Notifications.builder(ctx, Notifications.FROM_ACTIONS)
             .setContentTitle(a.title)
             .setContentText(a.body)
             .setStyle(Notification.BigTextStyle().bigText(a.body))
@@ -308,14 +321,14 @@ object ShowNotificationAction {
     }
 
     fun tapToOpen(ctx: Context, title: String, intent: Intent) {
-        val pi = android.app.PendingIntent.getActivity(ctx, nextId.get(), intent, android.app.PendingIntent.FLAG_IMMUTABLE)
-        val n = Notification.Builder(ctx, Notifications.FROM_ACTIONS)
-            .setSmallIcon(R.drawable.ic_automation)
+        val id = nextId.incrementAndGet()
+        val pi = PendingIntent.getActivity(ctx, id, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = Notifications.builder(ctx, Notifications.FROM_ACTIONS)
             .setContentTitle(title)
             .setContentIntent(pi)
             .setAutoCancel(true)
             .build()
-        Notifications.show(ctx, nextId.incrementAndGet(), n)
+        Notifications.show(ctx, id, n)
     }
 }
 
@@ -373,6 +386,7 @@ object Speech {
                 spoken.await()
             } ?: error(t(if (ready.isCompleted) "Stopped speaking after one minute" else "Text-to-speech isn't available"))
         } finally {
+            tts.stop() // or it would go on talking after the run was stopped
             tts.shutdown()
         }
     }

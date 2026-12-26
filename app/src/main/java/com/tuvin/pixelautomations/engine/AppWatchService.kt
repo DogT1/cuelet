@@ -99,7 +99,7 @@ class AppWatchService : AccessibilityService() {
     }
 
     private fun looksLikeSend(text: String) =
-        listOf("send", "שלח", "отправ", "إرسال").any { text.contains(it, ignoreCase = true) }
+        listOf("send", "שלח", "שליחה", "отправ", "إرسال", "envoyer", "enviar", "invia").any { text.contains(it, ignoreCase = true) }
 
     private fun firstMatch(node: AccessibilityNodeInfo?, pred: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
         if (node == null) return null

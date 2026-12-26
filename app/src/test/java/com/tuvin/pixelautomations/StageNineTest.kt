@@ -41,7 +41,7 @@ class StageNineTest {
         val a = Automation(
             name = "Lost phone",
             trigger = Trigger.Message(senders = listOf("+972...", "Dad"), contains = "FIND MY PHONE"),
-            actions = listOf(Action.SendLocation(), Action.CapturePhoto(true, true)),
+            actions = listOf(Action.SendLocation(to = "+972..."), Action.CapturePhoto(true, true)),
             runMode = com.tuvin.pixelautomations.model.RunMode.IMMEDIATELY,
             notifyWhenRun = false,
         )

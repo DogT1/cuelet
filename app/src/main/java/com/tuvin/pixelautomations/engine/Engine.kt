@@ -1,7 +1,9 @@
 package com.tuvin.pixelautomations.engine
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.tuvin.pixelautomations.setup.t
-
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.os.PowerManager
@@ -19,10 +21,19 @@ import com.tuvin.pixelautomations.setup.Permissions
 import com.tuvin.pixelautomations.triggers.ArriveLeaveTrigger
 import com.tuvin.pixelautomations.triggers.NfcTrigger
 import com.tuvin.pixelautomations.triggers.TimeOfDayTrigger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 const val TAG = "PixelAutomations"
 
@@ -38,6 +49,9 @@ object RunRules {
         RunMode.AFTER_CONFIRMATION -> Decision.AskFirst
     }
 }
+
+/** How a run ended: what went wrong, if anything, and whether it now waits for a choice from a menu. */
+class RunResult(val failure: String?, val waits: Boolean)
 
 object Engine {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -68,34 +82,86 @@ object Engine {
                 }
                 log(ctx, a, why, result)
             }
-            is RunRules.Decision.RunNow -> launchRun(ctx) { run(ctx, a, why, d.notify, sender) }
+            is RunRules.Decision.RunNow -> launchRun(ctx, a.id) { run(ctx, a, why, d.notify, sender) }
         }
     }
 
     /**
      * Gives a run its own coroutine: a long one (a recording, a Wait) may not hold up the next automation, the next
-     * alarm or the broadcast that started it. Keeps the phone awake meanwhile, for at most 10 minutes.
+     * alarm or the broadcast that started it. Keeps the phone awake meanwhile, for at most 10 minutes, and the background
+     * service, or Android would freeze the run soon after the app is left. [id]: its automation's, for [stop]. A run that comes
+     * to its end by itself tells [done] the id it has by then.
      */
-    fun launchRun(ctx: Context, run: suspend () -> Unit) {
+    fun launchRun(ctx: Context, id: Long, done: (Long) -> Unit = {}, run: suspend () -> Unit): Job {
         val awake = ctx.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "cuelet:run")
         awake.acquire(10 * 60_000L)
-        scope.launchCatching(run).invokeOnCompletion { awake.release() }
+        synchronized(this) {
+            running++
+            AutomationService.update(ctx, needed = true)
+        }
+        begins(id)
+        return scope.launchCatching(run).also { job ->
+            synchronized(this) { going += job to id }
+            job.invokeOnCompletion {
+                awake.release()
+                synchronized(this) { going[job].also { going -= job } }?.let(done)
+                ended(ctx)
+            }
+        }
     }
 
-    suspend fun run(ctx: Context, a: Automation, why: String, notify: Boolean, sender: String? = null, tapped: Boolean = false) =
-        runFrom(ctx, a, 0, why, notify, sender = sender, tapped = tapped)
+    /** The runs that weren't stopped, whatever started them, with their automations' ids. A draft that was never saved has the id 0. */
+    private var going by mutableStateOf(emptyMap<Job, Long>())
+
+    /** Told whenever a run of that automation begins, whatever starts it. */
+    var begins: (id: Long) -> Unit = {}
+
+    /** The automations that are running, also those that were started before the app was closed and opened again. */
+    val runs: Set<Long> get() = going.values.toSet()
+
+    /**
+     * Ends all of an automation's runs: the step they are at is cut off, and those after it don't start. One that waits for a
+     * choice from a menu doesn't go on either.
+     */
+    fun stop(ctx: Context, id: Long) {
+        val jobs = synchronized(this) { going.filterValues { it == id }.keys.also { going -= it } }
+        jobs.forEach { it.cancel() }
+        PendingMenus.drop(ctx, id)
+    }
+
+    /** The draft was saved as number [id], and what it runs goes on under that. */
+    fun saved(id: Long) = synchronized(this) {
+        going = going.mapValues { (_, old) -> if (old == 0L) id else old }
+        PendingMenus.saved(id)
+    }
+
+    /** How many runs haven't ended yet. One that was stopped may need a moment for that. */
+    private var running = 0
+
+    private fun ended(ctx: Context) = scope.launchCatching {
+        syncing.withLock {
+            // If the list can't be read, the service rather stays.
+            val waits = runCatching { ctx.app.repo.all().any { it.waits } }.getOrDefault(true)
+            synchronized(this) { if (--running == 0 && !waits) AutomationService.update(ctx, needed = false) }
+        }
+    }
+
+    suspend fun run(
+        ctx: Context, a: Automation, why: String, notify: Boolean, sender: String? = null, tapped: Boolean = false, seen: () -> Boolean = { false },
+    ): RunResult = runFrom(ctx, a, 0, why, notify, sender = sender, tapped = tapped, seen = seen)
 
     /**
      * Runs [a]'s top-level actions from [start]. A Choose from Menu pauses the run: its notification's buttons
      * resume it through [MenuReceiver] with the chosen option's actions, then the actions after the menu.
-     * [tapped]: someone just tapped Run and is waiting for it, so a failure shows a notification even without [notify].
-     * The tap also opens the camera and microphone to the run.
+     * [tapped]: someone just tapped Run, which opens the camera and microphone to the run. A failure shows a notification
+     * even without [notify], unless the app is [seen] to be on the screen, which then tells about it itself.
      */
     suspend fun runFrom(
         ctx: Context, a: Automation, start: Int, why: String, notify: Boolean,
-        prefix: List<Action> = emptyList(), sender: String? = null, tapped: Boolean = false,
-    ) {
+        prefix: List<Action> = emptyList(), sender: String? = null, tapped: Boolean = false, seen: () -> Boolean = { false },
+    ): RunResult {
         val report = RunReport()
+        val job = currentCoroutineContext()[Job]
         var ran = 0
         var waiting: String? = null
         try {
@@ -103,9 +169,12 @@ object Engine {
             CaptureService.hold(ctx, captures.filter { Permissions.granted(ctx, it) }.toSet()) {
                 prefix.forEach { ActionRunner.run(ctx, it, report, sender = sender); ran++ }
                 for (i in start until a.actions.size) {
+                    currentCoroutineContext().ensureActive() // a step may only notice at its end that the run was stopped
                     val action = a.actions[i]
                     if (action is Action.ChooseFromMenu) {
-                        Notifications.menu(ctx, a, i, action, PendingMenus.put(a, i))
+                        // The draft that this is may have been saved meanwhile.
+                        val token = synchronized(this@Engine) { PendingMenus.put(a.copy(id = going[job] ?: a.id), i) }
+                        Notifications.menu(ctx, a, i, action, token)
                         waiting = t("Waiting for a choice in “%s”", action.prompt.ifBlank { t("Choose") })
                         break
                     }
@@ -114,33 +183,45 @@ object Engine {
                 }
             }
         } catch (e: Exception) {
+            if (!currentCoroutineContext().isActive) { // stopped by hand
+                val stopped = if (ran == 1) t("Stopped after 1 action") else t("Stopped after %d actions", ran)
+                log(ctx, a, why, (listOf(stopped) + report.failures + report.notes).joinToString(" · "))
+                throw e
+            }
             Log.e(TAG, "run failed: ${a.title}", e)
             report.failures += e.reason
         }
         val failed = report.failures.isNotEmpty()
-        val outcome = waiting ?: if (failed) null else t("Ran %d action(s)", ran)
+        val outcome = waiting ?: if (failed) null else if (ran == 1) t("Ran 1 action") else t("Ran %d actions", ran)
         val details = (report.failures + listOfNotNull(outcome) + report.notes).joinToString(" · ")
         val result = if (failed) t("Failed: %s", details) else details
         log(ctx, a, why, result)
         Log.i(TAG, "ran ${a.title}: $result")
-        if (notify || (tapped && failed)) Notifications.ran(ctx, a, details, failed)
+        if (notify || failed && !seen()) Notifications.ran(ctx, a, details, failed)
+        return RunResult(details.takeIf { failed }, waits = waiting != null)
     }
 
     /** Bring alarms, geofences, the NFC listener and the background service in line with the saved automations. */
     fun sync(ctx: Context) {
         scope.launch {
-            val all = ctx.app.repo.all()
-            TimeOfDayTrigger.syncAlarms(ctx, all)
-            ArriveLeaveTrigger.sync(ctx, all)
-            NfcTrigger.sync(ctx, all)
-            AutomationService.update(ctx, needed = all.any { it.enabled })
+            syncing.withLock {
+                val all = ctx.app.repo.all()
+                TimeOfDayTrigger.syncAlarms(ctx, all)
+                ArriveLeaveTrigger.sync(ctx, all)
+                NfcTrigger.sync(ctx, all)
+                synchronized(this@Engine) { AutomationService.update(ctx, needed = running > 0 || all.any { it.waits }) }
+            }
         }
     }
+
+    /** One after the other, so that the last one goes by what is saved last. */
+    private val syncing = Mutex()
 
     /** Record that a trigger fired but its condition wasn't met (e.g. Before I Commute away from home). */
     suspend fun logSkip(ctx: Context, a: Automation, why: String, result: String) = log(ctx, a, why, result)
 
-    private suspend fun log(ctx: Context, a: Automation, why: String, result: String) {
+    /** What ran gets its line, even if the run is stopped just now. */
+    private suspend fun log(ctx: Context, a: Automation, why: String, result: String) = withContext(NonCancellable) {
         ctx.app.repo.addLog(
             RunLogRow(automationId = a.id, name = a.title, at = System.currentTimeMillis(), trigger = why, result = result)
         )
@@ -157,12 +238,20 @@ object PendingMenus {
 
     fun put(a: Automation, index: Int): Int = next.getAndIncrement().also { pending[it] = a to index }
     fun take(token: Int): Pair<Automation, Int>? = pending.remove(token)
+
+    /** Those of a deleted automation or of a draft that was thrown away. */
+    fun drop(ctx: Context, id: Long) = pending.filterValues { (a, _) -> a.id == id }.keys.forEach { if (take(it) != null) Notifications.cancelMenu(ctx, it) }
+
+    /** The draft was saved as number [id]. */
+    fun saved(id: Long) = pending.replaceAll { _, (a, index) -> (if (a.id == 0L) a.copy(id = id) else a) to index }
 }
 
 /** Launches [block], logging instead of crashing the service if it throws. */
 fun CoroutineScope.launchCatching(block: suspend () -> Unit) = launch {
     try {
         block()
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         Log.e(TAG, "event handling failed", e)
     }

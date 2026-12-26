@@ -97,11 +97,12 @@ object Locations {
     suspend fun current(ctx: Context, timeoutMs: Long = 20_000): Location? {
         if (!Permissions.granted(ctx, Permissions.FINE_LOCATION)) return null
         val client = LocationServices.getFusedLocationProviderClient(ctx)
-        val cts = CancellationTokenSource()
-        val fresh = withTimeoutOrNull(timeoutMs) {
-            client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, cts.token).await()
+        val search = CancellationTokenSource()
+        val fresh = try {
+            withTimeoutOrNull(timeoutMs) { client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, search.token).await() }
+        } finally {
+            search.cancel() // also when the run was stopped, or Android would go on looking
         }
-        if (fresh == null) cts.cancel()
         return fresh ?: client.lastLocation.await()
     }
 }

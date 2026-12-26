@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Keeps the phone awake while an automation runs with the screen off. Granted at install, no prompt. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Set Alarm and Start Timer hand over to the clock app, which only listens to apps with this. Granted at install, no prompt. -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- Bluetooth trigger: connection events and the paired-device list. -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- Wi-Fi trigger: network state; names of networks need location (only asked for named networks). -->
@@ -68,7 +70,7 @@
         android:label="Cuelet"
         android:supportsRtl="true"
         android:networkSecurityConfig="@xml/network_security"
-        android:theme="@android:style/Theme.Material.NoActionBar">
+        android:theme="@style/Cuelet">
 
         <!-- Lets Shizuku hand this app its binder (Shizuku actions). -->
         <provider
@@ -79,10 +81,29 @@
             android:multiprocess="false"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
+        <!-- Gives the file that Share made to the app that was picked for it, and to no other. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/shared_files" />
+        </provider>
+
+        <!--
+            uiMode: the pages follow the phone's dark mode without a restart.
+            singleTask: opened by the installer first and by its icon later, Android would put a second one over the first,
+            each with the same unsaved draft.
+        -->
         <activity
             android:name=".MainActivity"
+            android:configChanges="uiMode"
             android:exported="true"
-            android:screenOrientation="portrait">
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

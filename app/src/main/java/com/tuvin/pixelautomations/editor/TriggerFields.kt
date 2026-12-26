@@ -1,0 +1,411 @@
+package com.tuvin.pixelautomations.editor
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.bluetooth.BluetoothManager
+import android.content.Context
+import android.net.wifi.WifiManager
+import android.nfc.NdefMessage
+import android.nfc.NdefRecord
+import android.nfc.NfcAdapter
+import android.nfc.Tag
+import android.nfc.tech.Ndef
+import android.nfc.tech.NdefFormatable
+import android.os.Handler
+import android.os.Looper
+import android.provider.Telephony
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.Nfc
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.dp
+import com.tuvin.pixelautomations.model.Apps
+import com.tuvin.pixelautomations.model.BtDevice
+import com.tuvin.pixelautomations.model.Place
+import com.tuvin.pixelautomations.model.Slot
+import com.tuvin.pixelautomations.model.TimeWindow
+import com.tuvin.pixelautomations.model.Trigger
+import com.tuvin.pixelautomations.model.daysLabel
+import com.tuvin.pixelautomations.model.workoutName
+import com.tuvin.pixelautomations.model.workoutTypes
+import com.tuvin.pixelautomations.setup.Clock
+import com.tuvin.pixelautomations.setup.Permissions
+import com.tuvin.pixelautomations.setup.numbers
+import com.tuvin.pixelautomations.setup.t
+import com.tuvin.pixelautomations.triggers.NfcTrigger
+import com.tuvin.pixelautomations.triggers.WifiTrigger
+import com.tuvin.pixelautomations.ui.ActionRow
+import com.tuvin.pixelautomations.ui.CardRow
+import com.tuvin.pixelautomations.ui.ChoiceRow
+import com.tuvin.pixelautomations.ui.DayRow
+import com.tuvin.pixelautomations.ui.EntryRow
+import com.tuvin.pixelautomations.ui.InfoRow
+import com.tuvin.pixelautomations.ui.InputRow
+import com.tuvin.pixelautomations.ui.LateTaps
+import com.tuvin.pixelautomations.ui.ListInputRow
+import com.tuvin.pixelautomations.ui.MenuRow
+import com.tuvin.pixelautomations.ui.NoteRow
+import com.tuvin.pixelautomations.ui.Sheet
+import com.tuvin.pixelautomations.ui.SliderRow
+import com.tuvin.pixelautomations.ui.TickRow
+import com.tuvin.pixelautomations.ui.ValueRow
+import java.util.Locale
+
+/** A page or a dialog on which a value is chosen; `close` takes it away. */
+typealias Picker = @Composable (close: () -> Unit) -> Unit
+
+/** Where [slot] of this trigger is chosen, or null if that happens in its card. */
+fun Trigger.picker(slot: Slot, onChange: (Trigger) -> Unit): Picker? = when {
+    this is Trigger.TimeOfDay && slot == Slot.TIME ->
+        { close -> ClockDialog(t("Time"), hour * 60 + minute, close) { onChange(copy(hour = it / 60 % 24, minute = it % 60)) } }
+    this is Trigger.Arrive && slot == Slot.PLACE -> { close -> PlaceSheet(t("Arrive"), place, close) { onChange(copy(place = it)) } }
+    this is Trigger.Leave && slot == Slot.PLACE -> { close -> PlaceSheet(t("Leave"), place, close) { onChange(copy(place = it)) } }
+    this is Trigger.BeforeCommute && slot == Slot.TIME ->
+        { close -> ClockDialog(t("I usually leave at"), departHour * 60 + departMinute, close) { onChange(copy(departHour = it / 60 % 24, departMinute = it % 60)) } }
+    this is Trigger.BeforeCommute && slot == Slot.PLACE ->
+        { close -> PlaceSheet(t("From (usually Home)"), origin, close) { onChange(copy(origin = it)) } }
+    this is Trigger.BeforeCommute && slot == Slot.DESTINATION ->
+        { close -> PlaceSheet(t("To (usually Work)"), destination, close) { onChange(copy(destination = it)) } }
+    this is Trigger.App && slot == Slot.APPS -> { close -> AppSheet(apps, many = true, close) { onChange(copy(apps = it)) } }
+    this is Trigger.Workout && slot == Slot.WORKOUT -> { close -> WorkoutSheet(types, close) { onChange(copy(types = it)) } }
+    else -> null
+}
+
+/**
+ * What can be set about a trigger besides which of its events counts, as rows. [missing]: what to say at the values it still needs. [ready]: the
+ * value that was tapped in the sentence, so its field opens the keyboard. [sun]: the search for the place of sunrise and
+ * sunset. [onOpen] shows the [picker] of a value.
+ */
+@Composable
+fun TriggerFields(trigger: Trigger, missing: Map<Slot, String>, ready: Ready?, sun: SunSearch, onOpen: (Slot) -> Unit, onChange: (Trigger) -> Unit) {
+    when (trigger) {
+        is Trigger.TimeOfDay -> {
+            if (trigger.solar == null) {
+                ValueRow(t("Time"), Clock.text(trigger.hour, trigger.minute)) { onOpen(Slot.TIME) }
+            } else {
+                MenuRow(t("When"), trigger.options(Slot.BEFORE).orEmpty(), trigger, onPick = onChange)
+                SunLocation(trigger, missing[Slot.PLACE], sun)
+            }
+            Days(trigger.days) { onChange(trigger.copy(days = it)) }
+        }
+        is Trigger.Arrive -> {
+            PlaceRow(t("Place"), trigger.place, missing[Slot.PLACE]) { onOpen(Slot.PLACE) }
+            Window(trigger.window) { onChange(trigger.copy(window = it)) }
+        }
+        is Trigger.Leave -> {
+            PlaceRow(t("Place"), trigger.place, missing[Slot.PLACE]) { onOpen(Slot.PLACE) }
+            Window(trigger.window) { onChange(trigger.copy(window = it)) }
+        }
+        is Trigger.BeforeCommute -> {
+            PlaceRow(t("From (usually Home)"), trigger.origin, missing[Slot.PLACE]) { onOpen(Slot.PLACE) }
+            PlaceRow(t("To (usually Work)"), trigger.destination, missing[Slot.DESTINATION]) { onOpen(Slot.DESTINATION) }
+            ValueRow(t("I usually leave at"), Clock.text(trigger.departHour, trigger.departMinute)) { onOpen(Slot.TIME) }
+            MenuRow(t("When"), trigger.options(Slot.BEFORE).orEmpty(), trigger, onPick = onChange)
+            Days(trigger.days) { onChange(trigger.copy(days = it)) }
+            NoteRow(t("Android can't predict when you leave, so set the time you usually go."))
+        }
+        is Trigger.Email -> {
+            Senders(trigger.senders, ready.at(Slot.SENDER)) { onChange(trigger.copy(senders = it)) }
+            InputRow(t("Subject contains"), trigger.subjectContains, hint = t("Anything"), ready = ready.at(Slot.WORDS)) { onChange(trigger.copy(subjectContains = it)) }
+            Inboxes(listOf(Apps.GMAIL, Apps.OUTLOOK), trigger.apps, missing[Slot.APPS]) { onChange(trigger.copy(apps = it)) }
+        }
+        is Trigger.Message -> {
+            Senders(trigger.senders, ready.at(Slot.SENDER)) { onChange(trigger.copy(senders = it)) }
+            InputRow(t("Message contains"), trigger.contains, hint = t("Anything"), ready = ready.at(Slot.WORDS)) { onChange(trigger.copy(contains = it)) }
+            Inboxes(listOf(textApp(LocalContext.current), Apps.WHATSAPP, Apps.TELEGRAM), trigger.apps, missing[Slot.APPS]) { onChange(trigger.copy(apps = it)) }
+        }
+        is Trigger.Alarm -> NoteRow(t("Any alarm in the Clock app."))
+        is Trigger.Sleep -> {
+            TimeRow(t("From"), trigger.hours.fromMinute) { onChange(trigger.copy(hours = trigger.hours.copy(fromMinute = it))) }
+            TimeRow(t("To"), trigger.hours.toMinute) { onChange(trigger.copy(hours = trigger.hours.copy(toMinute = it))) }
+            NoteRow(t("Runs when Bedtime mode (or any Mode / Do Not Disturb) turns on or off within these hours. Android doesn't tell apps which Mode it was."))
+        }
+        is Trigger.Focus -> NoteRow(t("Do Not Disturb or any Mode. Android doesn't tell apps which Mode it was."))
+        is Trigger.Transaction -> {
+            InputRow(t("Merchant contains"), trigger.merchantContains, hint = t("Any payment"), ready = ready.at(Slot.WORDS)) { onChange(trigger.copy(merchantContains = it)) }
+            NoteRow(t("Google Wallet payment notifications."))
+        }
+        is Trigger.SoundRecognition -> Words(
+            trigger.sounds, t("Any sound"), t("Add Sound Word"), t("Sound word"),
+            t("Uses Android's Sound Notifications app (turn it on in Accessibility). Type the word as its alerts show it in your phone's language, e.g. “doorbell” or “פעמון”."),
+        ) { onChange(trigger.copy(sounds = it)) }
+        is Trigger.App -> {
+            trigger.apps.forEach { app ->
+                EntryRow(app.name, t("Remove %s", app.name), icon = { AppIcon(app.pkg) }) { onChange(trigger.copy(apps = trigger.apps - app)) }
+            }
+            ActionRow(t("Choose Apps"), Icons.Rounded.Add) { onOpen(Slot.APPS) }
+            Missing(missing[Slot.APPS])
+            NoteRow(t("Opened includes switching to the app; closed includes switching away, as on iPhone."))
+        }
+        is Trigger.Nfc -> NfcFields(trigger, missing[Slot.TAG], ready.at(Slot.TAG), onChange)
+        is Trigger.Workout -> {
+            ValueRow(t("Workout type"), trigger.types.joinToString { t(workoutName(it)) }.ifEmpty { t("Any workout") }) { onOpen(Slot.WORKOUT) }
+            NoteRow(t("Needs the Cuelet app on your Galaxy Watch (installed from the PC)."))
+        }
+        is Trigger.BatteryLevel -> SliderRow(t("Level"), trigger.percent, (1..99).toList(), { "$it%" }) { onChange(trigger.copy(percent = it)) }
+        is Trigger.Bluetooth -> Devices(trigger.devices) { onChange(trigger.copy(devices = it)) }
+        is Trigger.WiFi -> Networks(trigger.networks) { onChange(trigger.copy(networks = it)) }
+        is Trigger.Charger, is Trigger.LowPowerMode, is Trigger.AirplaneMode, is Trigger.AndroidAuto, is Trigger.Manual -> {}
+    }
+}
+
+/** The phone's own app for texts: Samsung Messages on a Galaxy, Google Messages on a Pixel. */
+fun textApp(ctx: Context): String = Telephony.Sms.getDefaultSmsPackage(ctx) ?: Apps.MESSAGES
+
+@Composable
+fun PlaceRow(label: String, place: Place?, missing: String?, onClick: () -> Unit) {
+    val set = place?.isSet == true
+    ValueRow(label, if (set) place!!.label else t("Choose"), blank = !set, missing, onClick)
+}
+
+/** What a row or a list still lacks, in red below it. */
+@Composable
+fun Missing(text: String?) {
+    if (text != null) NoteRow(text, MaterialTheme.colorScheme.error)
+}
+
+@Composable
+private fun Days(days: Set<Int>, onChange: (Set<Int>) -> Unit) = Column {
+    InfoRow(t("Repeat"), daysLabel(days))
+    DayRow(days, every = emptySet(), onChange = onChange)
+}
+
+@Composable
+private fun Window(window: TimeWindow?, onChange: (TimeWindow?) -> Unit) {
+    MenuRow(t("Time"), listOf(t("Any Time") to null, t("Time Range") to (window ?: TimeWindow(8 * 60, 20 * 60))), window, onPick = onChange)
+    if (window != null) {
+        TimeRow(t("From"), window.fromMinute) { onChange(window.copy(fromMinute = it)) }
+        TimeRow(t("To"), window.toMinute) { onChange(window.copy(toMinute = it)) }
+    }
+}
+
+/** Sunrise and sunset need a place. The phone fills it in by itself as soon as it is allowed to. */
+@Composable
+private fun SunLocation(trigger: Trigger.TimeOfDay, missing: String?, sun: SunSearch) {
+    val ctx = LocalContext.current
+    fun locate() { sun.going = true }
+    // Back from Android's settings, it may be allowed, or Location may be on.
+    val back = LocalWindowInfo.current.isWindowFocused
+    val allowed = remember(back) { Permissions.granted(ctx, Permissions.FINE_LOCATION) }
+    LaunchedEffect(back, allowed) { if (back && allowed && trigger.lat == null) locate() }
+    val allow = rememberAllow { if (Permissions.granted(ctx, Permissions.FINE_LOCATION)) locate() }
+    ActionRow(
+        if (trigger.lat == null) t("Use current location") else t("Update location"), Icons.Rounded.MyLocation,
+        when {
+            sun.going -> t("Finding your location…")
+            sun.failed -> t("Couldn't get a location. Check that Location is on and allowed.")
+            trigger.lat == null -> t("Uses your location to work out the times.")
+            else -> t("Times for %s", numbers("%.3f, %.3f".format(Locale.ROOT, trigger.lat, trigger.lng)))
+        },
+    ) { if (allowed) locate() else allow(listOf(Permissions.FINE_LOCATION)) }
+    Missing(missing)
+}
+
+@Composable
+private fun Senders(senders: List<String>, ready: Ready?, onChange: (List<String>) -> Unit) =
+    ListInputRow(t("Sender"), senders, hint = t("Anyone, or names with commas between them"), ready = ready, onChange = onChange)
+
+@Composable
+private fun Inboxes(offered: List<String>, chosen: List<String>, missing: String?, onChange: (List<String>) -> Unit) {
+    val ctx = LocalContext.current
+    (offered + chosen).distinct().forEach { pkg ->
+        TickRow(appLabel(ctx, pkg), pkg in chosen, icon = { AppIcon(pkg) }) { on -> onChange(if (on) chosen + pkg else chosen - pkg) }
+    }
+    Missing(missing)
+}
+
+/** An app's name: the usual one, or what the phone calls it. */
+private fun appLabel(ctx: Context, pkg: String): String =
+    Apps.names[pkg] ?: runCatching { ctx.packageManager.run { getApplicationLabel(getApplicationInfo(pkg, 0)) }.toString() }.getOrNull() ?: pkg
+
+/** A list of words, each added in a dialog, so that nothing typed can get lost. */
+@Composable
+private fun Words(words: List<String>, none: String, add: String, label: String, note: String, onChange: (List<String>) -> Unit) {
+    var adding by remember { mutableStateOf(false) }
+    if (words.isEmpty()) NoteRow(none)
+    words.forEach { word -> EntryRow(word, t("Remove %s", word)) { onChange(words - word) } }
+    ActionRow(add, Icons.Rounded.Add) { adding = true }
+    NoteRow(note)
+    if (adding) TypeDialog(add, label, onClose = { adding = false }) { if (it !in words) onChange(words + it) }
+}
+
+@Composable
+private fun Networks(networks: List<String>, onChange: (List<String>) -> Unit) {
+    var adding by remember { mutableStateOf(false) }
+    if (networks.isEmpty()) NoteRow(t("Any network"))
+    networks.forEach { name -> EntryRow(name, t("Remove %s", name)) { onChange(networks - name) } }
+    val here = currentNetwork()
+    if (here != null && here !in networks) ActionRow(t("Add “%s”, the network you're on", here), Icons.Rounded.Wifi) { onChange(networks + here) }
+    ActionRow(t("Add Network"), Icons.Rounded.Add) { adding = true }
+    if (adding) TypeDialog(t("Add Network"), t("Network name"), exact = true, onClose = { adding = false }) { if (it !in networks) onChange(networks + it) }
+}
+
+/** The Wi-Fi network the phone is on now. It is looked up again when the app comes back: location may be allowed then. */
+@Composable
+fun currentNetwork(): String? {
+    val ctx = LocalContext.current
+    return remember(LocalWindowInfo.current.isWindowFocused) { currentSsid(ctx) }
+}
+
+/** Its name, if location access lets us read it. */
+@Suppress("DEPRECATION")
+private fun currentSsid(ctx: Context): String? {
+    if (!Permissions.granted(ctx, Permissions.FINE_LOCATION)) return null
+    val info = ctx.getSystemService(WifiManager::class.java)?.connectionInfo ?: return null
+    return WifiTrigger.normalize(info.ssid)
+}
+
+@Composable
+private fun Devices(chosen: List<BtDevice>, onChange: (List<BtDevice>) -> Unit) {
+    val paired = pairedDevices(onAsk = t("Allow Nearby devices to pick from your paired devices.")) ?: return
+    TickRow(t("Any device"), chosen.isEmpty()) { onChange(emptyList()) }
+    (chosen + paired).distinctBy { it.address }.forEach { d ->
+        TickRow(d.name, chosen.any { it.address == d.address }, twinNote(d, paired)) { on ->
+            onChange(if (on) chosen + d else chosen.filterNot { it.address == d.address })
+        }
+    }
+}
+
+/** Two devices of the same name are told apart by the end of their address. */
+fun twinNote(d: BtDevice, all: List<BtDevice>): String? = d.address.takeLast(5).takeIf { all.count { it.name == d.name } > 1 }
+
+/** The paired Bluetooth devices. Without permission to see them: null, and a row that asks for it. */
+@SuppressLint("MissingPermission")
+@Composable
+fun pairedDevices(onAsk: String): List<BtDevice>? {
+    val ctx = LocalContext.current
+    var answers by remember { mutableIntStateOf(0) }
+    val allow = rememberAllow { answers++ }
+    val back = LocalWindowInfo.current.isWindowFocused // the permission and Bluetooth may have been changed outside the app
+    if (!remember(back, answers) { Permissions.granted(ctx, Permissions.NEARBY) }) {
+        ActionRow(onAsk, Icons.Rounded.Bluetooth) { allow(listOf(Permissions.NEARBY)) }
+        return null
+    }
+    val adapter = remember { ctx.getSystemService(BluetoothManager::class.java)?.adapter }
+    if (!remember(back) { adapter?.isEnabled == true }) NoteRow(t("Turn on Bluetooth to see your devices."))
+    return remember(back, answers) {
+        runCatching {
+            adapter?.bondedDevices.orEmpty()
+                .map { BtDevice(it.address, it.name ?: it.address) }.sortedBy { it.name.lowercase() }
+        }.getOrDefault(emptyList())
+    }
+}
+
+@Composable
+private fun WorkoutSheet(chosen: List<String>, onClose: () -> Unit, onChange: (List<String>) -> Unit) = Sheet(t("Workout type"), onClose) { _ ->
+    item { CardRow(first = true, last = false) { TickRow(t("Any workout"), chosen.isEmpty()) { onChange(emptyList()) } } }
+    itemsIndexed(workoutTypes) { i, type ->
+        CardRow(first = false, last = i == workoutTypes.lastIndex) {
+            TickRow(t(workoutName(type)), type in chosen) { on -> onChange(if (on) chosen + type else chosen - type) }
+        }
+    }
+}
+
+// ---- NFC ----
+
+/** Hold the phone to a tag while this scans. It reads the tag's number, and can write a record that brings Android here. */
+@Composable
+private fun NfcFields(trigger: Trigger.Nfc, missing: String?, scanNow: Ready?, onChange: (Trigger) -> Unit) {
+    val ctx = LocalContext.current
+    val adapter = remember { NfcAdapter.getDefaultAdapter(ctx) }
+    val back = LocalWindowInfo.current.isWindowFocused // NFC may have been turned on outside the app
+    val works = remember(back) { adapter?.isEnabled == true }
+    var scanning by remember { mutableStateOf(false) }
+    // Once there is a tag, a tap on it in the sentence is about its name.
+    val named = trigger.tagId.isNotBlank()
+    LaunchedEffect(scanNow, works) {
+        if (scanNow != null && !named && works) {
+            scanNow.granted = true
+            scanning = true
+        }
+    }
+    var write by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<String?>(null) }
+
+    InputRow(t("Tag name"), trigger.name, hint = t("NFC tag"), ready = scanNow.takeIf { named }) { onChange(trigger.copy(name = it)) }
+    ActionRow(
+        if (scanning) t("Cancel scan") else if (trigger.tagId.isBlank()) t("Scan tag") else t("Scan again"), Icons.Rounded.Nfc,
+        when {
+            adapter == null -> t("This phone has no NFC.")
+            !works -> t("Turn on NFC in quick settings first.")
+            scanning -> t("Hold the top back of the phone against the tag…")
+            status != null -> status
+            trigger.tagId.isBlank() -> t("No tag scanned yet.")
+            else -> t("Tag ID: %s", trigger.tagId)
+        },
+        enabled = works,
+    ) {
+        if (!scanning) LateTaps.ignore() // the same row cancels it
+        scanning = !scanning
+        status = null
+    }
+    Missing(missing)
+    TickRow(t("Write tag"), write, t("Needed if the tag already holds a link. Erases what is on it.")) { write = it }
+
+    val activity = LocalActivity.current
+    val now by rememberUpdatedState(trigger)
+    val changed by rememberUpdatedState(onChange)
+    val writing by rememberUpdatedState(write)
+    DisposableEffect(scanning) {
+        if (scanning && adapter != null && activity != null) {
+            read(activity, adapter, { writing }) { result ->
+                scanning = false
+                result.onSuccess { id ->
+                    changed(now.copy(tagId = id))
+                    status = if (writing) t("Scanned and written.") else t("Scanned.")
+                }.onFailure { status = t("Couldn't write the tag: %s. Try again or untick Write tag.", it.message ?: t("the tag was moved away")) }
+            }
+        }
+        onDispose { if (adapter != null && activity != null) adapter.disableReaderMode(activity) }
+    }
+}
+
+/** Waits for a tag; the phone's own scan sound tells that it was read. */
+private fun read(activity: Activity, adapter: NfcAdapter, write: () -> Boolean, onTag: (Result<String>) -> Unit) {
+    val main = Handler(Looper.getMainLooper())
+    val kinds = NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_NFC_B or NfcAdapter.FLAG_READER_NFC_F or NfcAdapter.FLAG_READER_NFC_V
+    adapter.enableReaderMode(activity, { tag ->
+        val id = NfcTrigger.idOf(tag.id)
+        val result = runCatching {
+            if (write()) writeTag(tag, id, activity.packageName)
+            id
+        }
+        main.post { onTag(result) }
+    }, kinds, null)
+}
+
+private fun writeTag(tag: Tag, id: String, pkg: String) {
+    val message = NdefMessage(arrayOf(NdefRecord.createUri(NfcTrigger.uriFor(id)), NdefRecord.createApplicationRecord(pkg)))
+    Ndef.get(tag)?.use { ndef ->
+        ndef.connect()
+        check(ndef.isWritable) { t("the tag is read-only") }
+        check(ndef.maxSize >= message.byteArrayLength) { t("the tag is too small") }
+        ndef.writeNdefMessage(message)
+        return
+    }
+    NdefFormatable.get(tag)?.use { f ->
+        f.connect()
+        f.format(message)
+        return
+    }
+    error(t("this tag type can't hold data"))
+}

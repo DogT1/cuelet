@@ -8,7 +8,9 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.app.UiModeManager
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.hardware.Sensor
@@ -33,7 +35,9 @@ import androidx.test.core.app.ApplicationProvider
 import com.tuvin.pixelautomations.actions.CameraCapture
 import com.tuvin.pixelautomations.actions.CaptureService
 import com.tuvin.pixelautomations.editor.AppViewModel
+import com.tuvin.pixelautomations.editor.RunState
 import com.tuvin.pixelautomations.engine.AlarmReceiver
+import com.tuvin.pixelautomations.engine.AppWatchService
 import com.tuvin.pixelautomations.engine.AutomationService
 import com.tuvin.pixelautomations.engine.ConfirmReceiver
 import com.tuvin.pixelautomations.engine.Engine
@@ -44,6 +48,7 @@ import com.tuvin.pixelautomations.engine.PendingMenus
 import com.tuvin.pixelautomations.model.Action
 import com.tuvin.pixelautomations.model.AppRef
 import com.tuvin.pixelautomations.model.Automation
+import com.tuvin.pixelautomations.model.Condition
 import com.tuvin.pixelautomations.model.MenuOption
 import com.tuvin.pixelautomations.model.Radio
 import com.tuvin.pixelautomations.model.RunMode
@@ -51,16 +56,22 @@ import com.tuvin.pixelautomations.model.SendMode
 import com.tuvin.pixelautomations.model.SendVia
 import com.tuvin.pixelautomations.model.Toggle
 import com.tuvin.pixelautomations.model.Trigger
+import com.tuvin.pixelautomations.setup.Connections
 import com.tuvin.pixelautomations.setup.Permissions
 import com.tuvin.pixelautomations.triggers.Locations
+import com.tuvin.pixelautomations.ui.ThemeMode
+import com.tuvin.pixelautomations.ui.ThemeSettings
+import kotlin.test.assertNotNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.junit.After
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -81,10 +92,13 @@ import org.robolectric.shadows.ShadowSettings
 import org.robolectric.shadows.ShadowSmsManager
 import org.robolectric.shadows.ShadowSystemClock
 import org.robolectric.shadows.ShadowTextToSpeech
+import java.net.ServerSocket
 import java.time.Duration
+import java.util.concurrent.CompletableFuture
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** The run log says what an action really did, and an action Android refuses fails instead of taking the app down. */
@@ -92,6 +106,9 @@ import kotlin.test.assertTrue
 @Config(sdk = [34], application = App::class)
 class RunOutcomeTest {
     private val app: App = ApplicationProvider.getApplicationContext()
+
+    /** What still runs would go on in the next test. */
+    @After fun endRuns() = Engine.scope.coroutineContext.cancelChildren()
 
     private fun automation(action: Action, mode: RunMode = RunMode.IMMEDIATELY) =
         Automation(name = "Test", trigger = Trigger.Charger(true), actions = listOf(action), runMode = mode)
@@ -309,6 +326,44 @@ class RunOutcomeTest {
         assertEquals(asked + 1, IgnoredService.asked)
     }
 
+    /** Android ends an app that stops the service before its notification is there, and forgets the one before at once. */
+    @Test fun theBackgroundServiceIsNeverStoppedTooEarly() {
+        fun stopped() = shadowOf(app).nextStoppedService
+        val first = Robolectric.buildService(AutomationService::class.java).create()
+        AutomationService.update(app, needed = false)
+        assertNotNull(stopped())
+        // The next run begins and ends before the first service has heard that it is over.
+        AutomationService.update(app, needed = true)
+        AutomationService.update(app, needed = false)
+        assertNull(stopped())
+        first.destroy()
+        val next = Robolectric.buildService(AutomationService::class.java).create().startCommand(0, 1).get()
+        assertTrue(shadowOf(next).isStoppedBySelf, "it goes by itself, once its notification is there")
+        AutomationService.update(app, needed = true)
+    }
+
+    /** How Android answers once it has let the service go. */
+    @Implements(Service::class)
+    class LetGo : ShadowService() {
+        @Implementation
+        override fun stopSelfResult(id: Int): Boolean = false
+    }
+
+    /** A start can still be on its way to a service that was stopped meanwhile. The next service has nothing to do with it. */
+    @Test
+    @Config(shadows = [LetGo::class])
+    fun aLateStartBringsNoServiceBack() {
+        val first = Robolectric.buildService(AutomationService::class.java).create()
+        AutomationService.update(app, needed = false)
+        assertNotNull(shadowOf(app).nextStoppedService)
+        first.startCommand(0, 1)
+        AutomationService.update(app, needed = true)
+        AutomationService.update(app, needed = false)
+        assertNull(shadowOf(app).nextStoppedService, "the next one may not have its notification yet")
+        first.destroy()
+        AutomationService.update(app, needed = true)
+    }
+
     /** Android may restart the service after a crash; there is no run left to answer to. */
     @Test fun aCaptureServiceWithNobodyWaitingJustStops() {
         val service = Robolectric.buildService(CaptureService::class.java).create().startCommand(0, 1).get()
@@ -338,8 +393,25 @@ class RunOutcomeTest {
     @Test fun doNotDisturbThatTurnsOffIsJustRan() {
         val dnd = app.getSystemService(NotificationManager::class.java)
         dnd.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
-        assertEquals("Ran 1 action(s)", logOf(Action.SetDnd(false)))
+        assertEquals("Ran 1 action", logOf(Action.SetDnd(false)))
         assertEquals(NotificationManager.INTERRUPTION_FILTER_ALL, dnd.currentInterruptionFilter)
+    }
+
+    /** From a shortcut that was saved unfinished and that another one runs, or from a file. */
+    @Test fun aStepThatLacksSomethingSaysWhat() {
+        assertEquals("Failed: Choose an app", logOf(Action.OpenApp(AppRef("", ""))))
+        assertEquals("Failed: Choose a shortcut", logOf(Action.RunAutomation(0, "")))
+        assertEquals("Failed: “Lights” no longer exists", logOf(Action.RunAutomation(0, "Lights")))
+        assertEquals("Failed: Type a web address", logOf(Action.Webhook("example.com/hook")))
+        assertEquals("Failed: Choose a camera", logOf(Action.CapturePhoto(front = false, back = false)))
+    }
+
+    /** Without its beginning no address can be reached, and the token would be shown as set up all the same. */
+    @Test fun homeAssistantNeedsAWholeAddress() {
+        val store = Connections(app)
+        store.homeAssistantToken = "secret"
+        listOf("" to false, "homeassistant.local:8123" to false, "http://" to false, "http://homeassistant.local:8123" to true, "HTTPS://a.b" to true)
+            .forEach { (address, ready) -> store.homeAssistantUrl = address; assertEquals(ready, store.homeAssistantReady, address) }
     }
 
     @Test fun anActionThatOnlyPostedATapToOpenSaysSo() {
@@ -350,8 +422,8 @@ class RunOutcomeTest {
     @Test fun aSwitchThatWasOnlyOpenedSaysSo() {
         ShadowSettings.setCanDrawOverlays(true)
         app.getSystemService(WifiManager::class.java).isWifiEnabled = true
-        assertEquals("Ran 1 action(s) · Opened Wi-Fi: the last tap is yours", logOf(Action.SetRadio(Radio.WIFI, Toggle.OFF)))
-        assertEquals("Ran 1 action(s)", logOf(Action.SetRadio(Radio.WIFI, Toggle.ON)), "it was on already, a tap would turn it off")
+        assertEquals("Ran 1 action · Opened Wi-Fi: the last tap is yours", logOf(Action.SetRadio(Radio.WIFI, Toggle.OFF)))
+        assertEquals("Ran 1 action", logOf(Action.SetRadio(Radio.WIFI, Toggle.ON)), "it was on already, a tap would turn it off")
         assertContains(logOf(Action.ForceStop(AppRef("com.example", "Example"))), "the last tap is yours")
     }
 
@@ -368,9 +440,26 @@ class RunOutcomeTest {
     fun aChatThatWasOnlyOpenedSaysSo() {
         ShadowSettings.setCanDrawOverlays(true)
         val byHand = Action.SendLocation(SendVia.WHATSAPP, SendMode.PREFILLED, to = "5551234")
-        assertEquals("Ran 1 action(s) · Opened WhatsApp: the last tap is yours", logOf(byHand))
-        assertEquals("Ran 1 action(s) · Opened Telegram: the last tap is yours", logOf(byHand.copy(via = SendVia.TELEGRAM)))
-        assertEquals("Ran 1 action(s)", logOf(byHand.copy(mode = SendMode.AUTO)))
+        assertEquals("Ran 1 action · Opened WhatsApp: the last tap is yours", logOf(byHand))
+        assertEquals("Ran 1 action · Opened Telegram: the last tap is yours", logOf(byHand.copy(via = SendVia.TELEGRAM)))
+        // Only the service in Accessibility can press Send, and it is off here.
+        assertEquals("Ran 1 action · Opened WhatsApp: the last tap is yours", logOf(byHand.copy(mode = SendMode.AUTO)))
+    }
+
+    /** Android lets an app that is on the screen open others, so a shortcut that is run there doesn't ask for another tap. */
+    @Test fun whatIsRunInTheAppOpensRightAway() {
+        val page = Action.OpenUrl("https://example.com")
+        assertEquals("Ran 1 action · Waiting for your tap to open https://example.com", logOf(page))
+        assertNull(shadowOf(app).nextStartedActivity)
+        app.inFront = true
+        assertEquals("Ran 1 action", logOf(page))
+        assertEquals("https://example.com", shadowOf(app).nextStartedActivity.dataString)
+        // Android compares the beginning letter by letter, and browsers only know the small ones.
+        assertContains(logOf(Action.OpenUrl("HTTPS://example.com/Menu")), "Ran 1 action")
+        assertEquals("https://example.com/Menu", shadowOf(app).nextStartedActivity.dataString)
+        assertContains(logOf(Action.OpenUrl("Some-App://Page")), "Ran 1 action")
+        assertEquals("Some-App://Page", shadowOf(app).nextStartedActivity.dataString)
+        assertEquals("Tap to open https://example.com", notifications().single().extras.getString(Notification.EXTRA_TITLE), "only the first time")
     }
 
     private val blocked = "Failed: Notification not shown: turned off in Android's settings"
@@ -482,7 +571,7 @@ class RunOutcomeTest {
     @Test
     @Config(shadows = [SplittingSms::class])
     fun aTextThatWentOutIsLoggedAsSent() {
-        assertEquals("Ran 1 action(s) · Text sent", logOfTextAnsweredWith(Activity.RESULT_OK))
+        assertEquals("Ran 1 action · Text sent", logOfTextAnsweredWith(Activity.RESULT_OK))
     }
 
     @Test
@@ -507,7 +596,9 @@ class RunOutcomeTest {
         val a = automation(action).copy(actions = listOf(action, Action.ShowNotification("Still here")))
         Engine.run(app, a, "Test", notify = false)
         assertEquals(result, app.repo.log.first().first().result)
-        assertEquals("Still here", notifications().single().extras.getString(Notification.EXTRA_TITLE))
+        val (steps, notices) = notifications().partition { it.channelId == Notifications.FROM_ACTIONS }
+        assertEquals("Still here", steps.single().extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("“Test” failed", notices.single().extras.getString(Notification.EXTRA_TITLE))
     }
 
     @Test fun aFailedTextDoesNotCancelTheStepsAfterIt() =
@@ -515,6 +606,15 @@ class RunOutcomeTest {
 
     @Test fun aMissingLocationDoesNotCancelTheStepsAfterIt() =
         assertTheNextStepRunsAfter(Action.SendLocation(to = "5551234"), "Failed: Couldn't get a location. Check that Location is on and allowed.")
+
+    @Test fun aFailedAlarmDoesNotCancelTheStepsAfterIt() {
+        app.inFront = true
+        shadowOf(app).checkActivities(true) // a phone without a clock app
+        val line = logOf(Action.SetAlarm())
+        assertTrue(line.startsWith("Failed: "), line)
+        app.getSystemService(NotificationManager::class.java).cancelAll()
+        assertTheNextStepRunsAfter(Action.SetAlarm(), line)
+    }
 
     /** Waiting for a recording or a Wait must not delay another automation with the same trigger. */
     @Test fun aLongRunDoesNotHoldUpTheNextAutomation() = runBlocking {
@@ -544,10 +644,164 @@ class RunOutcomeTest {
 
     @Test fun aFailureAfterAMenuChoiceShowsANotification() = assertAFailureIsShownAfter {
         val menu = automation(Action.ChooseFromMenu("Which?", listOf(MenuOption("Photo", listOf(Action.CapturePhoto())))))
-        app.sendBroadcast(
-            Intent(app, MenuReceiver::class.java).putExtra(MenuReceiver.EXTRA_TOKEN, PendingMenus.put(menu, 0)).putExtra(MenuReceiver.EXTRA_OPTION, 0),
-        )
+        choose(PendingMenus.put(menu, 0))
     }
+
+    /** Nobody may be watching, so a failure shows a notification even where “Notify When Run” is off; unless the app itself says it. */
+    @Test fun aFailureIsShownOnlyOnce() = runBlocking {
+        val photo = automation(Action.CapturePhoto())
+        Engine.run(app, photo, "Test", notify = false, seen = { true })
+        assertEquals(emptyList(), notifications())
+        Engine.run(app, photo, "Test", notify = false)
+        assertEquals("“Test” failed", notifications().single().extras.getString(Notification.EXTRA_TITLE))
+        Engine.run(app, automation(Action.CopyToClipboard("Fine")), "Test", notify = false)
+        assertEquals(1, notifications().size, "a run that worked stays quiet")
+    }
+
+    private fun clipboard() = app.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text
+
+    /**
+     * Runs [step] between two others and stops it once [there] says it has begun; [then] lets it go on. Gives its line in the
+     * log. [after] must not come any more.
+     */
+    private fun logOfARunStoppedIn(
+        step: Action, there: suspend () -> Any?, then: () -> Unit = {}, after: Action = Action.CopyToClipboard("After"),
+    ): String = runBlocking {
+        val model = AppViewModel(app)
+        val a = automation(step).copy(id = 5, actions = listOf(Action.CopyToClipboard("Before"), step, after))
+        model.runNow(a)
+        eventually("step") { there() }
+        assertEquals(RunState.RUNNING, model.runs[5])
+        model.stop(5)
+        assertEquals(null, model.runs[5])
+        then()
+        val line = eventually("log") { app.repo.log.first().firstOrNull() }.result
+        assertEquals("Before", clipboard(), "no step may follow")
+        assertEquals(emptyList(), notifications(), "stopping is no failure")
+        assertEquals(null, model.failure)
+        line
+    }
+
+    @Test fun aRunThatIsStoppedSaysHowFarItCame() =
+        assertEquals("Stopped after 1 action", logOfARunStoppedIn(Action.Wait(3_600), { clipboard() }))
+
+    /** The text can't be called back, so the log still has to say that it went out. */
+    @Test
+    @Config(shadows = [SplittingSms::class])
+    fun aTextOnItsWayStillReports() {
+        shadowOf(app).grantPermissions(Manifest.permission.SEND_SMS)
+        val sms = shadowOf(app.getSystemService(SmsManager::class.java))
+        fun answer() = app.sendOrderedBroadcast(shadowOf(sms.lastSentTextMessageParams.sentIntent).savedIntent, null, null, null, Activity.RESULT_OK, null, null)
+        val menu = Action.ChooseFromMenu("Which?", listOf(MenuOption("This one")))
+        assertEquals("Stopped after 2 actions · Text sent", logOfARunStoppedIn(text, { sms.lastSentTextMessageParams }, ::answer, after = menu))
+    }
+
+    private fun choose(token: Int) = app.sendBroadcast(
+        Intent(app, MenuReceiver::class.java).putExtra(MenuReceiver.EXTRA_TOKEN, token).putExtra(MenuReceiver.EXTRA_OPTION, 0),
+    )
+
+    /** Whatever started a run, its card shows it and can stop it, also after the app was closed and opened again. */
+    @Test fun everyRunCanBeSeenAndStopped() = runBlocking {
+        fun steps(text: String) = listOf(Action.CopyToClipboard(text), Action.Wait(3_600), Action.CopyToClipboard("Too far"))
+        suspend fun stop(id: Long, text: String) {
+            eventually("first step") { true.takeIf { clipboard() == text } }
+            val model = AppViewModel(app) // another one than when it was started
+            assertEquals(mapOf(id to RunState.RUNNING), model.runs)
+            model.stop(id)
+            assertEquals(emptyMap(), model.runs)
+        }
+        val id = app.repo.save(automation(Action.Vibrate()).copy(actions = steps("By its trigger")))
+        Engine.onTriggered(app, id, "Test")
+        stop(id, "By its trigger")
+        choose(PendingMenus.put(Automation(5, trigger = Trigger.Manual, actions = listOf(Action.ChooseFromMenu("Which?", listOf(MenuOption("This", steps("From a menu")))))), 0))
+        stop(5, "From a menu")
+        val lines = eventually("log") { app.repo.log.first().takeIf { it.size == 2 } }
+        assertEquals(listOf("Stopped after 1 action"), lines.map { it.result }.distinct())
+        assertEquals("From a menu", clipboard())
+    }
+
+    /** What waits for a choice goes with a deleted shortcut, too, and a draft that is saved takes it along. */
+    @Test fun aMenuBelongsToItsShortcut() = runBlocking {
+        fun menu(id: Long) = PendingMenus.put(Automation(id, trigger = Trigger.Manual, actions = listOf(Action.ChooseFromMenu("?", listOf(MenuOption("Yes"))))), 0)
+        val (draft, other) = menu(0) to menu(6)
+        Engine.saved(5)
+        AppViewModel(app).stop(5)
+        assertNull(PendingMenus.take(draft))
+        assertNotNull(PendingMenus.take(other))
+        Unit
+    }
+
+    /** The same goes for a question that only comes after the draft was saved, while its run went on. */
+    @Test fun aLaterMenuBelongsToItsShortcutToo() = runBlocking {
+        val model = AppViewModel(app)
+        val menu = Action.ChooseFromMenu("Which?", listOf(MenuOption("This", listOf(Action.CopyToClipboard("Chosen"), Action.Wait(3_600)))))
+        suspend fun question(number: Long): Notification {
+            model.runNow(Automation(trigger = Trigger.Manual, actions = listOf(Action.CopyToClipboard("Run $number"), Action.Wait(1), menu)))
+            eventually("first step") { true.takeIf { clipboard() == "Run $number" } }
+            Engine.saved(number)
+            val question = eventually("question") { notifications().singleOrNull() }
+            model.stop(0)
+            assertEquals(1, notifications().size, "another new draft was thrown away")
+            return question
+        }
+        question(5)
+        model.stop(5)
+        assertEquals(emptyList(), notifications(), "it was deleted")
+        question(6).actions[0].actionIntent.send()
+        eventually("choice") { true.takeIf { clipboard() == "Chosen" } }
+        assertEquals(mapOf(6L to RunState.RUNNING), model.runs)
+        model.stop(6)
+    }
+
+    /** Without a foreground service Android freezes an app about a minute after it was left, and what it is running with it. */
+    @Test fun theBackgroundServiceIsThereForEveryRun() = runBlocking {
+        val model = AppViewModel(app)
+        Robolectric.buildService(AutomationService::class.java).create()
+        suspend fun run(id: Long) {
+            model.runNow(Automation(id, trigger = Trigger.Manual, actions = listOf(Action.CopyToClipboard("Run $id"), Action.Wait(3_600))))
+            eventually("service start") { started(AutomationService::class.java) }
+            eventually("first step") { true.takeIf { clipboard() == "Run $id" } }
+        }
+        run(5)
+        run(6)
+        model.stop(5)
+        eventually("log") { app.repo.log.first().firstOrNull() }
+        delay(200)
+        assertNull(shadowOf(app).nextStoppedService, "the other one still goes on")
+        model.stop(6)
+        eventually("service stop") { shadowOf(app).nextStoppedService }
+
+        app.repo.save(automation(Action.Vibrate()))
+        Robolectric.buildService(AutomationService::class.java).create()
+        run(7)
+        model.stop(7)
+        eventually("log") { app.repo.log.first().takeIf { it.size == 3 } }
+        delay(200)
+        assertNull(shadowOf(app).nextStoppedService, "an automation waits for its trigger")
+    }
+
+    /** An If that asks for dark mode means the phone's. If Android knew of the theme picked in the app, it would hear of that one. */
+    @Test fun theThemeIsNotThePhonesDarkMode() {
+        val modes = shadowOf(app.getSystemService(UiModeManager::class.java))
+        val before = modes.applicationNightMode
+        ThemeSettings.set(app, ThemeMode.DARK)
+        assertEquals(before, modes.applicationNightMode)
+        logOf(Action.If(Condition.DarkMode(true), listOf(Action.CopyToClipboard("Dark")), listOf(Action.CopyToClipboard("Light"))))
+        assertEquals("Light", clipboard())
+        ThemeSettings.set(app, ThemeMode.SYSTEM)
+    }
+
+    /** A web address that never answers. */
+    @Test fun aRequestIsCutOff() = ServerSocket(0).use { server ->
+        val asked = async(server)
+        val began = System.nanoTime()
+        val line = logOfARunStoppedIn(Action.Webhook("http://127.0.0.1:${server.localPort}"), { asked.isDone.takeIf { it } })
+        assertEquals("Stopped after 1 action", line)
+        assertTrue((System.nanoTime() - began) / 1e9 < 10, "waited for the answer")
+    }
+
+    /** Done once someone has called [server]; the line stays open. */
+    private fun async(server: ServerSocket) = CompletableFuture.supplyAsync { server.accept().also { it.getInputStream().read() } }
 
     /** A tap on Run lets the app use the camera; without one it needs the accessibility service. */
     @Test fun capturingUnaskedNeedsTheAccessibilityService() {
@@ -562,6 +816,16 @@ class RunOutcomeTest {
         }
         assertTrue(!asksForIt(automation(Action.Vibrate())))
         assertEquals(emptySet(), Permissions.captures(listOf(loop), listOf(automation(loop).copy(id = 8))))
+    }
+
+    /** The accessibility service may open apps by itself, whichever automation it was turned on for. */
+    @Test fun openingNeedsNoNotificationWithTheAccessibilityService() {
+        val opens = automation(Action.OpenApp(AppRef("com.example", "Example"))).copy(id = 7, notifyWhenRun = false)
+        assertEquals(listOf(Permissions.POST_NOTIFICATIONS), Permissions.missing(app, opens, emptyList()))
+        val service = ComponentName(app, AppWatchService::class.java).flattenToString()
+        Settings.Secure.putString(app.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, service)
+        assertEquals(emptyList(), Permissions.missing(app, opens, emptyList()))
+        assertEquals(mapOf(7L to emptyList()), Permissions.missing(app, listOf(opens)))
     }
 
     /** Android shows no pop-up at all for background location together with another permission. */

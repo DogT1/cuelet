@@ -26,24 +26,31 @@ class StringsCoverageTest {
     @After fun english() = I18n.useForTest(false)
 
     private val source: String = File("src/main/java").walkTopDown()
-        .filter { it.extension == "kt" && it.name !in setOf("HebrewStrings.kt", "I18n.kt") }
+        .filter { it.extension == "kt" && !it.name.endsWith("Strings.kt") && it.name != "I18n.kt" }
         .joinToString("\n") { it.readText() }
 
-    private val literal = Regex("\"((?:[^\"\\\\]|\\\\.)*)\"")
+    /** A text in quotes; its content is the group. */
+    private val quoted = "\"((?:[^\"\\\\]|\\\\.)*)\""
+    private val literal = Regex(quoted)
 
-    /** Strings handed to t(), to the translating helpers, the action catalog and the Kind labels. */
+    /** Every text that reaches the screen: those handed to t() and the helpers that call it, and those kept in lists and enums. */
     private fun displayedStrings(): Set<String> {
         val found = mutableSetOf<String>()
-        fun addFrom(pattern: Regex, whole: Boolean = false) = pattern.findAll(source).forEach { m ->
+        fun addFrom(pattern: String, whole: Boolean = false) = Regex(pattern, RegexOption.MULTILINE).findAll(source).forEach { m ->
             if (whole) literal.findAll(m.value).forEach { found += it.groupValues[1] } else found += m.groupValues[1]
         }
-        addFrom(Regex("\\bt\\(\\s*\"((?:[^\"\\\\]|\\\\.)*)\""))
-        addFrom(Regex("\\bt\\(\\s*(?:if|when)[^\\n]*"), whole = true)
-        addFrom(Regex("(?:Choice|Section|TimeField|PlacePicker)\\(\\s*\"((?:[^\"\\\\]|\\\\.)*)\""))
-        addFrom(Regex("Field\\([^,\\n]+,\\s*\"((?:[^\"\\\\]|\\\\.)*)\""))
-        addFrom(Regex("(?m)^\\s*\"((?:[^\"\\\\]|\\\\.)*)\" to (?:\\{|listOf)"))
-        addFrom(Regex("Kind\\.\\w+ -> \"((?:[^\"\\\\]|\\\\.)*)\""))
-        addFrom(Regex("\\b[A-Z_]+\\(\"((?:[^\"\\\\]|\\\\.)*)\"\\)"))
+        addFrom("\\bt\\(\\s*$quoted")
+        addFrom("\\bt\\(\\s*(?:if|when)[^\\n]*", whole = true)
+        addFrom("\\bt\\(\\s*if [^\"]*$quoted\\s*else $quoted", whole = true)
+        addFrom("\\b(?:say|holding|says|startsOf|inAllLanguages)\\(\\s*$quoted(?:,\\s*$quoted)*", whole = true)
+        addFrom("\\bvary\\([^\"]*?listOf\\([^)]*\\)", whole = true)
+        addFrom("^\\s*$quoted to (?:\\{|listOf)")
+        addFrom("Kind\\.\\w+ -> $quoted")
+        addFrom("^\\s*[A-Z_]+ -> (?:if \\([^\\n]*?\\)\\s)?$quoted[^\\n]*", whole = true)
+        addFrom("^\\s*\"[A-Z_]+\" (?:->|to) $quoted")
+        addFrom("\\b[A-Z_]+\\($quoted\\)")
+        addFrom("\\b[A-Z]+\\($quoted, Color\\(")
+        addFrom("\\bSymbol\\(\"\\w+\", $quoted")
         // Kotlin escapes in the source (\" and \n) are real characters at runtime.
         return found.map { it.replace("\\\"", "\"").replace("\\n", "\n") }
             // Skip number formats ("%.5f, %.5f") and Kotlin templates ("${...}"), which aren't words to translate.
