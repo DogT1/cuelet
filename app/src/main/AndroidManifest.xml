@@ -60,6 +60,9 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.HOME" />
         </intent>
+        <!-- Shortcuts in the car: to recognise Android Auto and the assistant, and to open Android Auto's settings. -->
+        <package android:name="com.google.android.projection.gearhead" />
+        <package android:name="com.google.android.googlequicksearchbox" />
     </queries>
 
     <application
@@ -171,6 +174,25 @@
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/automations" />
             </intent-filter>
         </service>
+
+        <!-- Shortcuts in the car. Android Auto takes the app for a player, and shows this symbol next to what it plays. -->
+        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
+        <meta-data android:name="androidx.car.app.TintableAttributionIcon" android:resource="@drawable/ic_automation" />
+        <!-- Off until it is switched on in Settings. Any app can reach it: it turns away all but Android Auto and the assistant. -->
+        <service
+            android:name=".car.CarService"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+        <!-- The pictures in the car, for those that CarService lets in. -->
+        <provider
+            android:name=".car.CarPictures"
+            android:authorities="${applicationId}.car"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
         <service
             android:name=".actions.CaptureService"

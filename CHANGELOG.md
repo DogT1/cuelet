@@ -3,6 +3,36 @@
 Notable changes per release. **Before tagging a new version, add a `## vX.Y.Z` section here** — the release
 workflow pulls the matching section into the GitHub Release notes, so every version ships with its fixes listed.
 
+## v0.3.0
+
+The first release since v0.1.2. It also has everything listed under [v0.2.0](https://github.com/DogT1/cuelet/blob/main/CHANGELOG.md#v020),
+which was never released by itself: most of all the new look, and that a tap on a card now runs it. "Changed" and
+"Fixed" in this section compare with that version.
+
+### Added
+- **A tutorial.** Six short pages with cards to try out, then a first shortcut that you make yourself, with a hint for
+  each step. It comes by itself when you first open the app and nothing is there yet. Later it's at the top of Settings,
+  under **How to Use Cuelet**.
+- **Your shortcuts in Android Auto.** The car's screen lists them, and a tap runs one. One that sends a message asks
+  first. Those that need you at the phone aren't shown, for example with **Choose from Menu**. Switch it on in Settings,
+  under **Android Auto**. The page there says what to do once in Android Auto itself, which hides apps that don't come
+  from the Play Store until you allow "Unknown sources". This is built from Google's documentation. It hasn't been tried
+  in a real car yet, and neither has asking for a shortcut by voice there ("Play Good Night on Cuelet").
+- **Swipe left or right** to go to the next tab.
+- **The old design, for those who prefer it.** Settings, **Design**, **Classic** brings back the pages as they were up to
+  version 0.1.2.
+
+### Changed
+- A row in Automation is no longer deleted by swiping it. Hold it and choose Delete. If you switch off **Swipe Between
+  Tabs** in Settings, swiping deletes again.
+
+### Fixed
+- When you leave the editor with Android's Back, it goes by what is there now. It could save something unfinished without
+  asking, or claim that something was still missing when nothing was. The x at the top was always right.
+- After you delete something, a tap on the words beside **Undo** no longer reaches the card behind them.
+- With a keyboard, Tab leads on from a long text to the next field instead of writing into the text.
+- An If about a chosen Bluetooth device no longer says that any device counts while Cuelet may not see your devices.
+
 ## v0.2.0
 
 ### Changed

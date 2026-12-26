@@ -6,7 +6,6 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import com.tuvin.pixelautomations.model.Action
 import com.tuvin.pixelautomations.model.AppRef
@@ -54,8 +53,8 @@ private fun OneApp(app: AppRef, onClose: () -> Unit, onPick: (AppRef) -> Unit) =
     AppSheet(listOf(app).filter { it.pkg.isNotBlank() }, many = false, onClose) { onPick(it.first()) }
 
 private val percents = (0..100).toList()
-private val seconds = (1..60) + (65..300 step 5)
-private val timerLengths = ((10..60 step 5) + (90..570 step 60) + (1..20).map { it * 60 } + (25..60 step 5).map { it * 60 }).distinct().sorted()
+internal val seconds = (1..60) + (65..300 step 5)
+internal val timerLengths = ((10..60 step 5) + (90..570 step 60) + (1..20).map { it * 60 } + (25..60 step 5).map { it * 60 }).distinct().sorted()
 
 /** What was typed as an address. Pasted behind the “https://” that already stands in the field, it would have that twice. */
 internal fun address(typed: String) = typed.trim().replace(Regex("^https?://(?=\\w+://)"), "")
@@ -141,7 +140,7 @@ fun ActionFields(
                 if (a.mode == SendMode.AUTO) {
                     NoteRow(
                         t("Auto-send taps the send button for you using the App-trigger accessibility service. It can break when the app changes its screen, and the phone must be unlocked and awake."),
-                        MaterialTheme.colorScheme.tertiary,
+                        color = MaterialTheme.colorScheme.tertiary,
                     )
                 } else {
                     NoteRow(t("Opens the chat with the Maps link ready; you tap send."))
@@ -199,6 +198,10 @@ fun ActionFields(
     }
 }
 
+/** What to allow for the list of devices. The one that was chosen before counts without it, too. */
+fun toPickOne(c: Condition.BluetoothConnected): String =
+    if (c.device == null) t("Allow Nearby devices to pick a device. Until then, any device counts.") else t("Allow Nearby devices to pick from your paired devices.")
+
 @Composable
 private fun ConditionFields(c: Condition, missing: Map<Slot, String>, ready: Ready?, onOpen: (Slot) -> Unit, onChange: (Condition) -> Unit) {
     val entry = conditionCatalog().of(c)
@@ -227,7 +230,7 @@ private fun ConditionFields(c: Condition, missing: Map<Slot, String>, ready: Rea
             Missing(missing[Slot.DAYS])
         }
         is Condition.BluetoothConnected -> {
-            val paired = pairedDevices(onAsk = t("Allow Nearby devices to pick a device. Until then, any device counts.")) ?: return
+            val paired = pairedDevices(onAsk = toPickOne(c)) ?: return
             TickRow(t("Any device"), c.device == null) { onChange(c.copy(device = null)) }
             (listOfNotNull(c.device) + paired).distinctBy { it.address }.forEach { d ->
                 TickRow(d.name, c.device?.address == d.address, twinNote(d, paired)) { onChange(c.copy(device = d)) }

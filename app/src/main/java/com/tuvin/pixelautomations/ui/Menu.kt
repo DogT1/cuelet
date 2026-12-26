@@ -1,5 +1,6 @@
 package com.tuvin.pixelautomations.ui
 
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.spring
@@ -34,7 +35,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -132,15 +132,15 @@ fun Menu(
     }
     // The second of two quick taps on what opened it doesn't close it, nor does it choose something that came to the same
     // place. One next to it doesn't go through to the page.
+    val early = justOpened(300)
     val just = justOpened(500)
     val beside = {
-        if (!LateTaps.ignored) {
+        if (!early(SystemClock.uptimeMillis())) {
             LateTaps.ignore()
             onClose()
         }
     }
     Popup(place, beside, PopupProperties(focusable = true)) {
-        LaunchedEffect(Unit) { LateTaps.ignore(300) }
         AnimatedVisibility(
             shown, enter = scaleIn(spring(0.8f, 420f), 0.35f, origin) + fadeIn(tween(90)),
             exit = scaleOut(tween(160), 0.7f, origin) + fadeOut(tween(160)),
@@ -151,7 +151,7 @@ fun Menu(
             val gapColor = if (ThemeSettings.isDark(isSystemInDarkTheme())) Color.Black.copy(alpha = 0.3f) else MaterialTheme.colorScheme.background
             Column(
                 // The window around it ends 20 dp from the menu, and the shadow has to be gone by then.
-                Modifier.numb({ covers && just() }).padding(SHADE).width(252.dp).heightIn(max = most).softShadow(14.dp, blur = 13.dp, down = 4.dp, strength = 0.2f)
+                Modifier.numb({ covers && just(it) }).padding(SHADE).width(252.dp).heightIn(max = most).softShadow(14.dp, blur = 13.dp, down = 4.dp, strength = 0.2f)
                     .clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .then(if (rim != null) Modifier.border(1.dp, rim, shape) else Modifier).verticalScroll(rememberScrollState()),
             ) {

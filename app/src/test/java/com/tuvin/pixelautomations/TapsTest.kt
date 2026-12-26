@@ -4,165 +4,58 @@ import android.Manifest
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
-import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewGroup
-import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
-import androidx.lifecycle.ViewModelProvider
-import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.tuvin.pixelautomations.editor.AppViewModel
+import com.tuvin.pixelautomations.editor.Screen
 import com.tuvin.pixelautomations.model.Action
 import com.tuvin.pixelautomations.model.Automation
 import com.tuvin.pixelautomations.model.Slot
 import com.tuvin.pixelautomations.model.Trigger
 import com.tuvin.pixelautomations.ui.LateTaps
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.Robolectric
-import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowChoreographer
-import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** The second of two quick taps, with touches on the app's own pages. */
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = App::class, qualifiers = "w412dp-h915dp-420dpi")
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-class TapsTest {
-    private val app: App = ApplicationProvider.getApplicationContext()
-    private lateinit var activity: ActivityController<MainActivity>
-    private var crash: Throwable? = null
-
-    /** A window of the app: the page, or a question, a menu or a sheet over it. */
-    private class Pane(val view: View, val root: RootForTest, val place: WindowManager.LayoutParams) {
-        val isMenu = view.javaClass.simpleName == "PopupLayout"
-    }
-
-    private fun rootIn(view: View): RootForTest? =
-        view as? RootForTest ?: (view as? ViewGroup)?.let { group -> (0 until group.childCount).firstNotNullOfOrNull { rootIn(group.getChildAt(it)) } }
-
-    /** From the lowest to the one on top. Android tells nobody but itself what it shows. */
-    private fun panes(): List<Pane> {
-        val android = Class.forName("android.view.WindowManagerGlobal").getMethod("getInstance").invoke(null)!!
-        fun list(name: String) = (android.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(android) as List<*>).toList()
-        return list("mViews").zip(list("mParams")).mapNotNull { (view, place) ->
-            rootIn(view as View)?.let { Pane(view, it, place as WindowManager.LayoutParams) }
+class TapsTest : Touches() {
+    /** A busy phone hears of it when the question has long been there. What counts is when the finger was there. */
+    @Test fun aSecondTapThatIsHeardOfLaterDoesNotAnswerAQuestion() {
+        shadowOf(app).grantPermissions(Manifest.permission.SEND_SMS)
+        start(Action.SendSms("495", "hi", includeLocation = false))
+        touch(onScreen("No. 5"))
+        pass(800)
+        val yes = onScreen("Run")
+        touch(onScreen("Cancel"))
+        pass(800)
+        val down = SystemClock.uptimeMillis() + 180
+        touch(yes)
+        pass(700)
+        val (x, y) = yes - panes().last().corner()
+        for ((what, at) in listOf(MotionEvent.ACTION_DOWN to down, MotionEvent.ACTION_UP to down + 50)) {
+            panes().last().view.dispatchTouchEvent(MotionEvent.obtain(down, at, what, x, y, 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN })
         }
-    }
-
-    /** Lets time go by, frame by frame. Nothing is drawn here, so what changed has to be measured by hand. */
-    @OptIn(ExperimentalComposeUiApi::class)
-    private fun pass(ms: Int) = repeat(ms / 8) {
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(8))
-        panes().forEach { it.root.measureAndLayoutForTest() }
-    }
-
-    private fun until(what: String, check: () -> Boolean) {
-        repeat(500) {
-            if (check()) return
-            Thread.sleep(5)
-            pass(16)
-        }
-        throw AssertionError("never: $what. On the screen: ${panes().size} ${words()}")
-    }
-
-    /** What stands in the window on top, as text or as what a screen reader says, and where. */
-    private fun words(): List<Pair<String, Rect>> = panes().lastOrNull()?.let { pane ->
-        pane.root.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false).flatMap { node ->
-            val said = node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
-            said.map { it to if (pane.isMenu) node.boundsInRoot else node.boundsInWindow }
-        }
-    }.orEmpty()
-
-    private fun find(words: String): Rect? = words().firstOrNull { it.first == words }?.second
-
-    /** Android puts a menu where the app wants it, and anything else in the middle. */
-    private fun Pane.corner() = if (isMenu) Offset(place.x.toFloat(), place.y.toFloat())
-    else panes().first().view.let { Offset((it.width - view.width) / 2f, (it.height - view.height) / 2f) }
-
-    private fun onScreen(words: String): Offset = assertNotNull(find(words), "“$words” isn't there. On the screen: ${words().map { it.first }}").center + panes().last().corner()
-
-    /** A finger on the screen [until] something is the case, or for a moment. */
-    private fun touch(at: Offset, until: () -> Unit = { pass(56) }) {
-        val pane = panes().last()
-        val (x, y) = at - pane.corner()
-        val start = SystemClock.uptimeMillis()
-        fun send(what: Int) = pane.view.dispatchTouchEvent(
-            MotionEvent.obtain(start, SystemClock.uptimeMillis(), what, x, y, 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN },
-        )
-        send(MotionEvent.ACTION_DOWN)
-        until()
-        send(MotionEvent.ACTION_UP)
-    }
-
-    private fun drag(from: Offset, up: Int) {
-        val pane = panes().last()
-        val (x, y) = from - pane.corner()
-        val start = SystemClock.uptimeMillis()
-        for (i in 0..12) {
-            val what = if (i == 0) MotionEvent.ACTION_DOWN else if (i == 12) MotionEvent.ACTION_UP else MotionEvent.ACTION_MOVE
-            pane.view.dispatchTouchEvent(MotionEvent.obtain(start, SystemClock.uptimeMillis(), what, x, y - up * i / 12f, 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN })
-            pass(16)
-        }
-    }
-
-    private fun twice(at: Offset, pause: Int = 120) {
-        touch(at)
-        pass(pause)
-        touch(at)
         pass(600)
-    }
-
-    private fun log() = runBlocking { app.repo.log.first() }.map { it.name }
-    private val model get() = ViewModelProvider(activity.get())[AppViewModel::class.java]
-
-    /** The app with [count] shortcuts that do [action], the last one first. */
-    private fun start(action: Action, moving: Boolean = true, count: Int = 10, trigger: Trigger = Trigger.Manual) {
-        // Compose tells nobody else about it.
-        Thread.currentThread().uncaughtExceptionHandler = Thread.UncaughtExceptionHandler { _, e -> crash = e }
-        runBlocking { for (i in 1..count) app.repo.save(Automation(name = "No. $i", trigger = trigger, actions = listOf(action))) }
-        Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, if (moving) 1f else 0f)
-        ShadowChoreographer.setPaused(true)
-        ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
-        activity = Robolectric.buildActivity(MainActivity::class.java).setup()
-        until("the page") { panes().isNotEmpty() }
-        activity.windowFocusChanged(true)
-        until("the list") { find("No. $count") != null }
-        pass(600)
-        while (LateTaps.ignored) pass(80) // it outlives a test, whose clock starts again
-    }
-
-    @After fun close() {
-        activity.pause().stop().destroy()
-        pass(48) // or the next test waits for a frame that Compose has asked for here
-        InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
-        crash?.let { throw AssertionError("the page crashed", it) }
+        assertEquals(emptyList(), log())
+        assertNotNull(find("It sends a message without asking again."), "it still asks")
     }
 
     /** It would send the message before anybody has read the question. */
@@ -226,8 +119,8 @@ class TapsTest {
             pass(1_000)
             assertEquals(2, panes().size, "the actions are still there after $pause ms")
             assertNull(find("Suggestions"), "and they have moved after $pause ms")
-            touch(onScreen("Cancel"))
-            pass(800)
+            back()
+            assertEquals(1, panes().size, "and while they glide one Back is enough, after $pause ms")
         }
     }
 
@@ -257,6 +150,8 @@ class TapsTest {
         touch(onScreen("Settings"))
         pass(800)
         while (shadowOf(app).nextStartedActivity != null) continue
+        drag(Offset(540f, 1800f), up = 900)
+        pass(1_200)
         twice(onScreen("Export to a file…"))
         assertEquals(Intent.ACTION_CREATE_DOCUMENT, shadowOf(app).nextStartedActivity?.action)
         assertNull(shadowOf(app).nextStartedActivity, "only one")
@@ -330,6 +225,49 @@ class TapsTest {
         }
     }
 
+    /** The words beside Undo lie over a card. */
+    @Test fun theUndoBarRunsNothingBehindIt() {
+        start(Action.CopyToClipboard("a"), count = 20)
+        model.delete(listOf(model.automations.value!![10]))
+        until("the bar") { find("Undo") != null }
+        pass(800)
+        touch(words().first { it.first.startsWith("Deleted ") }.second.center)
+        pass(600)
+        assertEquals(emptyList(), log())
+        assertNull(model.editing)
+        twice(onScreen("Undo"))
+        until("it is back") { model.automations.value!!.size == 20 }
+    }
+
+    /** Android's Back goes by what is on the page now, not by what was there when it opened. */
+    @Test fun backAsksAboutWhatIsMissingNow() {
+        start(Action.Vibrate())
+        model.edit(model.automations.value!!.first())
+        pass(800)
+        assertNotNull(model.editing).add(listOf(1), Action.RunAutomation(0, ""))
+        pass(800)
+        back()
+        assertNotNull(find("Something is still missing"), "it asks: ${words().map { it.first }}")
+        touch(onScreen("Keep Editing"))
+        pass(800)
+        assertNotNull(model.editing).undo()
+        assertNotNull(model.editing).add(listOf(1), Action.SendSms("495", "hi", includeLocation = false))
+        pass(800)
+        back()
+        assertNotNull(find("“No. 1” needs your OK"), "it asks: ${words().map { it.first }}")
+        back()
+        assertNotNull(model.editing).undo()
+        pass(800)
+        back()
+        assertNull(model.editing, "nothing is missing any more: ${words().map { it.first }}")
+        model.new(null)
+        pass(800)
+        assertNotNull(model.editing).add(listOf(0), Action.Vibrate())
+        pass(800)
+        back()
+        assertNull(model.editing, "a new one is finished, too: ${words().map { it.first }}")
+    }
+
     /** With too little room above and below, a menu covers what opened it. */
     @Test fun aMenuOnTopOfItsValueWaits() {
         start(Action.RunAutomation(3, "No. 3"), count = 17)
@@ -370,9 +308,45 @@ class TapsTest {
         field.config[SemanticsActions.RequestFocus].action?.invoke()
         pass(400)
         assertNotNull((sheet.root as View).onCreateInputConnection(EditorInfo()), "the field has the focus").commitText("zz", 1)
-        for (what in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) sheet.view.dispatchKeyEvent(KeyEvent(what, KeyEvent.KEYCODE_TAB))
+        press(KeyEvent.KEYCODE_TAB)
         pass(400)
         assertNotNull(find("No match for “zz”."))
+    }
+
+    /** Compose would write it into a text that may have several lines, and closing the page saves that. */
+    @Test fun tabLeadsOnFromALongText() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        start(Action.CopyToClipboard("a"))
+        touch(onScreen("Edit No. 10"))
+        pass(800)
+        model.editing!!.unfold(0, Slot.TEXT)
+        pass(800)
+        fun typing() = panes().last().root.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true)
+            .any { SemanticsProperties.EditableText in it.config && it.config.getOrNull(SemanticsProperties.Focused) == true }
+        assertTrue(typing(), "the text has the focus")
+        press(KeyEvent.KEYCODE_TAB)
+        pass(400)
+        assertFalse(typing())
+        assertFalse(model.editing!!.kept.changed)
+    }
+
+    /** A page may end with a text, and it only scrolls to where the focus is. */
+    @Config(qualifiers = "w412dp-h420dp-420dpi")
+    @Test fun aKeyboardGetsToTheEndOfAPage() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        start(Action.Vibrate())
+        for ((page, end) in listOf(Screen.SETTINGS to "Version ", Screen.CONNECTIONS to "Not running. ", Screen.TUTORIAL to "A shortcut does ")) {
+            model.open(page)
+            pass(800)
+            panes().last().view.requestFocus()
+            fun there() = panes().last().root.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true).any { node ->
+                node.config.getOrNull(SemanticsProperties.Focused) == true && node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text.startsWith(end) }
+            }
+            for (i in 1..40) if (!there()) { press(KeyEvent.KEYCODE_TAB); pass(400) }
+            assertTrue(there(), "$page. On the screen: ${words()}")
+            model.close(page)
+            pass(800)
+        }
     }
 
     /** What is typed next would land in the middle of it. */

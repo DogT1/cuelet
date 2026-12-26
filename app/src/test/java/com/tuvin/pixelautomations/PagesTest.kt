@@ -76,7 +76,6 @@ class PagesTest {
         assertEquals(listOf("12:00 AM", "12:00 AM"), listOf(Clock.text(0, 0), Clock.text(24, 0)))
     }
 
-    /** The field for an address begins with “https://”, and most people paste a whole one behind that. */
     /** Material takes a typed 5 for five in the morning, whatever was chosen before. */
     @OptIn(ExperimentalMaterial3Api::class)
     @Test fun aTypedHourKeepsAmAndPm() {
@@ -89,6 +88,7 @@ class PagesTest {
         assertEquals(19, typed(from = 7, hour = 19, hours24 = true))
     }
 
+    /** The field for an address begins with “https://”, and most people paste a whole one behind that. */
     @Test fun aPastedAddressHasOneBeginning() {
         assertEquals("https://example.com/a?b=https://c.com", address(" https://https://example.com/a?b=https://c.com "))
         assertEquals("http://example.com", address("https://http://example.com"))

@@ -65,7 +65,6 @@ import kotlin.test.assertNotNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -107,8 +106,7 @@ import kotlin.test.assertTrue
 class RunOutcomeTest {
     private val app: App = ApplicationProvider.getApplicationContext()
 
-    /** What still runs would go on in the next test. */
-    @After fun endRuns() = Engine.scope.coroutineContext.cancelChildren()
+    @After fun close() = endRuns()
 
     private fun automation(action: Action, mode: RunMode = RunMode.IMMEDIATELY) =
         Automation(name = "Test", trigger = Trigger.Charger(true), actions = listOf(action), runMode = mode)

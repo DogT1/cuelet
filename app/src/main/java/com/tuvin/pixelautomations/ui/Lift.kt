@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -65,6 +66,8 @@ fun Modifier.liftedBy(lift: Lift, id: Long): Modifier =
 @Composable
 fun LiftArea(lift: Lift, cards: Boolean, menu: @Composable (Long) -> List<List<MenuItem>>, face: @Composable (Long) -> Unit, page: @Composable () -> Unit) {
     val up = animateFloatAsState(if (lift.open) 1f else 0f, spring(0.8f, 420f), label = "lift") { if (!lift.open) lift.held = null }
+    // Another page has come before it was back in its place.
+    DisposableEffect(lift) { onDispose { lift.open = false; lift.held = null } }
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().behind(up)) { page() }
         lift.held?.let { held ->

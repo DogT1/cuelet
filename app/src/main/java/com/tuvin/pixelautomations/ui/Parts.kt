@@ -176,29 +176,30 @@ object LateTaps {
         until = maxOf(until, SystemClock.uptimeMillis() + ms)
     }
 
-    val ignored: Boolean get() = SystemClock.uptimeMillis() < until
+    /** Whether a finger that came down [at] this time was too late. */
+    fun ignores(at: Long = SystemClock.uptimeMillis()): Boolean = at < until
 }
 
 /** While [on], what is in it takes no touches. For [just] and for [LateTaps] it only takes no tap: a finger that comes to scroll may be early. */
-fun Modifier.numb(just: () -> Boolean = { false }, on: () -> Boolean = { false }): Modifier = pointerInput(Unit) {
+fun Modifier.numb(just: (Long) -> Boolean = { false }, on: () -> Boolean = { false }): Modifier = pointerInput(Unit) {
     awaitPointerEventScope {
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
             val all = on()
-            val taps = just() || LateTaps.ignored
-            event.changes.forEach { if (all || taps && it.changedToDownIgnoreConsumed()) it.consume() }
+            // It goes by when a finger came down. If the phone was busy, the app hears of it later.
+            event.changes.forEach { if (all || it.changedToDownIgnoreConsumed() && (just(it.uptimeMillis) || LateTaps.ignores(it.uptimeMillis))) it.consume() }
         }
     }
 }
 
 /**
- * Whether this has come up less than [ms] ago. The second of two quick taps on what opened it isn't meant for it: it would
- * answer a question that nobody has read yet, and send the message it asks about.
+ * Whether this had come up less than [ms] before a given time. The second of two quick taps on what opened it isn't meant for
+ * it: it would answer a question that nobody has read yet, and send the message it asks about.
  */
 @Composable
-internal fun justOpened(ms: Long): () -> Boolean = remember {
+internal fun justOpened(ms: Long): (Long) -> Boolean = remember {
     val until = SystemClock.uptimeMillis() + ms
-    fun() = SystemClock.uptimeMillis() < until
+    fun(at: Long) = at < until
 }
 
 /** Keeps clear of the camera and of Android's buttons where those are at the side, as with two apps next to each other. */
@@ -505,7 +506,7 @@ fun PlainField(
                 onChange(it.text)
             }
         },
-        modifier.onFocusChanged { focused = it.isFocused }, singleLine = oneLine, keyboardOptions = options, keyboardActions = actions,
+        (if (oneLine) modifier else modifier.tabLeadsOn()).onFocusChanged { focused = it.isFocused }, singleLine = oneLine, keyboardOptions = options, keyboardActions = actions,
         textStyle = style.copy(textDirection = TextDirection.Content, textAlign = begin),
         visualTransformation = if (hidden) PasswordVisualTransformation() else VisualTransformation.None,
         cursorBrush = SolidColor(MaterialTheme.signals.fill), decorationBox = { look(it) },
@@ -604,6 +605,21 @@ private fun SheetTop(onClose: () -> Unit) {
     ) { Grip() }
 }
 
+/** Gives the symbols in Android's bars the colour for the app's theme. For a sheet, whose window goes by the phone's own theme. */
+@Composable
+fun ThemedBars() {
+    val dark = ThemeSettings.isDark(isSystemInDarkTheme())
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+    SideEffect {
+        window?.let {
+            val bars = WindowCompat.getInsetsController(it, it.decorView)
+            bars.isAppearanceLightStatusBars = !dark
+            bars.isAppearanceLightNavigationBars = !dark
+            it.isNavigationBarContrastEnforced = false // or Android puts a white strip there
+        }
+    }
+}
+
 /**
  * A page that slides up over the one below: its title between two buttons, [top] (a search field, say) and then the rows.
  * [cancel] and [done] name the buttons. Without a [heading] there are none, and [top] has the button that closes it.
@@ -623,7 +639,9 @@ fun Sheet(
 ) = RaisedTheme {
     HoldRow()
     val just = justOpened(400)
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = remember { { it != SheetValue.Hidden || !just() } })
+    val state = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true, confirmValueChange = remember { { it != SheetValue.Hidden || !just(SystemClock.uptimeMillis()) } },
+    )
     val scope = rememberCoroutineScope()
     var closing by remember { mutableStateOf(false) }
     val close: () -> Unit = {
@@ -635,20 +653,12 @@ fun Sheet(
     }
     ModalBottomSheet(
         // Material calls this also when a quick swipe up stops the sheet on its way up.
-        onDismissRequest = { if (state.targetValue == SheetValue.Hidden) onClose() }, modifier = Modifier.belowBars().padding(top = 14.dp), sheetState = state,
+        onDismissRequest = { if (state.isVisible || state.targetValue == SheetValue.Hidden) onClose() },
+        modifier = Modifier.belowBars().padding(top = 14.dp), sheetState = state,
         containerColor = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground, dragHandle = { SheetTop(close) },
         contentWindowInsets = { WindowInsets.tappableElement.only(WindowInsetsSides.Bottom) }, // the rows go on behind the strip for gestures
     ) {
-        val dark = ThemeSettings.isDark(isSystemInDarkTheme())
-        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect {
-            window?.let {
-                val bars = WindowCompat.getInsetsController(it, it.decorView)
-                bars.isAppearanceLightStatusBars = !dark
-                bars.isAppearanceLightNavigationBars = !dark
-                it.isNavigationBarContrastEnforced = false // or Android puts a white strip there
-            }
-        }
+        ThemedBars()
         Column(Modifier.numb(just) { closing }.besideBars().semantics { paneTitle = title }.imePadding()) {
             if (heading) Capped {
                 Between({ if (cancel != null) BarButton(cancel, onClick = close) }, { if (done != null) BarButton(done, strong = true, onClick = close) }) {
@@ -672,7 +682,7 @@ fun Alert(
     title: String, text: String? = null, onClose: () -> Unit, answers: List<Answer>, wide: Boolean = false, content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val just = justOpened(500)
-    Dialog({ if (!just()) onClose() }, DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog({ if (!just(SystemClock.uptimeMillis())) onClose() }, DialogProperties(usePlatformDefaultWidth = false)) {
         HoldRow()
         DisposableEffect(Unit) { onDispose { LateTaps.ignore() } }
         // It comes in a little too large and settles, as on the iPhone.

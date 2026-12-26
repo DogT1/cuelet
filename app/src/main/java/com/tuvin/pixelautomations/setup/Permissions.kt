@@ -109,7 +109,7 @@ object Permissions {
     }
 
     /** Whether a step puts something on the screen, or may have to: a switch needs a tap while Shizuku isn't running. */
-    private fun opens(a: Action): Boolean = when (a) {
+    fun opens(a: Action): Boolean = when (a) {
         is Action.OpenApp, is Action.OpenUrl, is Action.SetAlarm, is Action.StartTimer, is Action.SetRadio, is Action.ForceStop -> true
         is Action.SendLocation -> a.via != SendVia.SMS
         else -> false

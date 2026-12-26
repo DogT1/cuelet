@@ -723,10 +723,10 @@ private fun holding(template: String, text: String): Sentence =
     if (text.isBlank()) emptyList() else say(template, Piece(text, Slot.WORDS))
 
 /** The start of a long text, on one line. Never half of an emoji. */
-private fun short(text: String): String {
+fun short(text: String, most: Int = 40): String {
     val line = text.replace('\n', ' ')
-    if (line.codePointCount(0, line.length) <= 40) return line
-    return line.substring(0, line.offsetByCodePoints(0, 39)).trimEnd() + "…"
+    if (line.codePointCount(0, line.length) <= most) return line
+    return line.substring(0, line.offsetByCodePoints(0, most - 1)).trimEnd() + "…"
 }
 
 /** What the action does, e.g. “Set media volume to 50%”, cut into words and values. */

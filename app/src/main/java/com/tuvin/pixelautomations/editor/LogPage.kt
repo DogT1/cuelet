@@ -79,7 +79,7 @@ fun LogPage(rows: List<RunLogRow>?, today: LocalDate) = Page(t("Run Log"), overT
 }
 
 @Composable
-private fun LogRow(run: RunLogRow) = Row(
+internal fun LogRow(run: RunLogRow) = Row(
     Modifier.fillMaxWidth().reachable().semantics(mergeDescendants = true) {}.padding(start = 16.dp, end = 16.dp, top = 11.dp, bottom = 11.dp), Arrangement.spacedBy(12.dp),
 ) {
     val colors = MaterialTheme.colorScheme

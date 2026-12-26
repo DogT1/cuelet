@@ -43,6 +43,9 @@ Without these, time / geofence / notification triggers may fire late or not at a
 | NFC trigger | NFC hardware | trigger unavailable |
 | Bluetooth trigger | Bluetooth | trigger unavailable |
 | Set Wi-Fi / Bluetooth / Mobile Data / Airplane Mode, Force-stop App | [Shizuku](https://shizuku.rikka.app/) running + allowed | opens the settings page with the switch or button for you to tap instead (from a trigger, after a tap on a notification) |
+| Your shortcuts in Android Auto | Android Auto as it came with the phone, and "Unknown sources" allowed in its developer settings, because Cuelet doesn't come from the Play Store | the car's screen doesn't show Cuelet |
+| Those that open something or set an alarm or timer, in the car | the App-trigger accessibility service enabled | the car's screen leaves them out |
+| Those that switch Wi-Fi, Bluetooth, Mobile Data or Airplane Mode, or force-stop an app, in the car | [Shizuku](https://shizuku.rikka.app/) running + allowed | the car's screen leaves them out |
 | Workout trigger | Wear OS 3+ watch with Health Services + the `wear/` companion | trigger unavailable |
 | Transaction trigger | Google Wallet | trigger unavailable |
 | Alarm trigger | Google Clock or Samsung Clock | other clock apps may not be detected |
@@ -67,6 +70,8 @@ notes above are the most likely rough edges.
 - **Android 13 and older:** not supported (minSdk 34).
 - **Non-Google-Play devices:** nothing that uses your location works there, nor does the watch Workout trigger.
 - **Watch companion:** it only reaches a phone app signed with the same key, so not the APK from the Releases page.
+- **Shortcuts in Android Auto:** built from Google's documentation and not tried in a real car yet. Cars that run Android
+  themselves (Google built-in) aren't supported, only Android Auto from the phone.
 - **Shizuku on the Android 17 beta:** blocked upstream
   ([issue #2180](https://github.com/RikkaApps/Shizuku/issues/2180)); radio toggles fall back to opening the settings
   panel.

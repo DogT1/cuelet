@@ -110,7 +110,7 @@ import kotlinx.coroutines.launch
 
 /** A white card with a soft shadow. [lifted]: it hangs on a finger. */
 @Composable
-private fun EditorCard(modifier: Modifier = Modifier, lifted: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+internal fun EditorCard(modifier: Modifier = Modifier, lifted: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val shape = MaterialTheme.shapes.medium
     val rim = MaterialTheme.signals.rim
     val up by animateFloatAsState(if (lifted) 1f else 0f, label = "lift")
@@ -189,7 +189,7 @@ private fun ColumnScope.Unfolded(open: Boolean, vararg groups: @Composable () ->
 
 /** The line from one card to the next, or only some room where a branch begins or ends. A [lifted] card has none, but keeps its room. */
 @Composable
-private fun Wire(tied: Boolean, lifted: Boolean) = Box(Modifier.fillMaxWidth().height(if (tied) 10.dp else 20.dp), Alignment.Center) {
+internal fun Wire(tied: Boolean, lifted: Boolean) = Box(Modifier.fillMaxWidth().height(if (tied) 10.dp else 20.dp), Alignment.Center) {
     if (tied && !lifted) Box(Modifier.size(2.dp, 10.dp).background(MaterialTheme.signals.wire))
 }
 

@@ -50,8 +50,8 @@ object RunRules {
     }
 }
 
-/** How a run ended: what went wrong, if anything, and whether it now waits for a choice from a menu. */
-class RunResult(val failure: String?, val waits: Boolean)
+/** How a run ended: what went wrong, if anything, whether it now waits for a choice from a menu, and what else there is to tell. */
+class RunResult(val failure: String?, val waits: Boolean, val notes: List<String>)
 
 object Engine {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -198,7 +198,7 @@ object Engine {
         log(ctx, a, why, result)
         Log.i(TAG, "ran ${a.title}: $result")
         if (notify || failed && !seen()) Notifications.ran(ctx, a, details, failed)
-        return RunResult(details.takeIf { failed }, waits = waiting != null)
+        return RunResult(details.takeIf { failed }, waits = waiting != null, notes = report.notes)
     }
 
     /** Bring alarms, geofences, the NFC listener and the background service in line with the saved automations. */

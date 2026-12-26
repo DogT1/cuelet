@@ -219,16 +219,22 @@ fun AppIcon(pkg: String, modifier: Modifier = Modifier, size: Dp = 30.dp) {
     icon?.let { Image(it, null, modifier.size(side)) } ?: Tile(Icons.Rounded.Apps, Hue.PURPLE.solid, modifier, size)
 }
 
-/** The phone's apps, with search. One of them ([many] false: a tap chooses it and closes the page) or several. */
+/** The phone's apps, or null until they are read. */
 @Composable
-fun AppSheet(chosen: List<AppRef>, many: Boolean, onClose: () -> Unit, onChange: (List<AppRef>) -> Unit) {
+fun installedApps(): List<AppRef>? {
     val ctx = LocalContext.current
-    val all by produceState<List<AppRef>?>(null) {
+    return produceState<List<AppRef>?>(null) {
         value = withContext(Dispatchers.IO) {
             AppWatchService.launchablePackages(ctx).filter { it != ctx.packageName }.map { AppRef(it, AppWatchService.appName(ctx, it)) }
                 .sortedBy { it.name.lowercase() }
         }
-    }
+    }.value
+}
+
+/** The phone's apps, with search. One of them ([many] false: a tap chooses it and closes the page) or several. */
+@Composable
+fun AppSheet(chosen: List<AppRef>, many: Boolean, onClose: () -> Unit, onChange: (List<AppRef>) -> Unit) {
+    val all = installedApps()
     // What was chosen when the page opened stands on top, and stays there while you tick others.
     val first = remember { chosen }
     var query by remember { mutableStateOf("") }
@@ -371,10 +377,9 @@ fun PlaceSheet(title: String, place: Place, onClose: () -> Unit, onChange: (Plac
 
     fun here() = look {
         status = t("Finding your location…")
-        val spot = Locations.current(ctx)
-        val name = spot?.let { withTimeoutOrNull(5_000) { nameOf(ctx, it.latitude, it.longitude) } }
+        val spot = placeHere(ctx)
         status = if (spot == null) t("Couldn't get a location. Check that Location is on and allowed.") else null
-        if (spot != null) set(now.copy(name = name ?: t("Current location"), lat = spot.latitude, lng = spot.longitude))
+        if (spot != null) set(spot.copy(radius = now.radius))
     }
 
     fun search() {
@@ -419,11 +424,17 @@ fun PlaceSheet(title: String, place: Place, onClose: () -> Unit, onChange: (Plac
     }
 }
 
-private fun Address.shortName(): String? =
+/** Where the phone is, called by its address, or null if that can't be found out. */
+suspend fun placeHere(ctx: Context): Place? = Locations.current(ctx)?.let {
+    val name = withTimeoutOrNull(5_000) { nameOf(ctx, it.latitude, it.longitude) }
+    Place(name ?: t("Current location"), it.latitude, it.longitude)
+}
+
+fun Address.shortName(): String? =
     listOfNotNull(thoroughfare?.let { street -> subThoroughfare?.let { "$street $it" } ?: street }, locality)
         .joinToString(", ").ifBlank { getAddressLine(0) }
 
-private suspend fun addresses(ctx: Context, query: String): List<Address> = suspendCancellableCoroutine { cont ->
+suspend fun addresses(ctx: Context, query: String): List<Address> = suspendCancellableCoroutine { cont ->
     if (!Geocoder.isPresent()) return@suspendCancellableCoroutine cont.resume(emptyList())
     Geocoder(ctx, Locale.getDefault()).getFromLocationName(query, 5, object : Geocoder.GeocodeListener {
         override fun onGeocode(addresses: MutableList<Address>) = cont.resume(addresses.filter { it.hasLatitude() && it.hasLongitude() })

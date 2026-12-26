@@ -66,6 +66,7 @@ import com.tuvin.pixelautomations.ui.Glyphs
 import com.tuvin.pixelautomations.ui.Lift
 import com.tuvin.pixelautomations.ui.Page
 import com.tuvin.pixelautomations.ui.SwitchMark
+import com.tuvin.pixelautomations.ui.TabSwipes
 import com.tuvin.pixelautomations.ui.Tile
 import com.tuvin.pixelautomations.ui.card
 import com.tuvin.pixelautomations.ui.liftedBy
@@ -94,12 +95,14 @@ fun AutomationPage(state: HomeState, cards: CardEvents, lift: Lift) {
         if (state.heldBack) item("held back") { HeldBack(Modifier.padding(bottom = 16.dp), cards.home.onUnblock) }
         itemsIndexed(rows, { _, a -> a.id }) { i, a ->
             CardRow(i == 0, i == rows.lastIndex, Modifier.animateItem().liftedBy(lift, a.id), inset = 18.dp) {
-                Swiped(onDelete = { cards.onDelete(listOf(a)) }) {
+                val row = @Composable {
                     AutomationRow(
                         a, catalog, state.runs[a.id], state.needs[a.id].orEmpty(), onOpen = { cards.home.onEdit(a) }, onHold = { lift.take(a.id) },
                         onSwitch = { cards.home.onSave(a.copy(enabled = it)) },
                     )
                 }
+                // A swipe can't mean both: the next tab, and away with this row.
+                if (TabSwipes.on) row() else Swiped(onDelete = { cards.onDelete(listOf(a)) }, row)
             }
         }
         if (state.all != null && rows.isEmpty()) {

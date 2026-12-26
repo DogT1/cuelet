@@ -5,8 +5,8 @@ phone: when you arrive home, when a charger is connected, at sunset, when an app
 
 Everything runs and stays on the phone. There is no account, no cloud, and no analytics. Shortcuts can be
 exported and imported as a JSON file. The only things that leave the phone are requests **you** configure (a
-webhook, a Home Assistant call, or a message you send) and the places you look up, which Android's own address
-service answers.
+webhook, a Home Assistant call, or a message you send), the places you look up, which Android's own address
+service answers, and, if you switch on Android Auto, what the car's screen shows of your shortcuts.
 
 **[⬇️ Download the latest APK](https://github.com/DogT1/cuelet/releases/latest)**  ·  **[🌐 Website](https://dogt1.github.io/cuelet/)**  ·  Android 14+
 
@@ -28,9 +28,13 @@ service answers.
   [Shizuku](https://shizuku.rikka.app/) when available, and otherwise open the switch for you to tap.
 - **An editor like the iPhone's:** each step is a sentence, and you tap the blue words in it to change them. With a
   search for actions, Undo and Redo, and a Run button to try it out.
+- **A tutorial** with pages to try out, which ends with a first shortcut of your own.
+- **Your shortcuts in Android Auto**, to run with a tap on the car's screen. Off until you switch it on in Settings, and
+  not tried in a real car yet.
 - A **Run Log** that says what ran, what failed, and why.
-- **Light / Dark / AMOLED** themes. English and Hebrew (right-to-left) in full. In Russian, German, French, Spanish and
-  Italian, the menus and the names of triggers and actions are translated, and the rest is in English.
+- **Light / Dark / AMOLED** themes, and the design of the first versions as a choice (**Classic**).
+- English and Hebrew (right-to-left) in full. In Russian, German, French, Spanish and Italian, the menus and the names of
+  triggers and actions are translated, and the rest is in English.
 - Clear **"Needs setup"** prompts for the permission each automation needs, requested only when used.
 
 ## No root, and what that costs
@@ -65,6 +69,11 @@ once and allow Physical activity.
 - The notification listener only looks at the apps its triggers support: mail, messages, clock, bedtime, Google Wallet
   and sound recognition. It compares their notifications with your automations in memory, and drops the text; the run
   log records a generic reason ("Message (WhatsApp)").
+- If you switch on shortcuts in Android Auto, then Android Auto and the Google app on your phone get what the car shows of
+  them: names, symbols, triggers, and for some what they do, such as whom they text. Of a link (`https://…`) they only
+  get the site's name. Android Auto can run them, and the Google app too while the phone is connected to a car. Cuelet
+  refuses every other app. While one runs from the car, apps that may read your notifications can see its name too, as
+  with any music player.
 - To find an address, or the name of the place you are at, Cuelet asks Android's address service, which on most phones
   is Google's.
 - The accessibility service receives only "which app came to the front" events. It reads the screen only to press Send in

@@ -3,6 +3,9 @@ package com.tuvin.pixelautomations.actions
 import android.content.pm.PackageManager
 import com.tuvin.pixelautomations.model.Radio
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 
@@ -12,6 +15,14 @@ object ShizukuShell {
 
     fun permitted(): Boolean = available() &&
         runCatching { Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED }.getOrDefault(false)
+
+    /** Emits at once, and again when Shizuku comes: that is a moment after the app has started. */
+    val comes: Flow<Unit> = callbackFlow {
+        val listener = Shizuku.OnBinderReceivedListener { trySend(Unit) }
+        Shizuku.addBinderReceivedListener(listener)
+        send(Unit)
+        awaitClose { Shizuku.removeBinderReceivedListener(listener) }
+    }
 
     fun requestPermission(requestCode: Int = 7) {
         if (available()) Shizuku.requestPermission(requestCode)

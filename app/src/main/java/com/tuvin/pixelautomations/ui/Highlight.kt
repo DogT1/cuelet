@@ -14,10 +14,18 @@ import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.platform.LocalFocusManager
 import kotlinx.coroutines.launch
 
 /**
@@ -33,6 +41,16 @@ data class Highlight(private val color: Color, private val press: Float = 0.12f)
 fun Modifier.reachable(): Modifier {
     val keys = remember { MutableInteractionSource() }
     return indication(keys, LocalIndication.current).focusable(interactionSource = keys)
+}
+
+/** For a text of several lines: Tab leads on from it as from any other field. Compose would write a tab into it, which nobody sees. */
+@Composable
+fun Modifier.tabLeadsOn(): Modifier {
+    val focus = LocalFocusManager.current
+    return onPreviewKeyEvent {
+        if (it.key == Key.Tab && it.type == KeyEventType.KeyDown) focus.moveFocus(if (it.isShiftPressed) FocusDirection.Previous else FocusDirection.Next)
+        it.key == Key.Tab
+    }
 }
 
 private class HighlightNode(private val touches: InteractionSource, private val color: Color, private val press: Float) :

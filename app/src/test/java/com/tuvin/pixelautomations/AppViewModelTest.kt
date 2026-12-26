@@ -56,8 +56,9 @@ class AppViewModelTest {
         }
     } ?: throw AssertionError("never: $what")
 
-    /** Opens the app with [saved], what Android kept of its pages. */
-    private fun open(saved: SavedStateHandle = SavedStateHandle(), test: suspend (AppViewModel) -> Unit) = runBlocking {
+    /** Opens the app with [saved], what Android kept of its pages. [new]: for the first time. */
+    private fun open(saved: SavedStateHandle = SavedStateHandle(), new: Boolean = false, test: suspend (AppViewModel) -> Unit) = runBlocking {
+        app.getSharedPreferences("settings", 0).edit().putBoolean("greeted", !new).commit()
         val model = AppViewModel(app, saved)
         val list = launch(Dispatchers.Default) { model.automations.collect {} } // as the page with the list does
         until("the list is read") { model.automations.value != null }
@@ -316,6 +317,31 @@ class AppViewModelTest {
         assertEquals(copy.id, ((runs.actions[0] as Action.If).then[0] as Action.RunAutomation).automationId)
     }
 
+    /** One that isn't in the file is known by its number and its name. Without a name of its own, that comes from the one that it runs. */
+    @Test fun anImportedOneFindsWhatItRuns() = open { model ->
+        suspend fun runs(id: Long, called: String, name: String = "") =
+            app.repo.save(Automation(name = name, trigger = Trigger.Manual, actions = listOf(Action.RunAutomation(id, called))))
+        val first = app.repo.save(morning)
+        val second = runs(first, "Morning")
+        val third = runs(second, "Run “Morning”")
+        runs(second, "Run “Morning”", "Evening")
+        runs(third, "Run “Run “Morning””", "Night")
+        until("all are there") { model.names().size == 5 }
+        fun shared() = AutomationJson.encodeAll(model.automations.value!!.takeLast(2))
+        suspend fun imported(file: String): List<Long> {
+            val before = model.names().size
+            model.importJson(file)
+            until("the copies are there") { model.names().size == before + 2 }
+            return model.automations.value!!.takeLast(2).map { (it.actions.single() as Action.RunAutomation).automationId }
+        }
+        val old = shared()
+        assertEquals(listOf(second, third), imported(old))
+        app.repo.save(morning.copy(id = first, name = "Early"))
+        until("it has another name") { "Early" in model.names() }
+        assertEquals(listOf(second, third), imported(shared()))
+        assertEquals(listOf(second, third), imported(old), "the file is older than the name")
+    }
+
     /** One without a name is called by its trigger, in the language that the app has now. */
     @Test fun namesInStepsFollowTheLanguage() = open { model ->
         val nameless = morning.copy(name = "")
@@ -344,6 +370,30 @@ class AppViewModelTest {
         app.repo.save(morning.copy(name = "", trigger = Trigger.Manual, actions = listOf(Action.RunAutomation(id, "Morning"))))
         app.repo.save(morning.copy(id = id, name = "Early"))
         until("the new name shows") { model.automations.value?.getOrNull(1)?.actions == listOf<Action>(Action.RunAutomation(id, "Early")) }
+    }
+
+    @Test fun theTutorialComesOnlyWhereNothingIsThere() {
+        fun greeted() = app.getSharedPreferences("settings", 0).getBoolean("greeted", false)
+        open(new = true) { model ->
+            assertEquals(listOf(Screen.TUTORIAL), model.screens)
+            assertFalse(greeted(), "it isn't through yet")
+            model.close(Screen.TUTORIAL)
+            assertTrue(greeted())
+        }
+        // A draft that was left is more important.
+        open(new = true) { model ->
+            model.close(Screen.TUTORIAL)
+            model.new()
+            model.type("Half")
+            model.keepNow()
+        }
+        open(new = true) { assertEquals(listOf(Screen.EDITOR), it.screens) }
+        file.delete()
+        runBlocking { app.repo.save(morning) }
+        open(new = true) { model ->
+            assertEquals(emptyList(), model.screens)
+            assertTrue(greeted(), "nor will it come once all are deleted")
+        }
     }
 
     @Test fun aSecondTapOnBackClosesNoSecondPage() = open { model ->

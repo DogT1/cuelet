@@ -48,6 +48,9 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.lifecycleScope
+import com.tuvin.pixelautomations.car.CarPage
+import com.tuvin.pixelautomations.classic.ClassicApp
+import com.tuvin.pixelautomations.classic.ClassicEvents
 import com.tuvin.pixelautomations.editor.AppViewModel
 import com.tuvin.pixelautomations.editor.ConnectionsPage
 import com.tuvin.pixelautomations.editor.DeleteQuestion
@@ -60,6 +63,7 @@ import com.tuvin.pixelautomations.editor.HomeState
 import com.tuvin.pixelautomations.editor.RunState
 import com.tuvin.pixelautomations.editor.Screen
 import com.tuvin.pixelautomations.editor.SettingsPage
+import com.tuvin.pixelautomations.editor.TutorialPage
 import com.tuvin.pixelautomations.editor.gaps
 import com.tuvin.pixelautomations.editor.runners
 import com.tuvin.pixelautomations.model.Automation
@@ -120,6 +124,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun exportAll() = exportFile.launch("Cuelet.json")
+    private fun importSome() = importFile.launch(arrayOf("application/json", "text/plain", "*/*"))
+
     /** The automation that was run, stopped or opened by a tap last, and when. */
     private var tapped = 0L to 0L
 
@@ -160,7 +167,14 @@ class MainActivity : ComponentActivity() {
             }
             // Right-to-left in Hebrew, left-to-right in English, whatever the phone's own language is.
             CompositionLocalProvider(LocalLayoutDirection provides if (I18n.hebrew) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-                CueletTheme { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Pages() } }
+                if (ThemeSettings.classic) {
+                    ClassicApp(
+                        vm, refresh, heldBack,
+                        remember {
+                            ClassicEvents(onExport = ::exportAll, onImport = ::importSome, onUnblock = ::askBatteryExemption, onSetUp = { refresh++ })
+                        },
+                    )
+                } else CueletTheme { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Pages() } }
             }
         }
     }
@@ -199,8 +213,12 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(vm.screens) { Screen.entries.filter { it !in vm.screens }.forEach { pages.removeState(if (it == Screen.EDITOR) "$it ${vm.number}" else it.name) } }
         val moves = updateTransition(front, "pages")
         // A second tap that comes too late for the page that goes would hit something on the one that comes. That one is there
-        // at once if animations are switched off.
-        LaunchedEffect(front.key) { LateTaps.ignore() }
+        // at once if animations are switched off, or if the design has just been changed: on a busy phone the tap follows right after
+        // the first frame, so this can't wait its turn.
+        DisposableEffect(front.key) {
+            LateTaps.ignore()
+            onDispose {}
+        }
         Box(Modifier.fillMaxSize().numb { moves.isRunning }) {
             moves.AnimatedContent(Modifier.fillMaxSize(), transitionSpec = { motion(first) }, contentKey = { it.key }) { page ->
                 pages.SaveableStateProvider(page.key) {
@@ -208,6 +226,7 @@ class MainActivity : ComponentActivity() {
                         null -> Home(
                             HomeState(
                                 vm.tab, all, log, vm.runs, needs, heldBack = heldBack && all.orEmpty().any { it.waits }, deleted = vm.deleted, fresh = vm.fresh,
+                                practice = vm.practice?.takeIf { it.id != null },
                             ),
                             remember {
                                 HomeEvents(
@@ -215,7 +234,7 @@ class MainActivity : ComponentActivity() {
                                     onEdit = { if (!again(it)) vm.edit(it) }, onRun = ::run, onStop = { if (!again(it)) vm.stop(it.id) }, onSave = { vm.save(it) },
                                     onDuplicate = { vm.duplicate(it) }, onShare = ::share,
                                     onDelete = { vm.delete(it) }, onUndoDelete = vm::undoDelete, onUndoGone = { vm.deleted = emptyList() },
-                                    onFreshShown = { vm.fresh = null },
+                                    onFreshShown = { vm.fresh = null }, onHintClosed = { vm.practice = null },
                                 )
                             },
                         )
@@ -232,23 +251,30 @@ class MainActivity : ComponentActivity() {
                                     onShare = { share(listOf(editing.draft.build())) },
                                     onDuplicate = { vm.duplicate(listOf(editing.draft.build())); toast(t("The copy is in All Shortcuts.")) },
                                     onRun = { run(editing.draft.build()) }, onStop = { if (!again(editing.draft.build())) vm.stop(editing.draft.id) },
+                                    onHintClosed = { vm.practice = null },
                                 ),
+                                vm.practice?.takeIf { it.id == null },
                             )
                         }
                         Screen.SETTINGS -> {
                             BackHandler { vm.close(Screen.SETTINGS) }
                             SettingsPage(
-                                refresh, onBack = { vm.close(Screen.SETTINGS) }, onConnections = { vm.open(Screen.CONNECTIONS) },
-                                onExport = { exportFile.launch("Cuelet.json") }, onImport = { importFile.launch(arrayOf("application/json", "text/plain", "*/*")) },
-                                onUnblock = ::askBatteryExemption,
+                                refresh, onBack = { vm.close(Screen.SETTINGS) }, onTutorial = { vm.open(Screen.TUTORIAL) },
+                                onConnections = { vm.open(Screen.CONNECTIONS) }, onCar = { vm.open(Screen.CAR) },
+                                onExport = ::exportAll, onImport = ::importSome, onUnblock = ::askBatteryExemption,
                             )
                         }
                         Screen.CONNECTIONS -> {
                             // What was typed there may be what an automation was waiting for.
                             fun leave() { refresh++; vm.close(Screen.CONNECTIONS) }
-                            BackHandler(onBack = ::leave)
-                            ConnectionsPage(refresh, from = if (Screen.SETTINGS in vm.screens) t("Settings") else t("Back"), onBack = ::leave)
+                            BackHandler { leave() }
+                            ConnectionsPage(refresh, from = if (Screen.EDITOR in vm.screens) t("Back") else t("Settings"), onBack = ::leave)
                         }
+                        Screen.CAR -> {
+                            BackHandler { vm.close(Screen.CAR) }
+                            CarPage(onBack = { vm.close(Screen.CAR) })
+                        }
+                        Screen.TUTORIAL -> TutorialPage(first = all.orEmpty().isEmpty(), onClose = { vm.close(Screen.TUTORIAL) }, onPractise = vm::practise)
                     }
                 }
             }
@@ -300,15 +326,16 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** As on the iPhone: the editor comes up from below, the other pages come from the side and push the one before away. */
+/** As on the iPhone: the editor and the tutorial come up from below, the other pages come from the side and push the one before away. */
 private fun AnimatedContentTransitionScope<Front>.motion(first: Int): ContentTransform {
     val deeper = targetState.depth > initialState.depth
     val above = if (deeper) targetState else initialState
+    val rises = above.screen == Screen.EDITOR || above.screen == Screen.TUTORIAL
     val slide = tween<IntOffset>(420, easing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f))
     fun aside(way: Int) = way * 3 / 10
     val (enter, exit) = when {
-        above.screen == Screen.EDITOR && deeper -> slideIntoContainer(SlideDirection.Up, slide) to ExitTransition.KeepUntilTransitionsFinished
-        above.screen == Screen.EDITOR -> EnterTransition.None to slideOutOfContainer(SlideDirection.Down, slide)
+        rises && deeper -> slideIntoContainer(SlideDirection.Up, slide) to ExitTransition.KeepUntilTransitionsFinished
+        rises -> EnterTransition.None to slideOutOfContainer(SlideDirection.Down, slide)
         deeper -> slideIntoContainer(SlideDirection.Start, slide) to slideOutOfContainer(SlideDirection.Start, slide, ::aside)
         else -> slideIntoContainer(SlideDirection.End, slide, ::aside) to slideOutOfContainer(SlideDirection.End, slide)
     }

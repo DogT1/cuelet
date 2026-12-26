@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -73,7 +72,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -84,7 +82,6 @@ import com.tuvin.pixelautomations.setup.I18n
 import com.tuvin.pixelautomations.setup.Permissions
 import com.tuvin.pixelautomations.setup.apart
 import com.tuvin.pixelautomations.setup.t
-import com.tuvin.pixelautomations.triggers.Locations
 import com.tuvin.pixelautomations.ui.Alert
 import com.tuvin.pixelautomations.ui.Answer
 import com.tuvin.pixelautomations.ui.BarSymbol
@@ -121,6 +118,7 @@ class EditorEvents(
     val onRun: () -> Unit,
     val onStop: () -> Unit,
     val onConnections: () -> Unit,
+    val onHintClosed: () -> Unit,
 )
 
 private enum class Asking { GAPS, SETUP, RUN }
@@ -129,10 +127,11 @@ private enum class Asking { GAPS, SETUP, RUN }
  * An automation as a page of sentences: when it runs, then what it does, one card for each step. Everything can be changed
  * in place. The page keeps its changes when it closes and only asks if something is still missing. [others]: the saved
  * automations besides this one. [refresh]: changes when permissions may have changed. [run]: how a run from here is going.
+ * [practice]: it is a first shortcut, and a hint above the panel says what to do next.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun EditScreen(editing: Editing, others: List<Automation>, refresh: Int, run: RunState?, events: EditorEvents) {
+fun EditScreen(editing: Editing, others: List<Automation>, refresh: Int, run: RunState?, events: EditorEvents, practice: Practice? = null) {
     val ctx = LocalContext.current
     val draft = editing.draft
     val catalog = remember(I18n.setting) { actionCatalog() }
@@ -153,12 +152,7 @@ fun EditScreen(editing: Editing, others: List<Automation>, refresh: Int, run: Ru
     val drag = rememberDragging(list, editing)
     val allow = rememberAllow { answers++ }
     LaunchedEffect(editing.leaving, fresh) { if (editing.leaving && fresh.isEmpty()) events.onSave() }
-    if (editing.sun.going) LaunchedEffect(editing) {
-        val spot = Locations.current(ctx)
-        if (spot != null) editing.located(spot.latitude, spot.longitude)
-        editing.sun.failed = spot == null
-        editing.sun.going = false
-    }
+    SearchForSun(editing)
 
     // The rows above the trigger. A list stays where it is when one appears above its first row, so it has to be taken there.
     val above = listOf(setup.isNotEmpty(), draft.trigger != null && !draft.enabled).count { it }
@@ -193,7 +187,7 @@ fun EditScreen(editing: Editing, others: List<Automation>, refresh: Int, run: Ru
         }
     }
     fun add(at: Path, search: Boolean = false) { typing = search; adding = at }
-    BackHandler(onBack = ::leave)
+    BackHandler { leave() } // it would go on with an old ::leave, since that one counts as equal to every newer one
 
     val menu = listOf(
         listOfNotNull(
@@ -212,8 +206,10 @@ fun EditScreen(editing: Editing, others: List<Automation>, refresh: Int, run: Ru
         ),
     ).filter { it.isNotEmpty() }
 
+    // Without steps it can't be tried or saved.
+    val lesson = practice?.takeIf { draft.actions.isNotEmpty() }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).besideBars().semantics { paneTitle = draft.title }.imePadding()) {
-        Header(draft, naming, { naming = it }, { name -> editing.edit { copy(name = name) } }, { choosingIcon = true }, menu, ::leave)
+        Header(draft, naming, { naming = it }, { name -> editing.edit { copy(name = name) } }, { choosingIcon = true }, menu, beckons = lesson?.next == 3, ::leave)
         val rows = editing.lines
         val order = rows.map { it.key }
         // The cards glide when one comes, goes or moves. When one only opens or closes, those below stay at its edge.
@@ -253,9 +249,10 @@ fun EditScreen(editing: Editing, others: List<Automation>, refresh: Int, run: Ru
             }
         }
         if (!WindowInsets.isImeVisible) {
+            if (lesson != null) Hint(lesson, run == RunState.RUNNING, events.onHintClosed, Modifier.padding(start = beside, end = beside, top = 8.dp, bottom = 10.dp))
             Panel(
                 // The steps can be tried while the trigger isn't finished yet.
-                editing, run, events, onRun = { if (gaps.none { it.at.isNotEmpty() }) events.onRun() else { editing.strict = true; asking = Asking.RUN } },
+                editing, run, events, beckons = lesson?.next == 2, onRun = { if (gaps.none { it.at.isNotEmpty() }) events.onRun() else { editing.strict = true; asking = Asking.RUN } },
                 onList = { typing -> add(listOf(draft.actions.size), typing) },
             )
         }
@@ -329,10 +326,11 @@ fun TriggerSheet(current: Trigger?, onClose: () -> Unit, onPick: (Trigger) -> Un
 
 // ---- The strip on top ----
 
-/** Icon, name, a menu and the x. The name is changed right where it stands. */
+/** Icon, name, a menu and the x, which [beckons] if it is the next thing to tap. The name is changed right where it stands. */
 @Composable
 private fun Header(
-    draft: Draft, naming: Boolean, onNaming: (Boolean) -> Unit, onName: (String) -> Unit, onIcon: () -> Unit, menu: List<List<MenuItem>>, onClose: () -> Unit,
+    draft: Draft, naming: Boolean, onNaming: (Boolean) -> Unit, onName: (String) -> Unit, onIcon: () -> Unit, menu: List<List<MenuItem>>, beckons: Boolean,
+    onClose: () -> Unit,
 ) = Capped {
     Column(Modifier.background(MaterialTheme.signals.bar).belowBars()) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -350,7 +348,7 @@ private fun Header(
                 RoundSymbol(Glyphs.Sliders, t("More"), MaterialTheme.signals.fill, Color.White) { open = true }
                 Menu(open, onClose = { open = false }, menu)
             }
-            RoundSymbol(Icons.Rounded.Close, t("Close"), MaterialTheme.signals.knob, MaterialTheme.signals.cross, onClose)
+            RoundSymbol(Icons.Rounded.Close, t("Close"), MaterialTheme.signals.knob, MaterialTheme.signals.cross, Modifier.beckons(beckons), onClose)
         }
         Hairline()
     }
@@ -393,8 +391,8 @@ private fun Name(draft: Draft, naming: Boolean, onNaming: (Boolean) -> Unit, onN
 
 /** A symbol in a coloured circle, in a finger-sized area. */
 @Composable
-private fun RoundSymbol(icon: ImageVector, label: String, color: Color, ink: Color, onClick: () -> Unit) = Box(
-    Modifier.size(44.dp, 48.dp).fades(onClick = onClick).semantics { contentDescription = label }, Alignment.Center,
+private fun RoundSymbol(icon: ImageVector, label: String, color: Color, ink: Color, modifier: Modifier = Modifier, onClick: () -> Unit) = Box(
+    modifier.size(44.dp, 48.dp).fades(onClick = onClick).semantics { contentDescription = label }, Alignment.Center,
 ) {
     Box(Modifier.size(31.dp).background(color, CircleShape), Alignment.Center) { Icon(icon, null, Modifier.size(21.dp), tint = ink) }
 }
@@ -403,10 +401,13 @@ private fun RoundSymbol(icon: ImageVector, label: String, color: Color, ink: Col
 
 /**
  * Stays at hand while the steps scroll: the search for the next action, undo and redo, share and run. [onList] opens the
- * list of actions, by a tap on the field ready to type, by pulling the panel up only to look.
+ * list of actions, by a tap on the field ready to type, by pulling the panel up only to look. [beckons]: the button that
+ * runs it is the next thing to tap.
  */
 @Composable
-private fun Panel(editing: Editing, run: RunState?, events: EditorEvents, onRun: () -> Unit, onList: (typing: Boolean) -> Unit) = Capped {
+private fun Panel(
+    editing: Editing, run: RunState?, events: EditorEvents, beckons: Boolean, onRun: () -> Unit, onList: (typing: Boolean) -> Unit,
+) = Capped {
     val shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
     val colors = MaterialTheme.signals
     val any = editing.draft.actions.isNotEmpty()
@@ -432,7 +433,7 @@ private fun Panel(editing: Editing, run: RunState?, events: EditorEvents, onRun:
             when (run) {
                 RunState.RUNNING -> BarSymbol(Icons.Rounded.Stop, t("Stop"), size = 34.dp, onClick = events.onStop)
                 RunState.DONE -> BarSymbol(Icons.Rounded.Check, t("Run"), size = 30.dp, onClick = onRun)
-                else -> BarSymbol(Icons.Rounded.PlayArrow, t("Run"), enabled = any, size = 36.dp, onClick = onRun)
+                else -> BarSymbol(Icons.Rounded.PlayArrow, t("Run"), Modifier.beckons(beckons), enabled = any, size = 36.dp, onClick = onRun)
             }
         }
     }

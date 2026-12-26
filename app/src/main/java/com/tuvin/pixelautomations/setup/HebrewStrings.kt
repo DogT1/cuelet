@@ -260,6 +260,8 @@ object HebrewStrings {
         "Language" to "שפה",
         "App colour" to "צבע האפליקציה",
         "Theme" to "ערכת נושא",
+        "Swipe Between Tabs" to "החלקה בין הלשוניות",
+        "While this is off, swiping an automation to the side deletes it." to "כשההגדרה כבויה, החלקה של אוטומציה הצידה מוחקת אותה.",
         "System" to "מערכת",
         "Light" to "בהיר",
         "Dark" to "כהה",
@@ -930,6 +932,32 @@ object HebrewStrings {
         "With Shizuku running this happens by itself. Without it, the app's page opens and you tap Force stop." to
             "כש-Shizuku פועל, זה קורה לבד. בלעדיו נפתח דף האפליקציה, ושם מקישים על “אילוץ עצירה”.",
 
+        // ---- The classic look ----
+        "Design" to "עיצוב",
+        "New" to "חדש",
+        "Classic" to "קלאסי",
+        "Classic is how Cuelet looked up to version 0.1.2." to "“קלאסי” הוא העיצוב של Cuelet עד גרסה 0.1.2.",
+        "Discard your changes?" to "לוותר על השינויים?",
+        "Edit Automation" to "עריכת אוטומציה",
+        "Delete Automation" to "מחיקת האוטומציה",
+        "Change" to "שינוי",
+        "Do" to "פעולות",
+        "Options" to "אפשרויות",
+        "Name (optional)" to "שם (רשות)",
+        "Then" to "אז",
+        "Pick a condition" to "בחירת תנאי",
+        "No days picked: runs every day" to "לא נבחרו ימים: פועל כל יום",
+        "Find" to "חיפוש",
+        "App: %s" to "אפליקציה: %s",
+        "Apps" to "אפליקציות",
+        "Bedtime hours" to "שעות שינה",
+        "Running “%s”…" to "מפעיל את “%s”…",
+        "Travel" to "נסיעות",
+        "Communication" to "תקשורת",
+        "Setting" to "הגדרה",
+        "Connections (Shizuku)" to "חיבורים (Shizuku)",
+        "Wi-Fi / Bluetooth / Data / Airplane" to "Wi-Fi / Bluetooth / חבילת גלישה / מצב טיסה",
+
         // ---- The icon of a card ----
         "Icon" to "אייקון",
         "Colour" to "צבע",
@@ -998,5 +1026,86 @@ object HebrewStrings {
         "Padlock" to "מנעול",
         "Key" to "מפתח",
         "Shield" to "מגן",
+
+        // ---- The tutorial ----
+        "How to Use Cuelet" to "איך משתמשים ב-Cuelet",
+        "Continue" to "המשך",
+        "Skip" to "דילוג",
+        "Page %d of %d" to "עמוד %d מתוך %d",
+        "Welcome to Cuelet" to "ברוכים הבאים ל-Cuelet",
+        "A shortcut does a few things for you, one after the other. Tap the card to see how it runs." to
+            "קיצור עושה כמה דברים במקומך, בזה אחר זה. הקשה על הכרטיס מראה איך הוא פועל.",
+        "Put Steps Together" to "מרכיבים שלבים",
+        "The plus at the top makes a new shortcut. Whatever is blue in its steps can be changed: try it here." to
+            "הפלוס למעלה יוצר קיצור חדש. כל מה שכחול בשלבים אפשר לשנות, וכאן אפשר לנסות.",
+        "Let It Run by Itself" to "שיפעל מעצמו",
+        "Add a trigger, such as a time, a place or a message. It asks you first, unless you choose otherwise." to
+            "מוסיפים טריגר, למשל שעה, מקום או הודעה. הקיצור שואל לפני שהוא פועל, אלא אם בוחרים אחרת.",
+        "Allow What It Needs" to "מאשרים מה שצריך",
+        "Some steps need your OK. A red mark shows that something is missing. Tap “%s” here to see it go." to
+            "יש שלבים שדורשים אישור. סימן אדום מראה שמשהו חסר. הקשה כאן על “%s” מעלימה אותו.",
+        "See What Happened" to "רואים מה קרה",
+        "The Run Log shows what ran and says why something failed. It stays on this phone." to
+            "ביומן ההפעלות רואים מה פעל, ואם משהו נכשל, גם למה. היומן נשאר בטלפון הזה.",
+        "Good to Know" to "כדאי לדעת",
+        "That's all you need for a start. The rest shows as you go." to "זה כל מה שצריך להתחלה. השאר יתברר תוך כדי שימוש.",
+        "Hold a card" to "לחיצה ארוכה על כרטיס",
+        "Rename, share or delete it." to "שינוי שם, שיתוף או מחיקה.",
+        "Swipe to the side" to "החלקה הצידה",
+        "The next tab comes in." to "עוברים ללשונית הבאה.",
+        "In the car" to "ברכב",
+        "Android Auto can show your shortcuts. Turn that on in Settings." to "אפשר להציג את הקיצורים ב-Android Auto. מפעילים את זה בהגדרות.",
+        "See this again" to "לראות את זה שוב",
+        "It's at the top of Settings." to "זה נמצא בראש ההגדרות.",
+        "Movie Night" to "ערב סרט",
+        "Good Morning" to "בוקר טוב",
+        "Selfie" to "סלפי",
+        "Make My First Shortcut" to "יצירת הקיצור הראשון שלי",
+        "Practise with a Shortcut" to "תרגול עם קיצור",
+        "My First Shortcut" to "הקיצור הראשון שלי",
+        "Blue words can be changed. Tap “%s” and choose how long to wait." to "מילים כחולות אפשר לשנות. יש להקיש על “%s” ולבחור כמה זמן לחכות.",
+        "Now try it: tap the play button at the bottom." to "עכשיו מנסים: יש להקיש על כפתור ההפעלה למטה.",
+        "It's running. The square stops it." to "הקיצור פועל. הריבוע עוצר אותו.",
+        "Tap the x at the top. That saves it." to "יש להקיש על ה-X למעלה. כך הקיצור נשמר.",
+        "Hide This Hint" to "הסתרת הרמז",
+        "There it is. Tap the card to run it, or hold it to see what else there is." to
+            "הנה הוא. הקשה על הכרטיס מפעילה אותו, ולחיצה ארוכה מראה מה עוד אפשר לעשות.",
+
+        // ---- Android Auto ----
+        "Shortcuts on the car's screen" to "קיצורים במסך הרכב",
+        "Show Shortcuts in Android Auto" to "הצגת קיצורים ב-Android Auto",
+        "A tap on the car's screen runs a shortcut at once. One that sends a message asks first. Switching the car off may end one that is still running." to
+            "הקשה במסך הרכב מפעילה קיצור מיד. קיצור ששולח הודעה שואל קודם. כיבוי הרכב עלול לעצור קיצור שעדיין פועל.",
+        "In the car, asking by voice may work too, with the assistant in English: “Play Good Night on Cuelet”." to
+            "ייתכן שברכב אפשר גם לבקש בקול, כשהעוזר הקולי מוגדר לאנגלית: “Play Good Night on Cuelet”.",
+        "Once, in Android Auto" to "פעם אחת, ב-Android Auto",
+        "Android Auto hides apps that don't come from the Play Store until you allow them." to
+            "אפליקציות שלא הגיעו מחנות Play מוסתרות ב-Android Auto עד שמאפשרים אותן.",
+        "Open Android Auto's settings with the button below." to "פותחים את ההגדרות של Android Auto בכפתור שלמטה.",
+        "At the bottom, tap “Version” and then “Version and permission info” ten times. Say yes when it asks about development settings." to
+            "בתחתית הדף מקישים על “גרסה” או “Version”, ואז עשר פעמים על “מידע על גרסאות והרשאות” או “Version and permission info”. מאשרים כשמופיעה שאלה על הגדרות פיתוח.",
+        "Tap the three dots at the top, then “Developer settings”." to "מקישים על שלוש הנקודות למעלה, ואז על “הגדרות למפתחים” או “Developer settings”.",
+        "Turn on “Unknown sources”." to "מפעילים את “מקורות לא מוכרים” או “Unknown sources”.",
+        "Connect the phone to the car again and open Cuelet there. If it isn't among the apps, tick it in Android Auto's settings, under “Customize launcher”." to
+            "מחברים שוב את הטלפון לרכב ופותחים שם את Cuelet. אם היא לא בין האפליקציות, מסמנים אותה בהגדרות של Android Auto, תחת “התאמה אישית של מרכז האפליקציות” או “Customize launcher”.",
+        "Open Android Auto's Settings" to "פתיחת ההגדרות של Android Auto",
+        "The names there may differ a little from phone to phone." to "השמות שם יכולים להיות קצת שונים מטלפון לטלפון.",
+        "This phone came without Android Auto. Cuelet doesn't work with one that was installed later." to
+            "הטלפון הזה הגיע בלי Android Auto. Cuelet לא עובדת עם Android Auto שהותקן אחר כך.",
+        "Not shown in the car" to "מה לא מוצג ברכב",
+        "Shortcuts that need you at the phone: with Choose from Menu, with a location by WhatsApp or Telegram, or with something still missing." to
+            "קיצורים שמחייבים לגעת בטלפון: עם “בחירה מתפריט”, עם מיקום שנשלח ב-WhatsApp או ב-Telegram, או כאלה שעוד חסר בהם משהו.",
+        "Those that open something or set an alarm or a timer, while “Cuelet: App trigger” is off in Accessibility." to
+            "קיצורים שפותחים משהו או מגדירים שעון מעורר או טיימר, כש-“Cuelet: App trigger” כבוי בנגישות.",
+        "Those that set Wi-Fi, Bluetooth, mobile data or airplane mode, or force-stop an app, while Shizuku isn't running or doesn't allow Cuelet." to
+            "קיצורים שמפעילים או מכבים Wi-Fi, Bluetooth, חבילת גלישה או מצב טיסה, או מאלצים עצירה של אפליקציה, כש-Shizuku לא פועל או ש-Cuelet לא מאושרת בו.",
+        "Shortcuts" to "קיצורים",
+        "No shortcuts for the car yet." to "עדיין אין קיצורים לרכב.",
+        "Say which shortcut to run." to "צריך לומר איזה קיצור להפעיל.",
+        "“%s” isn't in the list." to "הקיצור “%s” לא נמצא ברשימה.",
+        "More than one is called “%s”." to "יש יותר מקיצור אחד בשם “%s”.",
+        "This one isn't in the list any more." to "הקיצור הזה כבר לא ברשימה.",
+        "Too quick: nothing was sent. Tap again." to "מהר מדי: שום דבר לא נשלח. אפשר להקיש שוב.",
+        "Voice only works in Android Auto." to "הפעלה בקול אפשרית רק ב-Android Auto.",
     )
 }

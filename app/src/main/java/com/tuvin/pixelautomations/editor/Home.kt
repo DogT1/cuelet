@@ -43,13 +43,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -74,8 +74,10 @@ import com.tuvin.pixelautomations.ui.LateTaps
 import com.tuvin.pixelautomations.ui.Lift
 import com.tuvin.pixelautomations.ui.LiftArea
 import com.tuvin.pixelautomations.ui.MenuItem
+import com.tuvin.pixelautomations.ui.SwipedPages
 import com.tuvin.pixelautomations.ui.Tab
 import com.tuvin.pixelautomations.ui.TabBar
+import com.tuvin.pixelautomations.ui.TabSwipes
 import com.tuvin.pixelautomations.ui.WideButton
 import com.tuvin.pixelautomations.ui.signals
 import com.tuvin.pixelautomations.ui.withText
@@ -85,11 +87,13 @@ import kotlinx.coroutines.delay
 /**
  * What the three tabs show. [all] and [log] are null until they are read from the phone. [runs] and [needs]: by the id of an
  * automation, how its run is going and which permissions it still lacks. [heldBack]: Android may delay the
- * triggers to save battery. [deleted]: those that Undo brings back. [fresh]: the one to bring into view.
+ * triggers to save battery. [deleted]: those that Undo brings back. [fresh]: the one to bring into view. [practice]: a
+ * first shortcut was just made, and a hint says how to run it.
  */
 class HomeState(
     val tab: Int, val all: List<Automation>?, val log: List<RunLogRow>?, val runs: Map<Long, RunState> = emptyMap(),
     val needs: Map<Long, List<String>> = emptyMap(), val heldBack: Boolean = false, val deleted: List<Automation> = emptyList(), val fresh: Long? = null,
+    val practice: Practice? = null,
 )
 
 class HomeEvents(
@@ -109,6 +113,7 @@ class HomeEvents(
     val onUndoDelete: () -> Unit,
     val onUndoGone: () -> Unit,
     val onFreshShown: () -> Unit,
+    val onHintClosed: () -> Unit,
 )
 
 /** What a page's menus can start for one automation, on top of [HomeEvents]. */
@@ -135,27 +140,32 @@ fun Home(state: HomeState, events: HomeEvents) {
         if (runners(list, all).isEmpty()) gone(list) else deleting = list
     }
     val cards = CardEvents(events, onRename = { renaming = it }, onIcon = { dressing = it }, onDelete = ::delete)
-    val pages = rememberSaveableStateHolder()
-    val lift = remember { Lift() }
+    // While one page is pulled in, the same automation is on both of them.
+    val lifts = remember { List(2) { Lift() } }
     val onCards = state.tab == 0
     fun find(id: Long) = all.firstOrNull { it.id == id }
     BackHandler(picked != null) { pick(null) }
 
     LiftArea(
-        lift, cards = onCards,
+        lifts[if (onCards) 0 else 1], cards = onCards,
         menu = { id -> find(id)?.let { menuFor(it, cards, row = !onCards, running = state.runs[id] == RunState.RUNNING) }.orEmpty() },
         face = { id -> find(id)?.let { if (onCards) CardFace(it, state.runs[id], !state.needs[id].isNullOrEmpty()) else RowFace(it, state.runs[id], state.needs[id].orEmpty()) } },
     ) {
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f)) {
-                pages.SaveableStateProvider(state.tab) {
-                    when (state.tab) {
-                        0 -> ShortcutsPage(state, cards, lift, picked, onPicked = ::pick)
-                        1 -> AutomationPage(state, cards, lift)
+                SwipedPages(state.tab, count = 3, events.onTab, on = TabSwipes.on && picked == null) { tab ->
+                    when (tab) {
+                        0 -> ShortcutsPage(state, cards, lifts[0], picked, onPicked = ::pick)
+                        1 -> AutomationPage(state, cards, lifts[1])
                         else -> LogPage(state.log, LocalDate.now())
                     }
                 }
-                UndoBar(state.deleted, events, Modifier.align(Alignment.BottomCenter))
+                Column(Modifier.align(Alignment.BottomCenter)) {
+                    if (state.practice != null && onCards && picked == null) {
+                        Hint(state.practice, false, events.onHintClosed, Modifier.padding(horizontal = 16.dp, vertical = 12.dp).shadow(8.dp, MaterialTheme.shapes.medium))
+                    }
+                    UndoBar(state.deleted, events)
+                }
             }
             Bottom(state, events, picked?.let { ids -> all.filter { it.id in ids } }, onDelete = ::delete, onDone = { pick(null) })
         }
@@ -240,7 +250,7 @@ fun RunState?.said(): String? = when (this) {
 
 /** Says for a while what was deleted, and brings it back. */
 @Composable
-private fun UndoBar(deleted: List<Automation>, events: HomeEvents, modifier: Modifier) {
+private fun UndoBar(deleted: List<Automation>, events: HomeEvents) {
     val ctx = LocalContext.current
     // Stays the same while the bar goes away.
     var last by remember { mutableStateOf(deleted) }
@@ -252,11 +262,12 @@ private fun UndoBar(deleted: List<Automation>, events: HomeEvents, modifier: Mod
         events.onUndoGone()
     }
     AnimatedVisibility(
-        deleted.isNotEmpty(), modifier.padding(horizontal = 16.dp, vertical = 12.dp), enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 },
+        deleted.isNotEmpty(), Modifier.padding(horizontal = 16.dp, vertical = 12.dp), enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 },
     ) {
         val colors = MaterialTheme.colorScheme
         Row(
-            Modifier.fillMaxWidth().shadow(8.dp, MaterialTheme.shapes.medium).background(colors.inverseSurface).padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+            Modifier.fillMaxWidth().shadow(8.dp, MaterialTheme.shapes.medium).background(colors.inverseSurface).pointerInput(Unit) {} // or the card behind it gets the tap
+                .padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
             Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
         ) {
             val text = last.singleOrNull()?.let { t("Deleted “%s”", it.title) } ?: t("Deleted %d shortcuts", last.size)

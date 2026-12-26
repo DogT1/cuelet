@@ -48,6 +48,16 @@ class StorageTest {
         assertNull(repo.get(id))
     }
 
+    /** Undo can come for one that is back already. */
+    @Test fun whatIsStillThereIsNotRestored() = runTest {
+        val id = repo.save(Automation(name = "New", trigger = Trigger.Manual, actions = emptyList()))
+        repo.restore(repo.get(id)!!.copy(name = "Old"))
+        assertEquals(listOf("New"), repo.all().map { it.name })
+        repo.delete(id)
+        repo.restore(Automation(id, "Old", trigger = Trigger.Manual, actions = emptyList()))
+        assertEquals(listOf(id to "Old"), repo.all().map { it.id to it.name })
+    }
+
     /** A keyboard can leave half an emoji behind. In the database it would swallow the quotation mark after it. */
     @Test fun halfAnEmojiDoesNoHarm() = runTest {
         suspend fun saved(name: String) = repo.get(repo.save(Automation(name = name, trigger = Trigger.Manual, actions = emptyList())))?.name

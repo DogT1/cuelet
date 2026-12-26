@@ -6,11 +6,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.tuvin.pixelautomations.model.Action
 import com.tuvin.pixelautomations.model.Automation
+import com.tuvin.pixelautomations.model.Condition
 import com.tuvin.pixelautomations.model.Slot
 import com.tuvin.pixelautomations.model.Trigger
 import com.tuvin.pixelautomations.model.flatten
 import com.tuvin.pixelautomations.setup.t
 import com.tuvin.pixelautomations.ui.Wish
+import kotlin.reflect.KClass
 
 /** One row below the trigger. [depth]: in how many branches it stands. */
 sealed interface Line {
@@ -137,6 +139,10 @@ class Editing(val base: Automation?, draft: Draft, numbers: List<Int> = emptyLis
     val draft: Draft get() = history.now
     /** While a step hangs on the finger, its number is already where it would go, but the draft isn't changed yet. */
     val kept: Kept get() = Kept(draft, base, if (carried == null) ids else emptyList())
+    /** The triggers it has had, the saved one first and that of now last. */
+    val triggers: List<Trigger> get() = (listOf(base?.trigger) + history.past.map { it.trigger } + draft.trigger).filterNotNull()
+    /** The conditions that an If has had, by the number of its step. */
+    val conditions = mutableMapOf<Int, MutableMap<KClass<out Condition>, Condition>>()
     val canUndo: Boolean get() = history.canUndo
     val canRedo: Boolean get() = history.canRedo
 
@@ -243,6 +249,12 @@ class Editing(val base: Automation?, draft: Draft, numbers: List<Int> = emptyLis
         ids = order
         settle(steps)
         return true
+    }
+
+    /** The same, but only among the steps beside it, not into or out of a branch. */
+    fun shift(id: Int, by: Int) = at(id) { from ->
+        val to = from.dropLast(1) + (from.last() + by)
+        if (step(to) == null) this else without(from).insert(to, step(from)!!)
     }
 
     fun lift(id: Int) {

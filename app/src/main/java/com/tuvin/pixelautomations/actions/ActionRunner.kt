@@ -26,7 +26,6 @@ import android.view.KeyEvent
 import com.tuvin.pixelautomations.triggers.Locations
 import android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN
 import android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT
-import com.tuvin.pixelautomations.R
 import com.tuvin.pixelautomations.app
 import com.tuvin.pixelautomations.engine.Notifications
 import com.tuvin.pixelautomations.engine.TAG

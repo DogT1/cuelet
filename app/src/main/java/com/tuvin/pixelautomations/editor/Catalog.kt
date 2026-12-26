@@ -121,7 +121,7 @@ enum class Kind(val label: String) {
 }
 
 /** What each trigger waits for: found by the search, and more general than the [example] shown in the list. */
-private fun hint(k: Kind): String = when (k) {
+fun hint(k: Kind): String = when (k) {
     Kind.TIME -> "At a time of day, sunrise or sunset"
     Kind.ALARM -> "When an alarm goes off, is snoozed or stopped"
     Kind.SLEEP -> "When Bedtime begins or you wake up"

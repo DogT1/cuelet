@@ -62,7 +62,7 @@ fun rememberAllow(onAnswer: () -> Unit): (List<String>) -> Unit {
 }
 
 /** Where to find the switch, for the permissions that Android hides well. */
-private fun helpFor(permission: String): String? = when {
+fun helpFor(permission: String): String? = when {
     permission == Permissions.ACCESSIBILITY ->
         t("In Accessibility, open “Cuelet: App trigger” (under Downloaded apps) and turn it on. If it's greyed out: App info › ⋮ › Allow restricted settings, then try again.")
     permission == Permissions.NOTIFICATION_ACCESS ->

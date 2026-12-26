@@ -16,7 +16,6 @@ import android.os.Looper
 import android.provider.Telephony
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -34,10 +33,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.unit.dp
 import com.tuvin.pixelautomations.model.Apps
 import com.tuvin.pixelautomations.model.BtDevice
 import com.tuvin.pixelautomations.model.Place
@@ -51,11 +48,11 @@ import com.tuvin.pixelautomations.setup.Clock
 import com.tuvin.pixelautomations.setup.Permissions
 import com.tuvin.pixelautomations.setup.numbers
 import com.tuvin.pixelautomations.setup.t
+import com.tuvin.pixelautomations.triggers.Locations
 import com.tuvin.pixelautomations.triggers.NfcTrigger
 import com.tuvin.pixelautomations.triggers.WifiTrigger
 import com.tuvin.pixelautomations.ui.ActionRow
 import com.tuvin.pixelautomations.ui.CardRow
-import com.tuvin.pixelautomations.ui.ChoiceRow
 import com.tuvin.pixelautomations.ui.DayRow
 import com.tuvin.pixelautomations.ui.EntryRow
 import com.tuvin.pixelautomations.ui.InfoRow
@@ -180,7 +177,7 @@ fun PlaceRow(label: String, place: Place?, missing: String?, onClick: () -> Unit
 /** What a row or a list still lacks, in red below it. */
 @Composable
 fun Missing(text: String?) {
-    if (text != null) NoteRow(text, MaterialTheme.colorScheme.error)
+    if (text != null) NoteRow(text, color = MaterialTheme.colorScheme.error)
 }
 
 @Composable
@@ -198,9 +195,19 @@ private fun Window(window: TimeWindow?, onChange: (TimeWindow?) -> Unit) {
     }
 }
 
-/** Sunrise and sunset need a place. The phone fills it in by itself as soon as it is allowed to. */
 @Composable
 private fun SunLocation(trigger: Trigger.TimeOfDay, missing: String?, sun: SunSearch) {
+    val (state, search) = sunPlace(trigger, sun)
+    ActionRow(if (trigger.lat == null) t("Use current location") else t("Update location"), Icons.Rounded.MyLocation, state, onClick = search)
+    Missing(missing)
+}
+
+/**
+ * Sunrise and sunset need a place. The phone fills it in by itself as soon as it is allowed to. Gives what to say about it, and
+ * the search for a button.
+ */
+@Composable
+fun sunPlace(trigger: Trigger.TimeOfDay, sun: SunSearch): Pair<String, () -> Unit> {
     val ctx = LocalContext.current
     fun locate() { sun.going = true }
     // Back from Android's settings, it may be allowed, or Location may be on.
@@ -208,16 +215,25 @@ private fun SunLocation(trigger: Trigger.TimeOfDay, missing: String?, sun: SunSe
     val allowed = remember(back) { Permissions.granted(ctx, Permissions.FINE_LOCATION) }
     LaunchedEffect(back, allowed) { if (back && allowed && trigger.lat == null) locate() }
     val allow = rememberAllow { if (Permissions.granted(ctx, Permissions.FINE_LOCATION)) locate() }
-    ActionRow(
-        if (trigger.lat == null) t("Use current location") else t("Update location"), Icons.Rounded.MyLocation,
-        when {
-            sun.going -> t("Finding your location…")
-            sun.failed -> t("Couldn't get a location. Check that Location is on and allowed.")
-            trigger.lat == null -> t("Uses your location to work out the times.")
-            else -> t("Times for %s", numbers("%.3f, %.3f".format(Locale.ROOT, trigger.lat, trigger.lng)))
-        },
-    ) { if (allowed) locate() else allow(listOf(Permissions.FINE_LOCATION)) }
-    Missing(missing)
+    val state = when {
+        sun.going -> t("Finding your location…")
+        sun.failed -> t("Couldn't get a location. Check that Location is on and allowed.")
+        trigger.lat == null -> t("Uses your location to work out the times.")
+        else -> t("Times for %s", numbers("%.3f, %.3f".format(Locale.ROOT, trigger.lat, trigger.lng)))
+    }
+    return state to { if (allowed) locate() else allow(listOf(Permissions.FINE_LOCATION)) }
+}
+
+/** Does the search that [sunPlace] asks for. */
+@Composable
+fun SearchForSun(editing: Editing) {
+    val ctx = LocalContext.current
+    if (editing.sun.going) LaunchedEffect(editing) {
+        val spot = Locations.current(ctx)
+        if (spot != null) editing.located(spot.latitude, spot.longitude)
+        editing.sun.failed = spot == null
+        editing.sun.going = false
+    }
 }
 
 @Composable
@@ -234,7 +250,7 @@ private fun Inboxes(offered: List<String>, chosen: List<String>, missing: String
 }
 
 /** An app's name: the usual one, or what the phone calls it. */
-private fun appLabel(ctx: Context, pkg: String): String =
+fun appLabel(ctx: Context, pkg: String): String =
     Apps.names[pkg] ?: runCatching { ctx.packageManager.run { getApplicationLabel(getApplicationInfo(pkg, 0)) }.toString() }.getOrNull() ?: pkg
 
 /** A list of words, each added in a dialog, so that nothing typed can get lost. */
@@ -289,24 +305,32 @@ private fun Devices(chosen: List<BtDevice>, onChange: (List<BtDevice>) -> Unit) 
 fun twinNote(d: BtDevice, all: List<BtDevice>): String? = d.address.takeLast(5).takeIf { all.count { it.name == d.name } > 1 }
 
 /** The paired Bluetooth devices. Without permission to see them: null, and a row that asks for it. */
-@SuppressLint("MissingPermission")
 @Composable
 fun pairedDevices(onAsk: String): List<BtDevice>? {
+    val paired = paired()
+    if (paired.devices == null) ActionRow(onAsk, Icons.Rounded.Bluetooth, onClick = paired.ask)
+    else if (!paired.on) NoteRow(t("Turn on Bluetooth to see your devices."))
+    return paired.devices
+}
+
+/** [devices]: null without permission to see them, which [ask] asks for. [on]: Bluetooth is on; else there are none to see. */
+class Paired(val devices: List<BtDevice>?, val on: Boolean, val ask: () -> Unit)
+
+/** The paired Bluetooth devices. */
+@SuppressLint("MissingPermission")
+@Composable
+fun paired(): Paired {
     val ctx = LocalContext.current
     var answers by remember { mutableIntStateOf(0) }
     val allow = rememberAllow { answers++ }
     val back = LocalWindowInfo.current.isWindowFocused // the permission and Bluetooth may have been changed outside the app
-    if (!remember(back, answers) { Permissions.granted(ctx, Permissions.NEARBY) }) {
-        ActionRow(onAsk, Icons.Rounded.Bluetooth) { allow(listOf(Permissions.NEARBY)) }
-        return null
-    }
-    val adapter = remember { ctx.getSystemService(BluetoothManager::class.java)?.adapter }
-    if (!remember(back) { adapter?.isEnabled == true }) NoteRow(t("Turn on Bluetooth to see your devices."))
     return remember(back, answers) {
-        runCatching {
+        val adapter = ctx.getSystemService(BluetoothManager::class.java)?.adapter
+        val devices = if (!Permissions.granted(ctx, Permissions.NEARBY)) null else runCatching {
             adapter?.bondedDevices.orEmpty()
                 .map { BtDevice(it.address, it.name ?: it.address) }.sortedBy { it.name.lowercase() }
         }.getOrDefault(emptyList())
+        Paired(devices, adapter?.isEnabled == true) { allow(listOf(Permissions.NEARBY)) }
     }
 }
 
@@ -322,60 +346,66 @@ private fun WorkoutSheet(chosen: List<String>, onClose: () -> Unit, onChange: (L
 
 // ---- NFC ----
 
-/** Hold the phone to a tag while this scans. It reads the tag's number, and can write a record that brings Android here. */
 @Composable
 private fun NfcFields(trigger: Trigger.Nfc, missing: String?, scanNow: Ready?, onChange: (Trigger) -> Unit) {
+    val scan = tagScan { onChange(trigger.copy(tagId = it)) }
+    // Once there is a tag, a tap on it in the sentence is about its name.
+    val named = trigger.tagId.isNotBlank()
+    LaunchedEffect(scanNow, scan.problem) {
+        if (scanNow != null && !named && scan.problem == null) {
+            scanNow.granted = true
+            if (!scan.going) scan.onTap()
+        }
+    }
+    InputRow(t("Tag name"), trigger.name, hint = t("NFC tag"), ready = scanNow.takeIf { named }) { onChange(trigger.copy(name = it)) }
+    ActionRow(
+        if (scan.going) t("Cancel scan") else if (named) t("Scan again") else t("Scan tag"), Icons.Rounded.Nfc,
+        scan.problem ?: scan.state ?: if (named) t("Tag ID: %s", trigger.tagId) else t("No tag scanned yet."),
+        enabled = scan.problem == null, onClick = scan.onTap,
+    )
+    Missing(missing)
+    TickRow(t("Write tag"), scan.write, t("Needed if the tag already holds a link. Erases what is on it."), onChange = scan.onWrite)
+}
+
+/**
+ * The search for a tag, which a tap begins and ends. [problem]: why there can be none. [state]: how it goes, or how the last one ended.
+ * [write]: the tag gets a record that brings Android here.
+ */
+class TagScan(
+    val problem: String?, val going: Boolean, val state: String?, val write: Boolean, val onWrite: (Boolean) -> Unit, val onTap: () -> Unit,
+)
+
+/** Hold the phone to a tag while this scans. [onTag] gets the tag's number. */
+@Composable
+fun tagScan(onTag: (String) -> Unit): TagScan {
     val ctx = LocalContext.current
     val adapter = remember { NfcAdapter.getDefaultAdapter(ctx) }
     val back = LocalWindowInfo.current.isWindowFocused // NFC may have been turned on outside the app
     val works = remember(back) { adapter?.isEnabled == true }
     var scanning by remember { mutableStateOf(false) }
-    // Once there is a tag, a tap on it in the sentence is about its name.
-    val named = trigger.tagId.isNotBlank()
-    LaunchedEffect(scanNow, works) {
-        if (scanNow != null && !named && works) {
-            scanNow.granted = true
-            scanning = true
-        }
-    }
     var write by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
 
-    InputRow(t("Tag name"), trigger.name, hint = t("NFC tag"), ready = scanNow.takeIf { named }) { onChange(trigger.copy(name = it)) }
-    ActionRow(
-        if (scanning) t("Cancel scan") else if (trigger.tagId.isBlank()) t("Scan tag") else t("Scan again"), Icons.Rounded.Nfc,
-        when {
-            adapter == null -> t("This phone has no NFC.")
-            !works -> t("Turn on NFC in quick settings first.")
-            scanning -> t("Hold the top back of the phone against the tag…")
-            status != null -> status
-            trigger.tagId.isBlank() -> t("No tag scanned yet.")
-            else -> t("Tag ID: %s", trigger.tagId)
-        },
-        enabled = works,
-    ) {
-        if (!scanning) LateTaps.ignore() // the same row cancels it
-        scanning = !scanning
-        status = null
-    }
-    Missing(missing)
-    TickRow(t("Write tag"), write, t("Needed if the tag already holds a link. Erases what is on it.")) { write = it }
-
     val activity = LocalActivity.current
-    val now by rememberUpdatedState(trigger)
-    val changed by rememberUpdatedState(onChange)
+    val found by rememberUpdatedState(onTag)
     val writing by rememberUpdatedState(write)
     DisposableEffect(scanning) {
         if (scanning && adapter != null && activity != null) {
             read(activity, adapter, { writing }) { result ->
                 scanning = false
                 result.onSuccess { id ->
-                    changed(now.copy(tagId = id))
+                    found(id)
                     status = if (writing) t("Scanned and written.") else t("Scanned.")
                 }.onFailure { status = t("Couldn't write the tag: %s. Try again or untick Write tag.", it.message ?: t("the tag was moved away")) }
             }
         }
         onDispose { if (adapter != null && activity != null) adapter.disableReaderMode(activity) }
+    }
+    val problem = if (adapter == null) t("This phone has no NFC.") else if (!works) t("Turn on NFC in quick settings first.") else null
+    return TagScan(problem, scanning, if (scanning) t("Hold the top back of the phone against the tag…") else status, write, onWrite = { write = it }) {
+        if (!scanning) LateTaps.ignore() // the same button ends it
+        scanning = !scanning
+        status = null
     }
 }
 

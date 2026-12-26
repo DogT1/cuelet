@@ -10,6 +10,7 @@ import com.tuvin.pixelautomations.model.Slot
 import com.tuvin.pixelautomations.model.Trigger
 import com.tuvin.pixelautomations.model.flatten
 import com.tuvin.pixelautomations.model.titleFor
+import com.tuvin.pixelautomations.setup.bare
 import com.tuvin.pixelautomations.setup.t
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
@@ -100,6 +101,21 @@ fun List<Action>.eachStep(how: (Action) -> Action): List<Action> = map { step ->
     val done = how(step)
     done.branches.foldIndexed(done) { i, a, steps -> a.withBranch(i, steps.eachStep(how)) }
 }
+
+/** What a step that runs one of these calls it now. [title]: what one is called. */
+fun List<Automation>.currentNames(title: (Automation) -> String = { it.title }): Map<Long, String> {
+    var names = associate { it.id to "…" }
+    // One without a name is called by its first step, which may run another one without a name.
+    repeat(2) { names = associate { it.id to title(it.withNames(names)).bare() } }
+    return names
+}
+
+/** The same automations, with the name that one has now wherever another one runs it. */
+fun List<Automation>.withCurrentNames(title: (Automation) -> String = { it.title }): List<Automation> =
+    currentNames(title).let { names -> map { it.withNames(names) } }
+
+private fun Automation.withNames(names: Map<Long, String>) =
+    copy(actions = actions.eachStep { if (it is Action.RunAutomation) it.copy(name = names[it.automationId] ?: it.name) else it })
 
 /** A menu waits for a tap, which only works outside of an If or another menu. */
 fun Action.fits(at: Path): Boolean = at.size == 1 || flatten(listOf(this)).none { it is Action.ChooseFromMenu }
@@ -219,7 +235,7 @@ fun Action.isComplete(): Boolean = missing().isEmpty() && branches.flatten().all
 
 /** The draft with what came before and after it. Typing a word or dragging a slider counts as one change. */
 class History private constructor(
-    val now: Draft, private val past: List<Draft>, private val future: List<Draft>, private val typed: String?, private val at: Long,
+    val now: Draft, val past: List<Draft>, private val future: List<Draft>, private val typed: String?, private val at: Long,
 ) {
     constructor(draft: Draft) : this(draft, emptyList(), emptyList(), null, 0)
 

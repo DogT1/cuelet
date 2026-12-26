@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -156,7 +157,7 @@ fun Note(text: String, modifier: Modifier = Modifier, color: Color = MaterialThe
 
 /** The same inside a card, as a row of its own. */
 @Composable
-fun NoteRow(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) = Note(text, Modifier.padding(vertical = 11.dp), color)
+fun NoteRow(text: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) = Note(text, modifier.padding(vertical = 11.dp), color)
 
 /** What all rows share: at least 48 high, more with large text. */
 @Composable
@@ -389,7 +390,8 @@ fun SliderRow(label: String, value: Int, stops: List<Int>, say: (Int) -> String,
             val touch = remember { MutableInteractionSource() }
             Slider(
                 at.toFloat(), { go(stops[it.roundToInt()]) },
-                Modifier.weight(1f).semantics { contentDescription = label; stateDescription = say(value) },
+                // A keyboard has the buttons beside it.
+                Modifier.weight(1f).focusProperties { canFocus = false }.semantics { contentDescription = label; stateDescription = say(value) },
                 valueRange = 0f..stops.lastIndex.toFloat(), interactionSource = touch,
                 thumb = {
                     Box(Modifier.size(28.dp).shadow(3.dp, CircleShape).background(Color.White, CircleShape))

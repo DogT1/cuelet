@@ -1,6 +1,8 @@
 package com.tuvin.pixelautomations.editor
 
 import android.app.Application
+import android.content.Context
+import android.content.pm.PackageManager
 import android.util.AtomicFile
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -12,6 +14,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.tuvin.pixelautomations.App
+import com.tuvin.pixelautomations.actions.Torch
 import com.tuvin.pixelautomations.app
 import com.tuvin.pixelautomations.engine.Engine
 import com.tuvin.pixelautomations.engine.RunResult
@@ -19,12 +22,15 @@ import com.tuvin.pixelautomations.model.Action
 import com.tuvin.pixelautomations.model.Automation
 import com.tuvin.pixelautomations.model.AutomationJson
 import com.tuvin.pixelautomations.model.RunLogRow
+import com.tuvin.pixelautomations.model.Toggle
 import com.tuvin.pixelautomations.model.Trigger
 import com.tuvin.pixelautomations.setup.Clock
 import com.tuvin.pixelautomations.setup.I18n
 import com.tuvin.pixelautomations.setup.bare
+import com.tuvin.pixelautomations.setup.t
 import com.tuvin.pixelautomations.triggers.TimeOfDayTrigger
 import com.tuvin.pixelautomations.ui.Hue
+import com.tuvin.pixelautomations.ui.ThemeSettings
 import java.io.File
 import java.io.FileOutputStream
 import kotlinx.coroutines.Dispatchers
@@ -34,13 +40,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The pages that open over the three tabs. */
-enum class Screen { EDITOR, SETTINGS, CONNECTIONS }
+enum class Screen { EDITOR, SETTINGS, CONNECTIONS, CAR, TUTORIAL }
 
 /** How an automation's run is going or, if it was started here, how it ended. */
 enum class RunState { RUNNING, DONE, FAILED }
@@ -54,14 +62,13 @@ class Failure(val name: String, val why: String)
  */
 class AppViewModel(application: Application, private val saved: SavedStateHandle = SavedStateHandle()) : AndroidViewModel(application) {
     private val repo = application.app.repo
+    private val settings = application.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     /** Null until they are read. An automation that runs another one shows the name that one has now. */
-    val automations: StateFlow<List<Automation>?> = combine(
+    val automations: StateFlow<List<Automation>?> = flow {
+        greet()
         // One without a name is called by its trigger, in the app's language.
-        repo.automations, snapshotFlow { I18n.locale to Clock.is24Hour },
-    ) { all, _ ->
-        val names = all.associate { it.id to it.title.bare() }
-        all.map { a -> a.copy(actions = a.actions.eachStep { if (it is Action.RunAutomation) it.copy(name = names[it.automationId] ?: it.name) else it }) }
+        emitAll(combine(repo.automations, snapshotFlow { I18n.locale to Clock.is24Hour }) { all, _ -> all.withCurrentNames() })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val log: StateFlow<List<RunLogRow>?> =
         repo.log.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -82,6 +89,12 @@ class AppViewModel(application: Application, private val saved: SavedStateHandle
     var number by mutableIntStateOf(saved["number"] ?: 0)
         private set
 
+    /**
+     * The address and the token as they are typed in the classic design's Connections, until Done keeps them. They stay together: Android
+     * isn't given a secret to keep, so when it ends the app, both are gone.
+     */
+    var typed by mutableStateOf<Pair<String, String>?>(null)
+
     /** The automation that was just saved: the lists bring it into view. */
     var fresh by mutableStateOf<Long?>(null)
 
@@ -100,8 +113,37 @@ class AppViewModel(application: Application, private val saved: SavedStateHandle
     }
 
     private fun go(to: List<Screen>) {
+        if (Screen.TUTORIAL in screens - to.toSet()) greeted()
+        if (Screen.CONNECTIONS !in to) typed = null
         screens = to
         saved["screens"] = to.joinToString(",") { it.name }
+    }
+
+    // ---- The tutorial ----
+
+    /** Comes by itself once, and only where nothing is there yet. That is known before the empty page would show up. The classic design has none. */
+    private suspend fun greet() {
+        if (ThemeSettings.classic || settings.getBoolean(GREETED, false)) return
+        if (repo.all().isNotEmpty()) greeted() else if (screens.isEmpty()) open(Screen.TUTORIAL)
+    }
+
+    private fun greeted() = settings.edit().putBoolean(GREETED, true).apply()
+
+    /** The shortcut that is being made with a hint for each step. */
+    var practice by mutableStateOf<Practice?>(null)
+
+    /** Opens the editor with a few steps that need no permission and do no harm, and says there what to do with them. */
+    fun practise() {
+        val light = getApplication<App>().packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH)
+        val steps = listOf(
+            if (light) Action.Flashlight(Toggle.ON) else Action.Vibrate(), Action.Wait(1), if (light) Action.Flashlight(Toggle.OFF) else Action.Vibrate(),
+        )
+        val all = automations.value.orEmpty()
+        val names = all.map { it.title.bare() }.toSet()
+        val name = t("My First Shortcut")
+        edit(Kept(Draft(name = if (name in names) nextName(name, names) else name, actions = steps, color = nextColor(all), symbol = "bulb")))
+        practice = Practice(steps)
+        greeted()
     }
 
     // ---- The editor ----
@@ -111,10 +153,11 @@ class AppViewModel(application: Application, private val saved: SavedStateHandle
 
     /** A new automation; without a [trigger] it runs when it is tapped. */
     fun new(trigger: Trigger? = null) {
-        val color = Hue.after(automations.value.orEmpty().maxByOrNull { it.id }?.look?.hue)
-        edit(Kept(Draft(trigger = trigger, color = color.name)))
+        edit(Kept(Draft(trigger = trigger, color = nextColor(automations.value.orEmpty()))))
         if (trigger != null) editing?.unfold(Editing.TRIGGER, trigger.missing().firstOrNull()?.first)
     }
+
+    private fun nextColor(all: List<Automation>) = Hue.after(all.maxByOrNull { it.id }?.look?.hue).name
 
     fun edit(a: Automation) {
         edit(Kept(Draft.of(a), a))
@@ -133,12 +176,14 @@ class AppViewModel(application: Application, private val saved: SavedStateHandle
     private fun edit(kept: Kept, again: Boolean = false) {
         if (!again) saved["number"] = ++number
         if (ends[kept.draft.id] == RunState.FAILED) ends.remove(kept.draft.id)
+        practice = null
         editing = Editing(kept.base, kept.draft, kept.ids, onChange = ::keep)
         open(Screen.EDITOR)
         keep()
     }
 
     private fun keep() {
+        practice?.let { if (editing?.draft?.actions != it.steps) it.changed = true }
         keeping?.cancel()
         keeping = viewModelScope.launch {
             delay(400)
@@ -168,9 +213,11 @@ class AppViewModel(application: Application, private val saved: SavedStateHandle
 
     fun saveDraft() {
         val a = editing?.draft?.build() ?: return
+        val lesson = practice
         close {
             val id = repo.save(a)
             if (a.id == 0L) numbered(id)
+            lesson?.id = id
             fresh = id
             Engine.sync(getApplication())
         }
@@ -179,13 +226,15 @@ class AppViewModel(application: Application, private val saved: SavedStateHandle
     /** What was never saved can't be stopped any more once its page is gone. */
     fun discardDraft() {
         if (editing?.base == null) stop(0)
+        practice = null
         close {}
     }
 
     private fun close(finish: suspend () -> Unit) {
         val writing = keeping
         editing = null
-        go(screens.takeWhile { it != Screen.EDITOR })
+        val below = screens.takeWhile { it != Screen.EDITOR }
+        go(if (Screen.TUTORIAL in below) emptyList() else below) // what was learned there is done now
         viewModelScope.launch {
             writing?.cancelAndJoin()
             finish()
@@ -231,6 +280,7 @@ class AppViewModel(application: Application, private val saved: SavedStateHandle
             repo.delete(it.id)
         }
         Engine.sync(getApplication())
+        if (list.any { it.id == practice?.id }) practice = null
         deleted = (deleted + list).distinctBy { it.id } // those from a moment ago can still come back too
     }
 
@@ -261,8 +311,11 @@ class AppViewModel(application: Application, private val saved: SavedStateHandle
     fun runNow(a: Automation) {
         if (a.id in Engine.runs) return
         val app = getApplication<App>()
+        val lesson = practice
+        val last = lesson?.id == a.id
         var result: RunResult? = null
         fun done(id: Long) {
+            if (last && practice === lesson) practice = null else lesson?.ran = true
             val why = result?.failure
             if (why != null) {
                 ends[id] = RunState.FAILED
@@ -290,6 +343,9 @@ class AppViewModel(application: Application, private val saved: SavedStateHandle
     fun stop(id: Long) {
         Engine.stop(getApplication(), id)
         ends.remove(id)
+        // The guided shortcut stops before its last step, and nobody would know how to put out the light.
+        val lesson = practice ?: return
+        if (id == (lesson.id ?: 0L)) viewModelScope.launch(Dispatchers.IO) { runCatching { Torch.set(getApplication(), Toggle.OFF) } }
     }
 
     // ---- Files ----
@@ -320,6 +376,8 @@ class AppViewModel(application: Application, private val saved: SavedStateHandle
     }
 }
 
+private const val GREETED = "greeted"
+
 /** “Morning” becomes “Morning 2”, and that “Morning 3”: the first that isn't among [taken]. “Route 66” is a copy only if there is a “Route”. */
 fun nextName(name: String, taken: Set<String>): String {
     val base = name.replace(Regex(" \\d{1,3}$"), "").takeIf { it in taken } ?: name
@@ -328,12 +386,17 @@ fun nextName(name: String, taken: Set<String>): String {
 
 /**
  * Points “Run Shortcut” at the imported copies' new numbers, including inside If and menus. One that isn't in the file is
- * looked for among those [here]. Its number may belong to any other there, so the name has to be the same too.
+ * looked for among those [here]. Its number may belong to any other there, so the name has to be the same too: the one it has
+ * now, or that of the day when it was saved, for a file from then.
  */
 object ImportRemap {
-    fun remap(actions: List<Action>, ids: Map<Long, Long>, here: List<Automation> = emptyList()): List<Action> = actions.eachStep { a ->
-        if (a !is Action.RunAutomation) return@eachStep a
-        val same = here.firstOrNull { it.id == a.automationId && it.title.bare() == a.name.bare() }?.id
-        a.copy(automationId = ids[a.automationId] ?: same ?: 0)
+    fun remap(actions: List<Action>, ids: Map<Long, Long>, here: List<Automation> = emptyList()): List<Action> {
+        val now = here.currentNames()
+        val then = here.associate { it.id to it.title.bare() }
+        return actions.eachStep { a ->
+            if (a !is Action.RunAutomation) return@eachStep a
+            val same = a.automationId.takeIf { a.name.bare() in listOf(now[it], then[it]) }
+            a.copy(automationId = ids[a.automationId] ?: same ?: 0)
+        }
     }
 }

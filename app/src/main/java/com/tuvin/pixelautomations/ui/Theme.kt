@@ -222,18 +222,29 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK, AMOLED }
 object ThemeSettings {
     private const val PREFS = "settings"
     private const val KEY = "theme_mode"
+    private const val CLASSIC = "classic"
 
     var mode by mutableStateOf(ThemeMode.SYSTEM)
+        private set
+
+    /** Whether the app shows its pages in the classic design: those in the package `classic`. */
+    var classic by mutableStateOf(false)
         private set
 
     fun load(ctx: Context) {
         val saved = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
         mode = saved?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM
+        classic = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(CLASSIC, false)
     }
 
     fun set(ctx: Context, value: ThemeMode) {
         mode = value
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, value.name).apply()
+    }
+
+    fun setClassic(ctx: Context, on: Boolean) {
+        classic = on
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(CLASSIC, on).apply()
     }
 
     /**
