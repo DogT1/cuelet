@@ -3,7 +3,7 @@
 Later phases get their task lists when we reach them.
 
 - [x] T0.1 Repo and skeleton
-  - Acceptance: git repo in `Z:\Claude Code\Projects\pixel-automations`, local clone `C:\Users\danie\pixel-automations`,
+  - Acceptance: git repo on the NAS, a local clone,
     Compose app `com.tuvin.pixelautomations` builds; `.gitignore` covers build output, keystores, local.properties
   - Verify: `.\gradlew.bat assembleDebug testDebugUnitTest` passes
   - Files: settings.gradle.kts, build.gradle.kts, app/build.gradle.kts, MainActivity.kt, .gitignore

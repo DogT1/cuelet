@@ -19,8 +19,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class StageSevenTest {
-    // Tuesday 23:30, 41 %, charging, on "kolbasa", DND off.
-    private val s = PhoneState(batteryPercent = 41, charging = true, ssid = "kolbasa", minuteOfDay = 23 * 60 + 30, dayOfWeek = 2, dndOn = false)
+    // Tuesday 23:30, 41 %, charging, on "home", DND off.
+    private val s = PhoneState(batteryPercent = 41, charging = true, ssid = "home", minuteOfDay = 23 * 60 + 30, dayOfWeek = 2, dndOn = false)
 
     @Test fun conditions() {
         assertTrue(Conditions.holds(Condition.BatteryAbove(40), s))
@@ -28,9 +28,9 @@ class StageSevenTest {
         assertTrue(Conditions.holds(Condition.BatteryBelow(50), s))
         assertTrue(Conditions.holds(Condition.Charging(true), s))
         assertFalse(Conditions.holds(Condition.Charging(false), s))
-        assertTrue(Conditions.holds(Condition.WifiIs("kolbasa"), s))
-        assertFalse(Conditions.holds(Condition.WifiIs("Kolbasa"), s)) // network names are case-sensitive
-        assertFalse(Conditions.holds(Condition.WifiIs("kolbasa"), s.copy(ssid = null)))
+        assertTrue(Conditions.holds(Condition.WifiIs("home"), s))
+        assertFalse(Conditions.holds(Condition.WifiIs("Home"), s)) // network names are case-sensitive
+        assertFalse(Conditions.holds(Condition.WifiIs("home"), s.copy(ssid = null)))
         assertTrue(Conditions.holds(Condition.TimeBetween(TimeWindow(22 * 60, 6 * 60)), s))
         assertFalse(Conditions.holds(Condition.TimeBetween(TimeWindow(8 * 60, 20 * 60)), s))
         assertTrue(Conditions.holds(Condition.DndOn(false), s))

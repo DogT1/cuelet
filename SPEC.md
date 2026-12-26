@@ -88,8 +88,8 @@ app/src/androidTest/              editor UI tests, on-device trigger smoke tests
 docs/                             per-trigger notes: Android technique, permission, known limits
 ```
 
-Source of truth lives on the NAS (`Z:\Claude Code\Projects\pixel-automations`) under git; builds run from a local
-clone (`C:\Users\danie\pixel-automations`) and are pushed back.
+Source of truth lives on the NAS under git; builds run from a local
+clone and are pushed back.
 
 ## Code Style
 
@@ -143,7 +143,7 @@ so it can be unit-tested. User-facing labels match iOS wording where Android has
 
 1. ⚠ options stay as researched. The user has no iPhone to compare against, so they can be adjusted later in use.
 2. Workout trigger: Galaxy Watch 7 (Wear OS) through a companion watch module, built after the phone triggers.
-3. Webhook action ships with presets for the NAS, Pi-hole (192.168.1.231:20720) and Home Assistant. Tokens are
+3. Webhook action ships with presets for the NAS, Pi-hole and Home Assistant. Tokens are
    entered on the phone and never stored in the repo.
-4. Pixel: wireless debugging on 192.168.1.204, paired with this PC. The phone runs the **Android 17 beta** (SDK 37); the app targets 36 and is tested on 17.
+4. Pixel: wireless debugging, paired with this PC. The phone runs the **Android 17 beta** (SDK 37); the app targets 36 and is tested on 17.
 

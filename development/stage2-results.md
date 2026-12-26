@@ -8,7 +8,7 @@ Pixel 10 Pro XL, Android 17 beta. Debug build.
 | Battery Saver on / off | User, quick settings | Both fired |
 | Airplane Mode on / off | User, quick settings | Both fired |
 | Bluetooth connects / disconnects (any device) | User, soundcore Liberty 5 Pro earbuds | Both fired after the fix below |
-| Wi-Fi joins "kolbasa" / leaves any | User, Wi-Fi off and on | Both fired |
+| Wi-Fi joins "home" / leaves any | User, Wi-Fi off and on | Both fired |
 | Android Auto connects | No car available | Unit-tested only; uses AndroidX CarConnection |
 | 23 unit tests | `gradlew testDebugUnitTest` | Pass |
 

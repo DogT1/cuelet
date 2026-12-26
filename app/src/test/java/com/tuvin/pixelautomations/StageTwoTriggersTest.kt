@@ -80,7 +80,7 @@ class StageTwoTriggersTest {
 
     // Wi-Fi
     @Test fun ssidNormalising() {
-        assertEquals("kolbasa", WifiTrigger.normalize("\"kolbasa\""))
+        assertEquals("home", WifiTrigger.normalize("\"home\""))
         assertEquals(null, WifiTrigger.normalize("<unknown ssid>"))
         assertEquals(null, WifiTrigger.normalize(null))
     }
