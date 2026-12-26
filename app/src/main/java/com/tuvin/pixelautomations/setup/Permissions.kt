@@ -13,6 +13,7 @@ import com.tuvin.pixelautomations.actions.ShizukuShell
 import com.tuvin.pixelautomations.model.Action
 import com.tuvin.pixelautomations.model.Automation
 import com.tuvin.pixelautomations.model.Condition
+import com.tuvin.pixelautomations.model.RunMode
 import com.tuvin.pixelautomations.model.Trigger
 import com.tuvin.pixelautomations.model.VolumeStream
 import com.tuvin.pixelautomations.model.flatten
@@ -28,7 +29,7 @@ object Permissions {
     const val POST_NOTIFICATIONS = Manifest.permission.POST_NOTIFICATIONS
     /** Not a runtime permission: switched on in Settings › Notification read, reply & control. */
     const val NOTIFICATION_ACCESS = "special:notification_access"
-    /** Not a runtime permission: switched on in Settings › Accessibility › Automations: App trigger. */
+    /** Not a runtime permission: switched on in Settings › Accessibility › Cuelet: App trigger. */
     const val ACCESSIBILITY = "special:accessibility"
     /** Do Not Disturb access: change ringer mode, Do Not Disturb, ring/notification volume. */
     const val DND_ACCESS = "special:dnd_access"
@@ -74,9 +75,56 @@ object Permissions {
         else -> emptyList()
     }
 
-    /** Everything an automation still needs: its trigger's and its actions' permissions. */
-    fun missing(ctx: Context, a: Automation): List<String> =
-        (needed(a.trigger) + flatten(a.actions).flatMap(::needed)).distinct().filterNot { granted(ctx, it) }
+    /**
+     * Everything an automation still needs: its trigger's and its actions' permissions. [all]: every saved automation,
+     * for the ones it runs.
+     */
+    fun missing(ctx: Context, a: Automation, all: List<Automation>): List<String> {
+        // A tap on Run lets the app use the camera or microphone. Without a tap, only an app whose accessibility
+        // service is on may use them in the background.
+        val untapped = a.runMode == RunMode.IMMEDIATELY && captures(a.actions, all).isNotEmpty()
+        return (needed(a.trigger) + flatten(a.actions).flatMap(::needed) + if (untapped) listOf(ACCESSIBILITY) else emptyList())
+            .distinct().filterNot { granted(ctx, it) }
+    }
+
+    /**
+     * Whether [actions], with the automations they run, use the camera and the microphone. Stops at a Choose from Menu:
+     * what comes after it follows a new tap.
+     */
+    fun captures(actions: List<Action>, all: List<Automation>, seen: MutableSet<Long> = mutableSetOf()): Set<String> =
+        flatten(actions.takeWhile { it !is Action.ChooseFromMenu }).flatMap { a ->
+            when {
+                a is Action.CapturePhoto || a is Action.RecordAudio -> needed(a)
+                a is Action.RunAutomation && seen.add(a.automationId) ->
+                    captures(all.find { it.id == a.automationId }?.actions.orEmpty(), all, seen)
+                else -> emptyList()
+            }
+        }.toSet()
+
+    /**
+     * Which of the [missing] permissions to ask for next. Android shows the pop-ups one after another and skips what was
+     * refused for good. It shows none at all when background location is asked together with another permission, and
+     * wants foreground location first.
+     */
+    fun nextPopUps(missing: List<String>): List<String> {
+        val popUps = missing.filterNot(::isSpecial)
+        val now = (popUps - BACKGROUND_LOCATION).ifEmpty { popUps }
+        return if (FINE_LOCATION in now) now + Manifest.permission.ACCESS_COARSE_LOCATION else now
+    }
+
+    /**
+     * The permission whose Settings page Allow opens after Android's pop-ups, or null to stay in the editor. [before]: what
+     * was allowed already. [special]: the next one that only has a Settings page. [stillAsks]: Android didn't answer by
+     * itself, as it does after a second refusal. (Also false when the very first pop-up was closed without an answer; the
+     * page then opens one tap early.)
+     */
+    fun settingsAfter(answers: Map<String, Boolean>, before: Set<String>, special: String?, stillAsks: Boolean): String? = when {
+        answers.isEmpty() -> null // an earlier pop-up is still open
+        answers.any { (permission, allowed) -> allowed && permission !in before } -> null // the card shows what is left
+        special != null -> special
+        stillAsks -> null
+        else -> answers.keys.first()
+    }
 
     /** Special items that are set up inside this app rather than in Android's Settings. */
     fun isInApp(permission: String) = permission == HOME_ASSISTANT
@@ -116,15 +164,16 @@ object Permissions {
 
     fun isSpecial(permission: String) = permission.startsWith("special:")
 
-    /** The Settings page that turns on a special permission. */
-    fun settingsIntent(ctx: Context, permission: String): Intent? = when (permission) {
+    /** The Settings page that turns on [permission]. */
+    fun settingsIntent(ctx: Context, permission: String): Intent = when (permission) {
         NOTIFICATION_ACCESS -> Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
             .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, ComponentName(ctx, NotifListener::class.java).flattenToString())
         // The per-service details page needs a system-only permission, so open the Accessibility list.
         ACCESSIBILITY -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
         DND_ACCESS -> Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
         WRITE_SETTINGS -> Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:${ctx.packageName}"))
-        else -> null
+        // The app's own page, for what Android no longer asks in a pop-up.
+        else -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${ctx.packageName}"))
     }
 
     fun describe(permission: String): String = t(describeEnglish(permission))

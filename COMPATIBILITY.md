@@ -34,9 +34,10 @@ Without these, time / geofence / notification triggers may fire late or not at a
 | Feature | Needs | Without it |
 |---|---|---|
 | Arrive / Leave / Before I Commute, Send Location | GPS + Google Play Services | trigger / action unavailable |
-| Send SMS | a SIM / telephony (phones only) | action fails on tablets & Wi-Fi-only devices |
-| Capture Photo | a camera | action fails (saved photos go to the gallery) |
-| Record Audio | a microphone | action fails |
+| Send SMS | a SIM / telephony (phones only); from Android 15, "Allow restricted settings" if you installed the app from a file | action fails, with the reason in the run log |
+| Capture Photo | a camera; to run without a tap, also the App-trigger accessibility service | action fails, with the reason in the run log (saved photos go to the gallery) |
+| Record Audio | a microphone; to run without a tap, also the App-trigger accessibility service | action fails, with the reason in the run log |
+| Turn Do Not Disturb off | Do Not Disturb access | from Android 15, ends only a Do Not Disturb that Cuelet turned on; otherwise the run log says it's still on |
 | NFC trigger | NFC hardware | trigger unavailable |
 | Bluetooth trigger | Bluetooth | trigger unavailable |
 | Wi-Fi / Bluetooth / Data / Airplane toggle, Force-stop App | [Shizuku](https://shizuku.rikka.app/) running + allowed | opens the settings switch for a manual tap instead |
@@ -64,5 +65,8 @@ notes above are the most likely rough edges.
 - **Shizuku on the Android 17 beta:** blocked upstream
   ([issue #2180](https://github.com/RikkaApps/Shizuku/issues/2180)); radio toggles fall back to opening the settings
   panel.
-- **Locked-screen camera capture** depends on the phone maker's lock-screen camera policy — verify on your device.
+- **Camera and microphone in the background:** Android lets an app that isn't on screen use them only with an
+  exemption. For Cuelet that is the App-trigger accessibility service (checked with a locked screen on the Android 16 and
+  17 emulators), or your tap on the notification of a "Run After Confirmation" automation. Phone makers can add their own
+  limits, so try it once on your phone.
 - OEM background-killing (above) can delay or drop triggers until the app is allow-listed.

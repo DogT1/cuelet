@@ -33,7 +33,7 @@ object ShizukuShell {
     /** Runs [command] through Shizuku and returns its output; throws with a readable reason on failure. */
     suspend fun run(command: String): String = withContext(Dispatchers.IO) {
         check(available()) { "Shizuku isn't running. Open Shizuku and start it (needed again after each reboot)." }
-        check(permitted()) { "Automations isn't allowed in Shizuku yet. Use Allow in the editor." }
+        check(permitted()) { "Cuelet isn't allowed in Shizuku yet. Use Allow in the editor." }
         // Shizuku 13 made newProcess private; calling it by reflection is the common workaround for one-off
         // shell commands (the alternative, a bound UserService, is overkill for these).
         val method = Shizuku::class.java.getDeclaredMethod(

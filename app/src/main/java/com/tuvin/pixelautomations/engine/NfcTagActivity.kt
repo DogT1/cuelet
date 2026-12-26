@@ -34,6 +34,7 @@ class NfcTagActivity : Activity() {
         Log.i(TAG, "nfc tag scanned")
         if (BuildConfig.DEBUG) Log.d(TAG, "nfc tag id=$id techs=${tag?.techList?.joinToString { it.substringAfterLast('.') }}")
         val ctx = applicationContext
+        AutomationService.bringBack(ctx)
         Engine.scope.launchCatching {
             Engine.onEvent(ctx, t("NFC tag")) { a -> (a.trigger as? Trigger.Nfc)?.let { NfcTrigger.matches(it, id) } == true }
         }

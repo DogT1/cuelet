@@ -5,6 +5,7 @@ import com.tuvin.pixelautomations.setup.dayLetter
 import com.tuvin.pixelautomations.setup.weekOrder
 
 import android.content.Intent
+import android.os.Build
 import android.provider.ContactsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -504,7 +505,15 @@ private fun ActionFields(a: Action, others: List<Automation>, update: (Action) -
         is Action.SetRinger -> Chips(RingerMode.entries, a.mode, { it.name.lowercase().replaceFirstChar(Char::uppercase) }) {
             update(a.copy(mode = it))
         }
-        is Action.SetDnd -> Chips(listOf(true, false), a.on, { if (it) "Turn on" else "Turn off" }) { update(a.copy(on = it)) }
+        is Action.SetDnd -> {
+            Chips(listOf(true, false), a.on, { if (it) "Turn on" else "Turn off" }) { update(a.copy(on = it)) }
+            if (!a.on && Build.VERSION.SDK_INT >= 35) {
+                Text(
+                    t("Android lets Cuelet turn off only the Do Not Disturb that Cuelet turned on, not one from you, a schedule or another app."),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
         is Action.Flashlight -> Chips(Toggle.entries, a.mode, ::toggleLabel) { update(a.copy(mode = it)) }
         is Action.Brightness -> PercentSlider(a.percent) { update(a.copy(percent = it.coerceAtLeast(1))) }
         is Action.Media -> Chips(MediaCommand.entries, a.command, {
@@ -589,11 +598,13 @@ private fun ActionFields(a: Action, others: List<Automation>, update: (Action) -
                 androidx.compose.material3.Checkbox(checked = a.back, onCheckedChange = null); Text(t("Back camera"))
             }
             Text(t("Takes photos silently in the background and saves them to your gallery."), style = MaterialTheme.typography.bodySmall)
+            Text(t("To run without a tap, it needs the App-trigger accessibility service on."), style = MaterialTheme.typography.bodySmall)
         }
         is Action.RecordAudio -> {
             Text("${a.seconds} ${t("seconds")}")
             Slider(value = a.seconds.toFloat(), onValueChange = { update(a.copy(seconds = it.roundToInt())) }, valueRange = 3f..60f)
             Text(t("Records from the mic and saves the file on the phone."), style = MaterialTheme.typography.bodySmall)
+            Text(t("To run without a tap, it needs the App-trigger accessibility service on."), style = MaterialTheme.typography.bodySmall)
         }
         is Action.LockScreen -> Text(t("Locks the phone. Needs the App-trigger accessibility service on."), style = MaterialTheme.typography.bodySmall)
         is Action.TakeScreenshot -> Text(t("Needs the App-trigger accessibility service on."), style = MaterialTheme.typography.bodySmall)

@@ -8,6 +8,8 @@
     <!-- Sideloaded personal app: USE_EXACT_ALARM is granted at install, so Time of Day needs no settings trip. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Keeps the phone awake while an automation runs with the screen off. Granted at install, no prompt. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Bluetooth trigger: connection events and the paired-device list. -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- Wi-Fi trigger: network state; names of networks need location (only asked for named networks). -->

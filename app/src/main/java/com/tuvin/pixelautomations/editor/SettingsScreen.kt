@@ -63,7 +63,7 @@ fun SettingsScreen(onBack: () -> Unit, onConnections: () -> Unit, resumeTick: In
             // Background location and the battery exemption can't be requested inline — send the user to app settings.
             perm == Permissions.BATTERY || perm == Permissions.BACKGROUND_LOCATION ->
                 ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")))
-            Permissions.isSpecial(perm) -> Permissions.settingsIntent(ctx, perm)?.let { ctx.startActivity(it) }
+            Permissions.isSpecial(perm) -> ctx.startActivity(Permissions.settingsIntent(ctx, perm))
             else -> requestRuntime.launch(arrayOf(perm))
         }
     }

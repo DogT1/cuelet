@@ -30,10 +30,10 @@ webhook, a Home Assistant call, or a message you send).
 ## No root, and what that costs
 
 Android reserves some things for the Play Store or for root. This app uses the public, documented ways around that:
-a foreground service, a notification listener, an accessibility service (window changes only — it can't read screen
-content), geofences, and optional Shizuku for a few system toggles. A sideloaded app also needs Android's
-"Allow restricted settings" step before Accessibility / Notification access can be switched on; the app explains
-this where it matters.
+a foreground service, a notification listener, an accessibility service (to see which app is in front, and to act from
+the background; it reads the screen only to press Send for Auto-send), geofences, and optional Shizuku for a few system
+toggles. A sideloaded app also needs Android's "Allow restricted settings" step before Accessibility / Notification
+access and, from Android 15, Send SMS can be switched on; the app explains this where it matters.
 
 ## Build
 
@@ -56,7 +56,9 @@ its own app screen.
   and never in an export.
 - The notification listener only reads notifications from the apps your automations use, matches them in memory,
   and drops the text; the run log records a generic reason ("Message (WhatsApp)").
-- The accessibility service receives only "which app came to the front" events.
+- The accessibility service receives only "which app came to the front" events. It reads the screen only to press Send in
+  WhatsApp or Telegram, if you choose Auto-send for Send Location. While it is on, the actions you choose can also open
+  apps and links, lock the screen, take screenshots, and use the camera and microphone in the background.
 
 ## Device support
 
@@ -70,8 +72,9 @@ hardware/service needs, per-brand background steps, and what's tested — is in 
 - Developed and tested on a Pixel 10 Pro XL (Android 17 beta), a Galaxy S23 FE (One UI) and a Galaxy Watch7.
 - **Shizuku** doesn't run on the Android 17 beta yet ([upstream issue](https://github.com/RikkaApps/Shizuku/issues/2180));
   until it's fixed, the radio toggles open the relevant settings switch instead of flipping it.
-- **Capture Photo** and **Record Audio** save to the phone's gallery; capturing while the screen is locked depends
-  on your phone maker's lock-screen camera policy and should be tested on your device.
+- **Capture Photo** and **Record Audio** save to the phone. To run without a tap, also on a locked phone, they need
+  the App-trigger accessibility service on: Android allows the camera and microphone in the background only that way.
+  Try it once on your phone, since phone makers can add limits of their own.
 
 ## License
 

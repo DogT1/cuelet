@@ -21,8 +21,9 @@ import com.tuvin.pixelautomations.triggers.AppTracker
 import com.tuvin.pixelautomations.triggers.AppTrigger
 
 /**
- * iOS "App" trigger. Receives only window-change events (which app is in front); it can't read screen content
- * (canRetrieveWindowContent is false in res/xml/app_watch_service.xml).
+ * iOS "App" trigger. Receives only window-change events (which app is in front), and reads screen content only to press
+ * Send for Send Location's auto-send. While it is on, Android also lets the app open screens and use the camera and
+ * microphone in the background.
  */
 class AppWatchService : AccessibilityService() {
 
@@ -76,7 +77,8 @@ class AppWatchService : AccessibilityService() {
     }
 
     private fun tryAutoSend(pkg: String) {
-        val root = rootInActiveWindow ?: return
+        // Only in the chat itself: by now another app may be in front.
+        val root = rootInActiveWindow?.takeIf { it.packageName?.toString() == pkg } ?: return
         val send = findSendButton(root, pkg) ?: return
         val node = if (send.isClickable) send else send.parentClickable()
         if (node?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) {

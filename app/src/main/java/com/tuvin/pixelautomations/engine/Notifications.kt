@@ -64,7 +64,16 @@ object Notifications {
             .addAction(Notification.Action.Builder(null, t("Run"), run).build())
             .setAutoCancel(true)
             .build()
-        nm(ctx).notify(confirmId(a.id), n)
+        show(ctx, confirmId(a.id), n)
+    }
+
+    /** Android silently drops what an app posts while its notifications, or this kind of them, are off. This throws. */
+    fun show(ctx: Context, id: Int, n: Notification) {
+        val nm = nm(ctx)
+        check(nm.areNotificationsEnabled() && nm.getNotificationChannel(n.channelId)?.importance != NotificationManager.IMPORTANCE_NONE) {
+            t("Notification not shown: turned off in Android's settings")
+        }
+        nm.notify(id, n)
     }
 
     fun cancelAsk(ctx: Context, id: Long) = nm(ctx).cancel(confirmId(id))
@@ -86,19 +95,20 @@ object Notifications {
             )
             b.addAction(Notification.Action.Builder(null, o.label, pi).build())
         }
-        nm(ctx).notify(menuId(token), b.build())
+        show(ctx, menuId(token), b.build())
     }
 
     fun cancelMenu(ctx: Context, token: Int) = nm(ctx).cancel(menuId(token))
 
     private fun menuId(token: Int) = 400_000 + token
 
-    /** iOS "Notify When Run". */
-    fun ran(ctx: Context, a: Automation, result: String) {
+    /** iOS "Notify When Run". Also shown when a run you tapped has [failed]. */
+    fun ran(ctx: Context, a: Automation, details: String, failed: Boolean) {
         val n = Notification.Builder(ctx, RAN)
             .setSmallIcon(R.drawable.ic_automation)
-            .setContentTitle(t("Ran “%s”", a.title))
-            .setContentText(result)
+            .setContentTitle(t(if (failed) "“%s” failed" else "Ran “%s”", a.title))
+            .setContentText(details)
+            .setStyle(Notification.BigTextStyle().bigText(details))
             .setContentIntent(openApp(ctx))
             .setAutoCancel(true)
             .build()

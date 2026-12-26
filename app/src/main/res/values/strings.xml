@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_watch_description">Lets the App trigger see which app comes to the front (opened or closed). It does not read what is on screen.</string>
+    <string name="app_watch_description">Shows Cuelet which app comes to the front. For the actions you choose, it also lets Cuelet open apps and links, lock the screen, take screenshots, and take photos or record in the background. It reads the screen only to press Send in WhatsApp or Telegram, if you choose Auto-send.</string>
 </resources>

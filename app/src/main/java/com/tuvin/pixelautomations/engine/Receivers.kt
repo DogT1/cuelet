@@ -22,6 +22,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val id = intent.getLongExtra(EXTRA_ID, 0)
         launchAsync {
             val a = ctx.app.repo.get(id) ?: return@launchAsync
+            if (a.enabled) AutomationService.bringBack(ctx)
             when (val trig = a.trigger) {
                 is Trigger.BeforeCommute -> {
                     val here = Locations.current(ctx)
@@ -59,6 +60,7 @@ class GeofenceReceiver : BroadcastReceiver() {
             ids.forEach { id ->
                 val a = ctx.app.repo.get(id) ?: return@forEach
                 if (a.enabled && ArriveLeaveTrigger.matches(a.trigger, entered, now.hour * 60 + now.minute)) {
+                    AutomationService.bringBack(ctx)
                     val place = (a.trigger as? Trigger.Arrive)?.place ?: (a.trigger as Trigger.Leave).place
                     Engine.onTriggered(ctx, id, t(if (entered) "Arrived at %s" else "Left %s", place.name))
                 }
@@ -74,7 +76,9 @@ class ConfirmReceiver : BroadcastReceiver() {
         val why = intent.getStringExtra(EXTRA_WHY) ?: t("Confirmed")
         Notifications.cancelAsk(ctx, id)
         launchAsync {
-            ctx.app.repo.get(id)?.let { Engine.run(ctx, it, t("%s (confirmed)", why), notify = false) }
+            val a = ctx.app.repo.get(id) ?: return@launchAsync
+            if (a.enabled) AutomationService.bringBack(ctx)
+            Engine.launchRun(ctx) { Engine.run(ctx, a, t("%s (confirmed)", why), notify = false, tapped = true) }
         }
     }
 
@@ -96,8 +100,8 @@ class MenuReceiver : BroadcastReceiver() {
         }
         val menu = a.actions.getOrNull(index) as? com.tuvin.pixelautomations.model.Action.ChooseFromMenu ?: return
         val chosen = menu.options.getOrNull(option) ?: return
-        launchAsync {
-            Engine.runFrom(ctx, a, index + 1, t("Chose “%s”", chosen.label), notify = false, prefix = chosen.actions)
+        Engine.launchRun(ctx) {
+            Engine.runFrom(ctx, a, index + 1, t("Chose “%s”", chosen.label), notify = false, prefix = chosen.actions, tapped = true)
         }
     }
 

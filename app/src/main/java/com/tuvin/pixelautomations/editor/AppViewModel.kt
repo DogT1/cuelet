@@ -40,8 +40,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** iOS ▶: run an automation's actions now, whatever its trigger. Works for unsaved drafts too. */
-    fun runNow(a: Automation) = Engine.scope.launch {
-        Engine.run(getApplication(), a, "Run Now", notify = false)
+    fun runNow(a: Automation) = Engine.launchRun(getApplication()) {
+        Engine.run(getApplication(), a, "Run Now", notify = false, tapped = true)
     }
 
     /** All automations as one JSON file (Connections' passwords and tokens are stored separately, so not included). */

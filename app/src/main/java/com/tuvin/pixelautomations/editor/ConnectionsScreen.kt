@@ -87,7 +87,7 @@ fun ConnectionsScreen(onBack: () -> Unit) {
             SectionCard(t("Shizuku"), Icons.Default.Terminal, Color(0xFFEA580C)) {
                 val (status, dot) = when {
                     !ShizukuShell.available() -> t("Not running. Open Shizuku and start it (again after each reboot).") to Color(0xFFDC2626)
-                    !ShizukuShell.permitted() -> t("Running, but Automations isn't allowed yet.") to Color(0xFFD97706)
+                    !ShizukuShell.permitted() -> t("Running, but Cuelet isn't allowed yet.") to Color(0xFFD97706)
                     else -> t("Running and allowed.") to Color(0xFF16A34A)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {

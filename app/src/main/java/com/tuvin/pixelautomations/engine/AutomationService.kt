@@ -58,7 +58,7 @@ class AutomationService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        startForeground(Notifications.SERVICE_ID, Notifications.service(this), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        goForeground()
         listenCharger()
         listenBattery()
         listenPowerSave()
@@ -70,7 +70,15 @@ class AutomationService : Service() {
         Log.i(TAG, "service started")
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Android ends the app 30 seconds after a startForegroundService that no startForeground follows. With background
+        // usage turned off in the app's battery settings, this service can be running without its foreground status.
+        if (foregroundServiceType == 0) goForeground()
+        return START_STICKY
+    }
+
+    private fun goForeground() =
+        startForeground(Notifications.SERVICE_ID, Notifications.service(this), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
 
     override fun onDestroy() {
         receivers.forEach { runCatching { unregisterReceiver(it) } }
@@ -199,6 +207,12 @@ class AutomationService : Service() {
     }
 
     companion object {
+        /**
+         * For runs that an alarm, a place, an NFC tag or a tap starts: those still arrive after someone tapped Stop in
+         * Android's list of active apps, and without this service Android freezes a run within seconds. All may start it.
+         */
+        fun bringBack(ctx: Context) = update(ctx, needed = true)
+
         fun update(ctx: Context, needed: Boolean) {
             val intent = Intent(ctx, AutomationService::class.java)
             try {

@@ -8,6 +8,8 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.net.wifi.WifiManager
+import android.os.Build
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -214,7 +216,34 @@ fun EditScreen(
 
     // Bumped after a permission answer so the "needs" card and device list refresh.
     var permissionTick by remember { mutableIntStateOf(0) }
-    val askPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissionTick++ }
+    fun openSettings(permission: String) {
+        // Fall back to the main Settings screen rather than crash if a page is refused.
+        runCatching { ctx.startActivity(Permissions.settingsIntent(ctx, permission)) }
+            .onFailure { runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS)) } }
+    }
+    var afterPopUps by remember { mutableStateOf<(Map<String, Boolean>) -> Unit>({}) }
+    val askPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { answers ->
+        permissionTick++
+        afterPopUps(answers)
+    }
+    val activity = LocalActivity.current
+    /** Android's pop-ups first. If they bring nothing new, on to the Settings page for what can still be allowed. */
+    fun allow(missing: List<String>) {
+        val special = missing.firstOrNull(Permissions::isSpecial)
+        val popUps = Permissions.nextPopUps(missing)
+        if (popUps.isEmpty()) {
+            special?.let(::openSettings)
+            return
+        }
+        // False once refused for good, but also before the first pop-up: hence a look before and after.
+        fun canAsk() = popUps.any { activity?.shouldShowRequestPermissionRationale(it) == true }
+        val couldAsk = canAsk()
+        val before = popUps.filter { Permissions.granted(ctx, it) }.toSet()
+        afterPopUps = { answers ->
+            Permissions.settingsAfter(answers, before, special, stillAsks = couldAsk || canAsk())?.let(::openSettings)
+        }
+        askPermissions.launch(popUps.toTypedArray())
+    }
 
     fun window(): TimeWindow? =
         if (!windowOn) null else TimeWindow(windowFrom.hour * 60 + windowFrom.minute, windowTo.hour * 60 + windowTo.minute)
@@ -463,7 +492,7 @@ fun EditScreen(
                         }
                         if (workoutTypes.isEmpty()) Text(t("None picked: any workout"), style = MaterialTheme.typography.bodySmall)
                         Text(
-                            t("Needs the Automations app on your Galaxy Watch (installed from the PC)."),
+                            t("Needs the Cuelet app on your Galaxy Watch (installed from the PC)."),
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
@@ -563,13 +592,13 @@ fun EditScreen(
             }
 
             // "Needs setup": permissions this trigger needs but doesn't have yet.
-            val missing = remember(kind, wifiNetworks, solar, solarPlace, actions, permissionTick, resumeTick) {
+            val missing = remember(kind, wifiNetworks, solar, solarPlace, actions, runMode, others, permissionTick, resumeTick) {
                 // Place-based triggers need location before a place can even be picked, so check the kind itself.
                 val probe = trigger() ?: when (kind) {
                     Kind.ARRIVE, Kind.LEAVE, Kind.COMMUTE -> Trigger.Arrive(Place("", 0.0, 0.0))
                     else -> Trigger.Charger() // needs nothing; still lets the actions be checked
                 }
-                Permissions.missing(ctx, Automation(trigger = probe, actions = actions))
+                Permissions.missing(ctx, Automation(trigger = probe, actions = actions, runMode = runMode), others)
             }
             if (missing.isNotEmpty()) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
@@ -577,13 +606,20 @@ fun EditScreen(
                         Text(t("Needs: ") + missing.joinToString { Permissions.describe(it) }, style = MaterialTheme.typography.titleSmall)
                         if (Permissions.ACCESSIBILITY in missing) {
                             Text(
-                                t("In Accessibility, open “Automations: App trigger” (under Downloaded apps) and turn it on. If it's greyed out: App info › ⋮ › Allow restricted settings, then try again."),
+                                t("In Accessibility, open “Cuelet: App trigger” (under Downloaded apps) and turn it on. If it's greyed out: App info › ⋮ › Allow restricted settings, then try again."),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
                         if (Permissions.NOTIFICATION_ACCESS in missing) {
                             Text(
-                                t("Turn on Automations in the list that opens. If the switch is greyed out: App info › ⋮ › Allow restricted settings, then try again."),
+                                t("On the page that opens, turn on notification access for Cuelet. If the switch is greyed out: App info › ⋮ › Allow restricted settings, then try again."),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        // Since Android 15 this also holds for texts, if the app was installed from a downloaded file.
+                        if (Permissions.SEND_SMS in missing && Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                            Text(
+                                t("If Android says the app was denied access to SMS: App info › ⋮ › Allow restricted settings, then try again."),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
@@ -602,21 +638,7 @@ fun EditScreen(
                                 ShizukuShell.requestPermission()
                                 return@OutlinedButton
                             }
-                            // Special permissions are switched on in Settings, not through a pop-up.
-                            missing.firstOrNull(Permissions::isSpecial)?.let { special ->
-                                val intent = Permissions.settingsIntent(ctx, special)
-                                // Fall back to the main Settings screen rather than crash if a page is refused.
-                                runCatching { intent?.let(ctx::startActivity) }
-                                    .onFailure { runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS)) } }
-                                return@OutlinedButton
-                            }
-                            // Android asks for background location separately, after foreground location.
-                            val ask = if (Permissions.FINE_LOCATION in missing) {
-                                arrayOf(Permissions.FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION)
-                            } else {
-                                missing.toTypedArray()
-                            }
-                            askPermissions.launch(ask)
+                            allow(missing)
                         }) { Text(t("Allow")) }
                     }
                 }

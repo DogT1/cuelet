@@ -200,7 +200,7 @@ fun ListScreen(
             }
             if (automations.isEmpty()) item { EmptyState() }
             items(automations, key = { it.id }) { a ->
-                val missing = remember(a, refreshKey) { Permissions.missing(ctx, a) }
+                val missing = remember(a, automations, refreshKey) { Permissions.missing(ctx, a, automations) }
                 AutomationRow(a, missing, onOpen = { onOpen(a) }, onToggle = { onToggle(a, it) })
             }
         }

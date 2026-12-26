@@ -120,7 +120,7 @@ object HebrewStrings {
         "Alarm stopped" to "השעון המעורר הופסק",
         "Alarm went off" to "השעון המעורר צלצל",
         "Allow" to "אישור",
-        "Allow “Modify system settings” for Automations" to "יש לאשר “שינוי הגדרות מערכת” לאוטומציות",
+        "Allow “Modify system settings” for Cuelet" to "יש לאשר ל-Cuelet “שינוי הגדרות מערכת”",
         "Allow Nearby devices to pick from your paired devices." to "יש לאשר “מכשירים בקרבת מקום” כדי לבחור מהמכשירים המצומדים.",
         "an app" to "אפליקציה",
         "Android Auto" to "Android Auto",
@@ -264,8 +264,8 @@ object HebrewStrings {
         "Import automations…" to "ייבוא אוטומציות…",
         "Import failed: not an automations file (%s)" to "הייבוא נכשל: זה לא קובץ אוטומציות (%s)",
         "Imported %d automations" to "יובאו %d אוטומציות",
-        "In Accessibility, open “Automations: App trigger” (under Downloaded apps) and turn it on. If it's greyed out: App info › ⋮ › Allow restricted settings, then try again." to
-            "בנגישות, יש לפתוח את “Automations: App trigger” (תחת אפליקציות שהורדו) ולהפעיל. אם האפשרות אפורה: פרטי האפליקציה › ⋮ › התרת הגדרות מוגבלות, ואז לנסות שוב.",
+        "In Accessibility, open “Cuelet: App trigger” (under Downloaded apps) and turn it on. If it's greyed out: App info › ⋮ › Allow restricted settings, then try again." to
+            "בנגישות, יש לפתוח את “Cuelet: App trigger” (תחת אפליקציות שהורדו) ולהפעיל. אם האפשרות אפורה: פרטי האפליקציה › ⋮ › הרשאה להגדרות מוגבלות, ואז לנסות שוב.",
         "Is charging" to "בטעינה",
         "Isn't charging" to "לא בטעינה",
         "Is Closed" to "נסגרת",
@@ -403,7 +403,7 @@ object HebrewStrings {
         "Run Now" to "הפעלה עכשיו",
         "Running “%s”…" to "מפעיל את “%s”…",
         "Running and allowed." to "פועל ומאושר.",
-        "Running, but Automations isn't allowed yet." to "פועל, אבל Automations עוד לא מאושרת.",
+        "Running, but Cuelet isn't allowed yet." to "פועל, אבל Cuelet עוד לא מאושרת.",
 
         // S
         "Sat" to "שבת",
@@ -480,8 +480,10 @@ object HebrewStrings {
         "Turn Do Not Disturb on" to "הפעלת “נא לא להפריע”",
         "Turn off" to "כיבוי",
         "Turn on" to "הפעלה",
-        "Turn on Automations in the list that opens. If the switch is greyed out: App info › ⋮ › Allow restricted settings, then try again." to
-            "יש להפעיל את Automations ברשימה שנפתחת. אם המתג אפור: פרטי האפליקציה › ⋮ › התרת הגדרות מוגבלות, ואז לנסות שוב.",
+        "On the page that opens, turn on notification access for Cuelet. If the switch is greyed out: App info › ⋮ › Allow restricted settings, then try again." to
+            "בדף שנפתח יש להפעיל את הגישה להתראות עבור Cuelet. אם המתג אפור: פרטי האפליקציה › ⋮ › הרשאה להגדרות מוגבלות, ואז לנסות שוב.",
+        "If Android says the app was denied access to SMS: App info › ⋮ › Allow restricted settings, then try again." to
+            "אם אנדרואיד מודיע שבקשת הגישה של האפליקציה ל-SMS נדחתה: פרטי האפליקציה › ⋮ › הרשאה להגדרות מוגבלות, ואז לנסות שוב.",
         "Turn on NFC in quick settings first." to "יש להפעיל קודם NFC בהגדרות המהירות.",
 
         // U–V
@@ -587,7 +589,7 @@ object HebrewStrings {
         "Ends" to "מסתיים",
         "Workout type" to "סוג אימון",
         "None picked: any workout" to "לא נבחר סוג: כל אימון",
-        "Needs the Automations app on your Galaxy Watch (installed from the PC)." to "נדרשת אפליקציית Automations בשעון ה-Galaxy (מותקנת מהמחשב).",
+        "Needs the Cuelet app on your Galaxy Watch (installed from the PC)." to "נדרשת אפליקציית Cuelet בשעון ה-Galaxy (מותקנת מהמחשב).",
         "When a workout starts or ends on your watch" to "כשאימון מתחיל או מסתיים בשעון",
         "a workout" to "אימון",
         "When %s starts on the watch" to "כשמתחיל בשעון: %s",
@@ -635,7 +637,6 @@ object HebrewStrings {
         "Opens the chat with the Maps link ready; you tap send." to "פותח את הצ’אט עם הקישור מוכן; הלחיצה על שליחה שלך.",
         "Auto-send taps the send button for you using the App-trigger accessibility service. It can break when the app changes its screen, and the phone must be unlocked and awake." to
             "שליחה אוטומטית לוחצת על כפתור השליחה עבורך באמצעות שירות הנגישות של טריגר האפליקציות. היא עלולה להישבר כשהאפליקציה משנה מסך, והטלפון חייב להיות פתוח וער.",
-        "Couldn't get a location fix" to "לא ניתן לקבל מיקום",
         "No one to send to; pick a contact" to "אין למי לשלוח; יש לבחור איש קשר",
         // Stage 9: anti-theft and device actions
         "Anti-theft" to "נגד גניבה",
@@ -682,6 +683,46 @@ object HebrewStrings {
         "Upload URL (POST)" to "כתובת העלאה (POST)",
         "Where Send Location, Capture Photo and Record Audio upload to." to "לכאן מעלים “שליחת מיקום”, “צילום תמונה” ו“הקלטת שמע”.",
         "Automation running" to "אוטומציה פועלת",
+        // What a run did, for the run log
+        "“%s” failed" to "“%s” נכשלה",
+        "%s permission is off" to "ההרשאה “%s” כבויה",
+        "%s: Android only allows it in the background while “Cuelet: App trigger” is on in Accessibility" to
+            "%s: אנדרואיד מתיר שימוש ברקע רק כש-“Cuelet: App trigger” מופעל בנגישות",
+        "%s: Android didn't allow it in the background" to "%s: אנדרואיד לא התיר שימוש ברקע",
+        "To run without a tap, it needs the App-trigger accessibility service on." to
+            "כדי לפעול בלי לחיצה, נדרש שירות הנגישות של טריגר האפליקציה מופעל.",
+        "Front photo saved" to "התמונה הקדמית נשמרה",
+        "Back photo saved" to "התמונה האחורית נשמרה",
+        "Recording saved" to "ההקלטה נשמרה",
+        "Couldn't save it to the phone" to "השמירה בטלפון נכשלה",
+        "this phone doesn't have one" to "אין כזו בטלפון הזה",
+        "no answer from the camera" to "המצלמה לא הגיבה",
+        "another app is using it" to "אפליקציה אחרת משתמשת בה",
+        "it's blocked on this phone right now" to "היא חסומה כרגע בטלפון הזה",
+        "it didn't work (%s)" to "הפעולה לא הצליחה (%s)",
+        "%s: Android is blocking it. Check the camera and microphone switches in Quick Settings, and that Cuelet's battery settings allow background usage" to
+            "%s: אנדרואיד חוסם את הגישה. יש לבדוק את מתגי המצלמה והמיקרופון בהגדרות המהירות, ושהגדרות הסוללה של Cuelet מאפשרות שימוש ברקע",
+        "The recording may be silent: Android muted the microphone for a call or another app" to "ייתכן שאין קול בהקלטה: אנדרואיד השתיק את המיקרופון בגלל שיחה או אפליקציה אחרת",
+        "The message is empty" to "ההודעה ריקה",
+        "Text sent" to "ההודעה נשלחה",
+        "Text sent without your location" to "ההודעה נשלחה ללא המיקום שלך",
+        "Text not sent: airplane mode is on" to "ההודעה לא נשלחה: מצב טיסה מופעל",
+        "Text not sent: no mobile signal" to "ההודעה לא נשלחה: אין קליטה סלולרית",
+        "Text not sent: no SIM, or no SIM chosen for texts" to "ההודעה לא נשלחה: אין כרטיס SIM, או שלא נבחר כרטיס SIM להודעות",
+        "This phone can't send texts" to "הטלפון הזה לא יכול לשלוח הודעות טקסט",
+        "Text not sent (error %d)" to "ההודעה לא נשלחה (שגיאה %d)",
+        "Text not confirmed: the phone didn't say whether it was sent" to "ההודעה לא אושרה: הטלפון לא דיווח אם נשלחה",
+        "Waiting for your tap to open %s" to "בהמתנה להקשה שלך לפתיחת %s",
+        "Opened %s: the last tap is yours" to "%s נפתח: ההקשה האחרונה שלך",
+        "Notification not shown: turned off in Android's settings" to "ההתראה לא הוצגה: היא כבויה בהגדרות של אנדרואיד",
+        "Text not spoken (error %d)" to "הטקסט לא הוקרא (שגיאה %d)",
+        "Speech was interrupted" to "ההקראה נקטעה",
+        "Stopped speaking after one minute" to "ההקראה הופסקה אחרי דקה",
+        "Do Not Disturb is still off" to "“נא לא להפריע” עדיין כבוי",
+        "Do Not Disturb is still on: you, a schedule or another app turned it on" to
+            "“נא לא להפריע” עדיין מופעל: הופעל על ידך, לפי לוח זמנים או על ידי אפליקציה אחרת",
+        "Android lets Cuelet turn off only the Do Not Disturb that Cuelet turned on, not one from you, a schedule or another app." to
+            "אנדרואיד מאפשר ל-Cuelet לכבות רק “נא לא להפריע” ש-Cuelet הפעילה, ולא כזה שהופעל על ידך, לפי לוח זמנים או על ידי אפליקציה אחרת.",
         "Camera" to "מצלמה",
         "Microphone" to "מיקרופון",
         "Pi-hole paused" to "Pi-hole הושהה",
