@@ -128,7 +128,8 @@ so it can be unit-tested. User-facing labels match iOS wording where Android has
 - **Ask first:** adding a dependency not listed above; any network call other than a user-made webhook action;
   anything that needs Shizuku for a *trigger* (not just an action); publishing anywhere.
 - **Never:** root, analytics or telemetry, copying code or assets from Apple or other apps, storing secrets in the
-  repo, keeping Accessibility events or notification text beyond what a trigger needs to match.
+  repo, keeping Accessibility events beyond what a trigger needs to match, storing or logging notification
+  text. A run may use such text for its steps: in memory only, until it ends or the question before it is answered.
 
 ## Success Criteria
 

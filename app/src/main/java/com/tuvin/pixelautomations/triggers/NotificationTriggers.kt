@@ -2,12 +2,13 @@ package com.tuvin.pixelautomations.triggers
 
 import com.tuvin.pixelautomations.model.AlarmEvent
 import com.tuvin.pixelautomations.model.Apps
+import com.tuvin.pixelautomations.model.Detail
 import com.tuvin.pixelautomations.model.SleepPhase
 import com.tuvin.pixelautomations.model.Trigger
 
 /**
- * The parts of a notification the triggers look at. Built by the listener and kept only in memory:
- * text is matched against the user's automations and then dropped.
+ * The parts of a notification the triggers look at. Built by the listener and kept only in memory: its text is matched
+ * against the user's automations, and dropped unless one of them runs, whose steps may use it.
  */
 data class NotifInfo(
     val key: String,
@@ -19,10 +20,19 @@ data class NotifInfo(
     val bigText: String = "",
     /** Sender of the newest message, for chat apps using MessagingStyle. */
     val sender: String? = null,
+    /** The newest message is one's own: a chat app shows the answer there, too. */
+    val own: Boolean = false,
     val ongoing: Boolean = false,
     val groupSummary: Boolean = false,
 ) {
     val allText: String get() = listOf(title, text, bigText).joinToString("\n")
+
+    // What the steps may use of it. [app]: its name.
+    fun asMessage(app: String) = mapOf(
+        Detail.SENDER to (sender ?: title), Detail.MESSAGE to if (sender != null) text else bigText.ifBlank { text }, Detail.APP to app,
+    )
+    fun asEmail(app: String) = mapOf(Detail.SENDER to title, Detail.SUBJECT to text.substringBefore('\n'), Detail.APP to app)
+    fun asNotice() = mapOf(Detail.NOTICE to listOf(title, bigText.ifBlank { text }).filter { it.isNotBlank() }.joinToString(": "))
 }
 
 /**
@@ -64,7 +74,7 @@ object NotificationMatch {
     }
 
     fun message(t: Trigger.Message, n: NotifInfo): Boolean {
-        if (n.pkg !in t.apps || n.groupSummary) return false
+        if (n.pkg !in t.apps || n.groupSummary || n.own) return false
         val from = n.sender ?: n.title
         val senderOk = t.senders.isEmpty() || containsAny(from, t.senders)
         val textOk = t.contains.isBlank() || containsAny(n.text + "\n" + n.bigText, listOf(t.contains))

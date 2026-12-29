@@ -19,6 +19,7 @@ import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Launch
+import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AirplanemodeActive
 import androidx.compose.material.icons.filled.Alarm
@@ -225,6 +226,7 @@ fun actionGroups(): List<EntryGroup<Action>> {
             row(Action.Speak::class, Icons.Filled.RecordVoiceOver),
             row(Action.Vibrate::class, Icons.Filled.Vibration),
             row(Action.SendSms::class, Icons.Filled.Sms),
+            row(Action.Reply::class, Icons.AutoMirrored.Filled.Reply),
         ),
         EntryGroup(
             t("Apps & web"), Tint.Indigo,

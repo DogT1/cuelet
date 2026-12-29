@@ -21,11 +21,14 @@ service answers, and, if you switch on Android Auto, what the car's screen shows
   a trigger. Search them, copy them, or share one as a file. Delete has an Undo.
 - **Run After Confirmation** or **Run Immediately**, with **Notify When Run**, like iOS.
 - **Actions:** show notification, open app / URL, get the contents of a URL (webhooks), Home Assistant service, set volume /
-  ringer / Do Not Disturb, flashlight, brightness, speak text, clipboard, send SMS, wait, media keys, vibrate, run another
+  ringer / Do Not Disturb, flashlight, brightness, speak text, clipboard, send SMS, reply to a
+  message in its own chat, wait, media keys, vibrate, run another
   shortcut, **If / Otherwise**, **Choose from Menu**, lock screen, take screenshot, set alarm, start timer, plus
   **Send Location** (text or share a Maps link to a contact over SMS / WhatsApp / Telegram), **Capture Photo** and
   **Record Audio** (saved to the phone). Wi-Fi / Bluetooth / mobile data / Airplane toggles use
   [Shizuku](https://shizuku.rikka.app/) when available, and otherwise open the switch for you to tap.
+- **Details in your texts:** insert who wrote, what they wrote, the app, the place, the time or the battery level into what
+  a step says, shows or sends, such as “**Sender** wrote: **Message**”.
 - **An editor like the iPhone's:** each step is a sentence, and you tap the blue words in it to change them. With a
   search for actions, Undo and Redo, and a Run button to try it out.
 - **A tutorial** with pages to try out, which ends with a first shortcut of your own.
@@ -67,8 +70,12 @@ once and allow Physical activity.
   exported or shared file holds your automations as they are, with the phone numbers, places and web requests in them.
   What you enter in Connections is never in it.
 - The notification listener only looks at the apps its triggers support: mail, messages, clock, bedtime, Google Wallet
-  and sound recognition. It compares their notifications with your automations in memory, and drops the text; the run
-  log records a generic reason ("Message (WhatsApp)").
+  and sound recognition. It compares their notifications with your automations in memory, and drops the text at once if
+  none of them runs. If one runs, its steps can use what you inserted, such as the sender or the message. The text is kept
+  in memory until that run is over, or until you answer or swipe away the question that comes first. Cuelet never saves it,
+  and the run log only has a generic reason ("Message (WhatsApp)"). It leaves the phone only if a step of yours sends it.
+- With **Reply**, the chat app itself sends the answer, through the message's own notification. It doesn't answer your own
+  messages, answers groups only if you allow it, and each chat at most once in 5 minutes.
 - If you switch on shortcuts in Android Auto, then Android Auto and the Google app on your phone get what the car shows of
   them: names, symbols, triggers, and for some what they do, such as whom they text. Of a link (`https://…`) they only
   get the site's name. Android Auto can run them, and the Google app too while the phone is connected to a car. A tap on

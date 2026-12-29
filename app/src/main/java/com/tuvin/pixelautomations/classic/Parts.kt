@@ -36,6 +36,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -52,8 +54,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -75,12 +80,14 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
@@ -88,6 +95,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.tuvin.pixelautomations.model.Detail
 import com.tuvin.pixelautomations.setup.I18n
 import com.tuvin.pixelautomations.setup.apart
 import com.tuvin.pixelautomations.setup.dayLetter
@@ -95,10 +103,15 @@ import com.tuvin.pixelautomations.setup.dayName
 import com.tuvin.pixelautomations.setup.t
 import com.tuvin.pixelautomations.setup.weekOrder
 import com.tuvin.pixelautomations.ui.Capped
+import com.tuvin.pixelautomations.ui.DetailNames
 import com.tuvin.pixelautomations.ui.LateTaps
+import com.tuvin.pixelautomations.ui.LocalDetails
+import com.tuvin.pixelautomations.ui.behindInserted
 import com.tuvin.pixelautomations.ui.justOpened
 import com.tuvin.pixelautomations.ui.numb
 import com.tuvin.pixelautomations.ui.tabLeadsOn
+import com.tuvin.pixelautomations.ui.tidy
+import com.tuvin.pixelautomations.ui.with
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -288,27 +301,45 @@ fun Amount(label: String, value: Int, stops: List<Int>, say: (Int) -> String, st
 
 // ---- Typing and asking ----
 
-/** A field for text. [hint] stands in it while it is empty and typed in. [enter]: how the keyboard's last key looks. [onEnter]: what it does besides closing it. */
+/** A field for text. [hint] stands in it while it is empty and typed in. [insert]: details of what started the run can be inserted. [enter]: how the keyboard's last key looks. [onEnter]: what it does besides closing it. */
 @Composable
 fun Field(
     label: String, value: String, modifier: Modifier = Modifier.fillMaxWidth(), hint: String = "", oneLine: Boolean = true, keyboard: KeyboardType = KeyboardType.Text,
-    enter: ImeAction = if (oneLine) ImeAction.Done else ImeAction.Default, onEnter: () -> Unit = {}, onChange: (String) -> Unit,
+    enter: ImeAction = if (oneLine) ImeAction.Done else ImeAction.Default, onEnter: () -> Unit = {}, insert: Boolean = false, onChange: (String) -> Unit,
 ) {
     // Addresses and codes are typed as they are, without a capital letter or a correction.
     val prose = keyboard == KeyboardType.Text
+    var typed by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    val now = if (typed.text == value) typed else typed.copy(value, typed.behindInserted(value) ?: typed.selection)
+    SideEffect { typed = now }
     OutlinedTextField(
-        value, onChange, if (oneLine) modifier else modifier.tabLeadsOn(), label = { Text(label) }, placeholder = { Text(hint) }, singleLine = oneLine,
+        now, { entered -> typed = entered.tidy(now); if (typed.text != value) onChange(typed.text) }, if (oneLine) modifier else modifier.tabLeadsOn(), label = { Text(label) }, placeholder = { Text(hint) }, singleLine = oneLine,
+        trailingIcon = if (insert) { -> InsertButton(label) { onChange(value.with(it, now.selection)) } } else null,
         // English typed in Hebrew still reads from left to right, and a phone number begins with its plus sign.
         textStyle = LocalTextStyle.current.copy(
             textDirection = if (keyboard == KeyboardType.Phone) TextDirection.Ltr else TextDirection.Content,
             textAlign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left,
         ),
-        visualTransformation = if (keyboard == KeyboardType.Password) PasswordVisualTransformation() else VisualTransformation.None,
+        visualTransformation = when {
+            keyboard == KeyboardType.Password -> PasswordVisualTransformation()
+            insert -> DetailNames(MaterialTheme.colorScheme.primary)
+            else -> VisualTransformation.None
+        },
         keyboardOptions = KeyboardOptions(
             if (prose) KeyboardCapitalization.Sentences else KeyboardCapitalization.None, autoCorrectEnabled = prose, keyboardType = keyboard, imeAction = enter,
         ),
         keyboardActions = KeyboardActions { onEnter(); defaultKeyboardAction(ImeAction.Done) },
     )
+}
+
+/** Offers the details that can be inserted into the field [into]. */
+@Composable
+private fun InsertButton(into: String, onPick: (Detail) -> Unit) = Box {
+    var open by remember { mutableStateOf(false) }
+    TextButton({ open = true }, Modifier.semantics { contentDescription = t("Insert into %s", into) }) { Text(t("Insert")) }
+    DropdownMenu(open, { open = false }) {
+        LocalDetails.current.flatten().forEach { DropdownMenuItem({ Text(t(it.label)) }, { open = false; onPick(it) }) }
+    }
 }
 
 /** Asks something, or without a [no] only says it. [content]: what stands there instead of a [text]. */

@@ -471,11 +471,14 @@ fun View.tickFor(on: Boolean) {
     performHapticFeedback(if (on) HapticFeedbackConstants.TOGGLE_ON else HapticFeedbackConstants.TOGGLE_OFF)
 }
 
-/** A field to type in, without any look of its own. When it opens by itself, the cursor stands behind the text, not in front. */
+/**
+ * A field to type in, without any look of its own. When it opens by itself, the cursor stands behind the text, not in front.
+ * [onCursor]: its text can hold details, and this hears where the next one goes.
+ */
 @Composable
 fun PlainField(
     text: String, onChange: (String) -> Unit, modifier: Modifier, style: TextStyle, options: KeyboardOptions, actions: KeyboardActions,
-    oneLine: Boolean = true, hidden: Boolean = false, look: @Composable (field: @Composable () -> Unit) -> Unit,
+    oneLine: Boolean = true, hidden: Boolean = false, onCursor: ((TextRange) -> Unit)? = null, look: @Composable (field: @Composable () -> Unit) -> Unit,
 ) {
     fun atEnd() = TextFieldValue(text, TextRange(text.length))
     var typed by remember { mutableStateOf(atEnd()) }
@@ -486,10 +489,11 @@ fun PlainField(
     val now = when {
         typed.text == text -> typed
         typing && typed.selection.end < typed.text.length -> typed.copy(text)
-        else -> atEnd()
+        else -> typed.behindInserted(text)?.let { TextFieldValue(text, it) } ?: atEnd()
     }
     SideEffect {
         if (typed.text != text) typed = now
+        onCursor?.invoke(now.selection)
         typing = false
     }
     // English typed in Hebrew still reads from left to right, but it stays at the side where all fields begin.
@@ -498,7 +502,8 @@ fun PlainField(
         // Without the focus its cursor is in front. Compose crashes if the focus comes while the cursor is where the text that
         // was there before has no letter: with a keyboard that happens when what had the focus is filtered away.
         if (focused) now else TextFieldValue(text),
-        {
+        { entered ->
+            val it = entered.tidy(now)
             val changed = it.text != typed.text || it.text != text
             typed = it
             if (changed) {
@@ -508,7 +513,7 @@ fun PlainField(
         },
         (if (oneLine) modifier else modifier.tabLeadsOn()).onFocusChanged { focused = it.isFocused }, singleLine = oneLine, keyboardOptions = options, keyboardActions = actions,
         textStyle = style.copy(textDirection = TextDirection.Content, textAlign = begin),
-        visualTransformation = if (hidden) PasswordVisualTransformation() else VisualTransformation.None,
+        visualTransformation = if (hidden) PasswordVisualTransformation() else if (onCursor != null) DetailNames(MaterialTheme.colorScheme.primary) else VisualTransformation.None,
         cursorBrush = SolidColor(MaterialTheme.signals.fill), decorationBox = { look(it) },
     )
 }

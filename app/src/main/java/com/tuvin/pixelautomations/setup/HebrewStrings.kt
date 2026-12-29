@@ -1107,5 +1107,28 @@ object HebrewStrings {
         "This one isn't in the list any more." to "הקיצור הזה כבר לא ברשימה.",
         "Too quick: nothing was sent. Tap again." to "מהר מדי: שום דבר לא נשלח. אפשר להקיש שוב.",
         "Voice only works in Android Auto." to "הפעלה בקול אפשרית רק ב-Android Auto.",
+
+        // Details of what started it, and the Reply step
+        "Insert" to "הוספה",
+        "Insert into %s" to "הוספה אל %s",
+        "Subject" to "נושא",
+        "Notification text" to "טקסט ההתראה",
+        "Date" to "תאריך",
+        "What started it" to "מה הפעיל את הקיצור",
+        "Reply" to "תשובה",
+        "Reply “%s”" to "תשובה: “%s”",
+        "Answers the message that started it" to "תשובה להודעה שהפעילה את הקיצור",
+        "Also in groups" to "גם בקבוצות",
+        "Answers in the same chat, through the message's own notification. It only works with the trigger “Message”, and a chat gets at most one reply in 5 minutes." to
+            "עונה באותו צ׳אט, דרך ההתראה של ההודעה עצמה. זה פועל רק עם הטריגר “הודעה”, וכל צ׳אט מקבל לכל היותר תשובה אחת ב-5 דקות.",
+        "Details can only be in the part after the site's name" to "אפשר להוסיף פרטים רק בחלק שאחרי שם האתר",
+        "This step didn't work with the inserted details" to "השלב הזה לא פעל עם הפרטים שנוספו",
+        "Nothing to reply to: no message started this" to "אין על מה לענות: לא הודעה הפעילה את זה",
+        "Not replied: this message's notification has no reply button" to "לא נשלחה תשובה: בהתראה של ההודעה אין כפתור תשובה",
+        "Not replied: it came from a group" to "לא נשלחה תשובה: ההודעה הגיעה מקבוצה",
+        "Not replied: this chat got a reply less than 5 minutes ago" to "לא נשלחה תשובה: הצ׳אט הזה קיבל תשובה לפני פחות מ-5 דקות",
+        "Not replied: the message's notification is gone" to "לא נשלחה תשובה: ההתראה של ההודעה כבר לא קיימת",
+        "Reply handed to %s" to "התשובה הועברה אל %s",
+        "Not run: what started it was forgotten, because Android closed Cuelet meanwhile" to "לא הופעל: Android סגר בינתיים את Cuelet, ומה שהפעיל את הקיצור נשכח",
     )
 }

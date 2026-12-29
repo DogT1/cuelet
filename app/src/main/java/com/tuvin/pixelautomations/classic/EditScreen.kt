@@ -20,6 +20,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -40,6 +41,7 @@ import com.tuvin.pixelautomations.editor.Gap
 import com.tuvin.pixelautomations.editor.Kind
 import com.tuvin.pixelautomations.editor.RunState
 import com.tuvin.pixelautomations.editor.SearchForSun
+import com.tuvin.pixelautomations.editor.details
 import com.tuvin.pixelautomations.editor.gaps
 import com.tuvin.pixelautomations.editor.helpFor
 import com.tuvin.pixelautomations.editor.rememberAllow
@@ -50,6 +52,7 @@ import com.tuvin.pixelautomations.setup.I18n
 import com.tuvin.pixelautomations.setup.Permissions
 import com.tuvin.pixelautomations.setup.t
 import com.tuvin.pixelautomations.ui.LateTaps
+import com.tuvin.pixelautomations.ui.LocalDetails
 
 private enum class Asking { LEAVE, SAVE, RUN, DELETE }
 
@@ -139,7 +142,10 @@ fun EditScreen(
         Section(t("Do")) {
             if (draft.actions.isEmpty()) red[listOf(0)]?.forEach { Wrong(it) }
             val groups = remember(I18n.setting) { actionGroups() }
-            Steps(draft.actions, StepsContext(editing, others, groups, red) { removed = it to editing.draft })
+            val details = remember(draft, others) { draft.details(others) }
+            CompositionLocalProvider(LocalDetails provides details) {
+                Steps(draft.actions, StepsContext(editing, others, groups, red) { removed = it to editing.draft })
+            }
         }
         Section(t("Options")) {
             if (trigger != null) {

@@ -62,6 +62,14 @@ object Notifications {
             .setContentTitle(t("Run “%s”?", a.title))
             .setContentText(why)
             .setContentIntent(run)
+            .setDeleteIntent(
+                PendingIntent.getBroadcast(
+                    ctx, a.id.toInt(),
+                    // An action of its own tells it from the one that runs.
+                    Intent(ctx, ConfirmReceiver::class.java).setAction("dismissed").putExtra(ConfirmReceiver.EXTRA_ID, a.id).putExtra(ConfirmReceiver.EXTRA_DISMISSED, true),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            )
             .addAction(Notification.Action.Builder(null, t("Run"), run).build())
             .setAutoCancel(true)
             .build()
@@ -85,6 +93,13 @@ object Notifications {
             .setContentTitle(menu.prompt.ifBlank { a.title })
             .setContentText(a.title)
             .setAutoCancel(true)
+            // Swiped away, nothing is chosen, and what started the run is forgotten.
+            .setDeleteIntent(
+                PendingIntent.getBroadcast(
+                    ctx, token * 10 + 9, Intent(ctx, MenuReceiver::class.java).putExtra(MenuReceiver.EXTRA_TOKEN, token),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            )
         menu.options.take(3).forEachIndexed { option, o ->
             val pi = PendingIntent.getBroadcast(
                 ctx, token * 10 + option,

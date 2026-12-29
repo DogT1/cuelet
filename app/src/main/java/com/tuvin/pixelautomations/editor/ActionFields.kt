@@ -56,6 +56,8 @@ private val percents = (0..100).toList()
 internal val seconds = (1..60) + (65..300 step 5)
 internal val timerLengths = ((10..60 step 5) + (90..570 step 60) + (1..20).map { it * 60 } + (25..60 step 5).map { it * 60 }).distinct().sorted()
 
+internal fun aboutReply() = t("Answers in the same chat, through the message's own notification. It only works with the trigger “Message”, and a chat gets at most one reply in 5 minutes.")
+
 /** What was typed as an address. Pasted behind the “https://” that already stands in the field, it would have that twice. */
 internal fun address(typed: String) = typed.trim().replace(Regex("^https?://(?=\\w+://)"), "")
 
@@ -73,28 +75,28 @@ fun ActionFields(
 
     when (a) {
         is Action.ShowNotification -> {
-            InputRow(t("Title"), a.title, problem = missing[Slot.TEXT], ready = ready.at(Slot.TEXT)) { onChange(a.copy(title = it)) }
-            InputRow(t("Text (optional)"), a.body, oneLine = false) { onChange(a.copy(body = it)) }
+            InputRow(t("Title"), a.title, problem = missing[Slot.TEXT], ready = ready.at(Slot.TEXT), insert = true) { onChange(a.copy(title = it)) }
+            InputRow(t("Text (optional)"), a.body, oneLine = false, insert = true) { onChange(a.copy(body = it)) }
         }
-        is Action.Speak -> InputRow(t("Text to speak"), a.text, oneLine = false, problem = missing[Slot.TEXT], ready = ready.at(Slot.TEXT)) { onChange(a.copy(text = it)) }
+        is Action.Speak -> InputRow(t("Text to speak"), a.text, oneLine = false, problem = missing[Slot.TEXT], ready = ready.at(Slot.TEXT), insert = true) { onChange(a.copy(text = it)) }
         is Action.Vibrate -> NoteRow(t("Vibrates for half a second."))
         is Action.OpenApp -> App(a.app)
         is Action.ForceStop -> {
             App(a.app)
             NoteRow(t("With Shizuku running this happens by itself. Without it, the app's page opens and you tap Force stop."))
         }
-        is Action.OpenUrl -> InputRow(t("Web address"), a.url, keyboard = KeyboardType.Uri, problem = missing[Slot.URL], ready = ready.at(Slot.URL)) { onChange(a.copy(url = address(it))) }
-        is Action.CopyToClipboard -> InputRow(t("Text"), a.text, oneLine = false, problem = missing[Slot.TEXT], ready = ready.at(Slot.TEXT)) { onChange(a.copy(text = it)) }
+        is Action.OpenUrl -> InputRow(t("Web address"), a.url, keyboard = KeyboardType.Uri, problem = missing[Slot.URL], ready = ready.at(Slot.URL), insert = true) { onChange(a.copy(url = address(it))) }
+        is Action.CopyToClipboard -> InputRow(t("Text"), a.text, oneLine = false, problem = missing[Slot.TEXT], ready = ready.at(Slot.TEXT), insert = true) { onChange(a.copy(text = it)) }
         is Action.Webhook -> {
             Pick(t("Method"), Slot.METHOD)
-            InputRow(t("Web address"), a.url, keyboard = KeyboardType.Uri, problem = missing[Slot.URL], ready = ready.at(Slot.URL)) { onChange(a.copy(url = address(it))) }
+            InputRow(t("Web address"), a.url, keyboard = KeyboardType.Uri, problem = missing[Slot.URL], ready = ready.at(Slot.URL), insert = true) { onChange(a.copy(url = address(it))) }
             InputRow(t("Headers"), a.headers, hint = t("One “Name: value” on each line"), oneLine = false, keyboard = KeyboardType.Email) { onChange(a.copy(headers = it)) }
-            if (a.method != "GET") InputRow(t("Body (JSON)"), a.body, oneLine = false, keyboard = KeyboardType.Email) { onChange(a.copy(body = it)) }
+            if (a.method != "GET") InputRow(t("Body (JSON)"), a.body, oneLine = false, keyboard = KeyboardType.Email, insert = true) { onChange(a.copy(body = it)) }
         }
         is Action.HomeAssistant -> {
             InputRow(t("Service"), a.service, hint = "light.turn_on", keyboard = KeyboardType.Ascii, problem = missing[Slot.SERVICE], ready = ready.at(Slot.SERVICE)) { onChange(a.copy(service = it.trim())) }
             InputRow(t("Entity"), a.entityId, hint = "light.living_room", keyboard = KeyboardType.Ascii, ready = ready.at(Slot.ENTITY)) { onChange(a.copy(entityId = it.trim())) }
-            InputRow(t("Extra data JSON (optional)"), a.extraJson, hint = "{\"brightness_pct\": 40}", oneLine = false, keyboard = KeyboardType.Email) { onChange(a.copy(extraJson = it)) }
+            InputRow(t("Extra data JSON (optional)"), a.extraJson, hint = "{\"brightness_pct\": 40}", oneLine = false, keyboard = KeyboardType.Email, insert = true) { onChange(a.copy(extraJson = it)) }
         }
         is Action.SetVolume -> {
             Pick(t("Sound"), Slot.STREAM)
@@ -118,10 +120,15 @@ fun ActionFields(
             InputRow(t("Phone number"), a.to, keyboard = KeyboardType.Phone, problem = missing[Slot.PHONE], ready = ready.at(Slot.PHONE)) { onChange(a.copy(to = it)) }
             ActionRow(t("Pick a contact"), Icons.Rounded.Person) { onOpen(Slot.CONTACT) }
             InputRow(
-                if (a.includeLocation) t("Message (optional)") else t("Message"), a.body, oneLine = false, problem = missing[Slot.TEXT], ready = ready.at(Slot.TEXT),
+                if (a.includeLocation) t("Message (optional)") else t("Message"), a.body, oneLine = false, problem = missing[Slot.TEXT], ready = ready.at(Slot.TEXT), insert = true,
             ) { onChange(a.copy(body = it)) }
             SwitchRow(t("Append my location (Maps link)"), a.includeLocation) { onChange(a.copy(includeLocation = it)) }
             NoteRow(t("Texts silently, no unlock. SMS is text only — use Capture Photo for photos."))
+        }
+        is Action.Reply -> {
+            InputRow(t("Message"), a.text, oneLine = false, problem = missing[Slot.TEXT], ready = ready.at(Slot.TEXT), insert = true) { onChange(a.copy(text = it)) }
+            SwitchRow(t("Also in groups"), a.groups) { onChange(a.copy(groups = it)) }
+            NoteRow(aboutReply())
         }
         is Action.SendLocation -> {
             Pick(t("Send via"), Slot.MODE)
@@ -146,7 +153,7 @@ fun ActionFields(
                     NoteRow(t("Opens the chat with the Maps link ready; you tap send."))
                 }
             }
-            InputRow(t("Note (optional)"), a.note) { onChange(a.copy(note = it)) }
+            InputRow(t("Note (optional)"), a.note, insert = true) { onChange(a.copy(note = it)) }
         }
         is Action.CapturePhoto -> {
             Pick(t("Camera"), Slot.CAMERA)
@@ -160,11 +167,11 @@ fun ActionFields(
         is Action.TakeScreenshot -> NoteRow(t("Needs the App-trigger accessibility service on."))
         is Action.SetAlarm -> {
             ValueRow(t("Time"), Clock.text(a.hour, a.minute)) { onOpen(Slot.TIME) }
-            InputRow(t("Label (optional)"), a.label) { onChange(a.copy(label = it)) }
+            InputRow(t("Label (optional)"), a.label, insert = true) { onChange(a.copy(label = it)) }
         }
         is Action.StartTimer -> {
             SliderRow(t("Length"), a.seconds, timerLengths, ::duration) { onChange(a.copy(seconds = it)) }
-            InputRow(t("Label (optional)"), a.label) { onChange(a.copy(label = it)) }
+            InputRow(t("Label (optional)"), a.label, insert = true) { onChange(a.copy(label = it)) }
         }
         is Action.If -> ConditionFields(a.condition, missing, ready, onOpen) { onChange(a.copy(condition = it)) }
         is Action.ChooseFromMenu -> {

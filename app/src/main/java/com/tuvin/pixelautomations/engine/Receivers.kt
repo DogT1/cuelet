@@ -6,8 +6,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.tuvin.pixelautomations.actions.Details
 import com.tuvin.pixelautomations.app
 import com.tuvin.pixelautomations.model.Trigger
+import com.tuvin.pixelautomations.model.needsItsStart
 import com.tuvin.pixelautomations.triggers.ArriveLeaveTrigger
 import com.tuvin.pixelautomations.triggers.CommuteTrigger
 import com.tuvin.pixelautomations.triggers.Locations
@@ -73,16 +75,25 @@ class ConfirmReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val id = intent.getLongExtra(EXTRA_ID, 0)
         val why = intent.getStringExtra(EXTRA_WHY) ?: t("Confirmed")
+        val details = Engine.asked.remove(id)
+        if (intent.getBooleanExtra(EXTRA_DISMISSED, false)) return
         Notifications.cancelAsk(ctx, id)
         launchAsync {
             val a = ctx.app.repo.get(id) ?: return@launchAsync
-            Engine.launchRun(ctx, id) { Engine.run(ctx, a, t("%s (confirmed)", why), notify = false, tapped = true) }
+            if (details == null && a.needsItsStart(ctx.app.repo.all())) {
+                val gone = t("Not run: what started it was forgotten, because Android closed Cuelet meanwhile")
+                Engine.logSkip(ctx, a, why, gone)
+                Notifications.ran(ctx, a, gone, failed = true)
+                return@launchAsync
+            }
+            Engine.launchRun(ctx, id) { Engine.run(ctx, a, t("%s (confirmed)", why), notify = false, details = details ?: Details(), tapped = true) }
         }
     }
 
     companion object {
         const val EXTRA_ID = "id"
         const val EXTRA_WHY = "why"
+        const val EXTRA_DISMISSED = "dismissed"
     }
 }
 
@@ -92,14 +103,14 @@ class MenuReceiver : BroadcastReceiver() {
         val token = intent.getIntExtra(EXTRA_TOKEN, -1)
         val option = intent.getIntExtra(EXTRA_OPTION, -1)
         Notifications.cancelMenu(ctx, token)
-        val (a, index) = PendingMenus.take(token) ?: run {
+        val (a, index, details) = PendingMenus.take(token) ?: run {
             Log.w(TAG, "menu tap expired (app was restarted)")
             return
         }
         val menu = a.actions.getOrNull(index) as? com.tuvin.pixelautomations.model.Action.ChooseFromMenu ?: return
         val chosen = menu.options.getOrNull(option) ?: return
         Engine.launchRun(ctx, a.id) {
-            Engine.runFrom(ctx, a, index + 1, t("Chose “%s”", chosen.label), notify = false, prefix = chosen.actions, tapped = true)
+            Engine.runFrom(ctx, a, index + 1, t("Chose “%s”", chosen.label), notify = false, prefix = chosen.actions, details = details, tapped = true)
         }
     }
 

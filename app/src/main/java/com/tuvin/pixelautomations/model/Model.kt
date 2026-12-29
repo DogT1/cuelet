@@ -388,12 +388,17 @@ sealed interface Action {
     data class RecordAudio(val seconds: Int = 10) : Action
 
     /**
-     * Send a text message. [to] is a phone number, or blank to reply to whoever sent the triggering SMS.
+     * Send a text message to the phone number [to].
      * With [includeLocation] a Google Maps link to the current location is appended.
      */
     @Serializable
     @SerialName("send_sms")
     data class SendSms(val to: String = "", val body: String = "", val includeLocation: Boolean = true) : Action
+
+    /** Answer the message that started the run, in its own chat. In a group only with [groups]. */
+    @Serializable
+    @SerialName("reply")
+    data class Reply(val text: String = "", val groups: Boolean = false) : Action
 
     /** iOS "Lock Screen": lock the phone now (uses the accessibility service). */
     @Serializable
@@ -731,10 +736,10 @@ fun short(text: String, most: Int = 40): String {
 
 /** What the action does, e.g. “Set media volume to 50%”, cut into words and values. */
 fun Action.sentence(): Sentence = when (this) {
-    is Action.ShowNotification -> say("Show notification “%s”", value(Slot.TEXT, title))
+    is Action.ShowNotification -> say("Show notification “%s”", value(Slot.TEXT, title.shown()))
     is Action.OpenApp -> say("Open %s", value(Slot.APPS, app.name))
-    is Action.OpenUrl -> say("Open %s", value(Slot.URL, url, blank = url.substringAfter("://").isBlank()))
-    is Action.Webhook -> listOf(Piece(method, Slot.METHOD), Piece(" "), value(Slot.URL, url.substringAfter("://").take(40)))
+    is Action.OpenUrl -> say("Open %s", value(Slot.URL, url.shown(), blank = url.substringAfter("://").isBlank()))
+    is Action.Webhook -> listOf(Piece(method, Slot.METHOD), Piece(" "), value(Slot.URL, url.substringAfter("://").shown().take(40)))
     is Action.HomeAssistant -> say("Home Assistant: %s", value(Slot.SERVICE, service)) +
         if (entityId.isBlank()) emptyList() else say(" on %s", Piece(entityId, Slot.ENTITY))
     is Action.SetVolume -> say("Set %s volume to %d%%", Piece(t(stream.name.lowercase()), Slot.STREAM), Piece("$percent", Slot.LEVEL))
@@ -742,8 +747,8 @@ fun Action.sentence(): Sentence = when (this) {
     is Action.SetDnd -> vary(Slot.MODE, if (on) 0 else 1, listOf("Turn Do Not Disturb on", "Turn Do Not Disturb off"))
     is Action.Flashlight -> say("Flashlight %s", Piece(t(mode.name.lowercase()), Slot.MODE))
     is Action.Brightness -> say("Set brightness to %d%%", Piece("$percent", Slot.LEVEL))
-    is Action.Speak -> say("Speak “%s”", value(Slot.TEXT, short(text)))
-    is Action.CopyToClipboard -> say("Copy “%s”", value(Slot.TEXT, short(text), blank = text.isEmpty()))
+    is Action.Speak -> say("Speak “%s”", value(Slot.TEXT, short(text.shown())))
+    is Action.CopyToClipboard -> say("Copy “%s”", value(Slot.TEXT, short(text.shown()), blank = text.isEmpty()))
     is Action.Wait -> say("Wait %s", Piece(duration(seconds), Slot.LENGTH))
     is Action.Media -> say("Media: %s", Piece(t(command.name.lowercase().replace('_', '/')), Slot.COMMAND))
     is Action.Vibrate -> say("Vibrate")
@@ -761,6 +766,7 @@ fun Action.sentence(): Sentence = when (this) {
     )
     is Action.RecordAudio -> say("Record %s of audio", Piece(duration(seconds), Slot.LENGTH))
     is Action.SendSms -> say("Text %s", value(Slot.PHONE, to))
+    is Action.Reply -> say("Reply “%s”", value(Slot.TEXT, short(text.shown())))
     is Action.LockScreen -> say("Lock the screen")
     is Action.TakeScreenshot -> say("Take a screenshot")
     is Action.SetAlarm -> say("Set alarm for %02d:%02d", Piece(Clock.text(hour, minute), Slot.TIME))

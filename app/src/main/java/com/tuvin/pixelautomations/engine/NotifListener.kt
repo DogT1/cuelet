@@ -3,12 +3,15 @@ package com.tuvin.pixelautomations.engine
 import com.tuvin.pixelautomations.setup.t
 
 import android.app.Notification
+import android.app.Person
 import android.os.Handler
 import android.os.Looper
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import com.tuvin.pixelautomations.BuildConfig
+import com.tuvin.pixelautomations.actions.Details
+import com.tuvin.pixelautomations.actions.Replies
 import com.tuvin.pixelautomations.model.AlarmEvent
 import com.tuvin.pixelautomations.model.Apps
 import com.tuvin.pixelautomations.model.SleepPhase
@@ -20,7 +23,7 @@ import com.tuvin.pixelautomations.triggers.SleepWatcher
 
 /**
  * Reads notifications for the notification-based iOS triggers (Email, Message, Alarm, Sleep, Transaction,
- * Sound Recognition). Only the apps those triggers use are looked at; text is matched in memory and never stored.
+ * Sound Recognition). Only the apps those triggers use are looked at; text stays in memory and is never stored.
  */
 class NotifListener : NotificationListenerService() {
 
@@ -46,14 +49,15 @@ class NotifListener : NotificationListenerService() {
 
         alarms.posted(n, now)?.let(::fireAlarm)
         sleep.posted(n)?.let(::fireSleep)
+        val app = Apps.names[n.pkg] ?: n.pkg
         if (n.pkg in mailApps) {
-            fire(t("Email (%s)", Apps.names[n.pkg] ?: n.pkg)) { t -> t is Trigger.Email && NotificationMatch.email(t, n) }
+            fire(t("Email (%s)", app), Details(n.asEmail(app))) { t -> t is Trigger.Email && NotificationMatch.email(t, n) }
         }
         if (n.pkg in chatApps) {
-            fire(t("Message (%s)", Apps.names[n.pkg] ?: n.pkg)) { t -> t is Trigger.Message && NotificationMatch.message(t, n) }
+            fire(t("Message (%s)", app), Details(n.asMessage(app), Replies.of(sbn, app))) { t -> t is Trigger.Message && NotificationMatch.message(t, n) }
         }
-        if (n.pkg == Apps.WALLET) fire(t("Wallet payment")) { t -> t is Trigger.Transaction && NotificationMatch.transaction(t, n) }
-        if (n.pkg == Apps.SOUND_NOTIFICATIONS) fire(t("Sound recognised")) { t -> t is Trigger.SoundRecognition && NotificationMatch.sound(t, n) }
+        if (n.pkg == Apps.WALLET) fire(t("Wallet payment"), Details(n.asNotice())) { t -> t is Trigger.Transaction && NotificationMatch.transaction(t, n) }
+        if (n.pkg == Apps.SOUND_NOTIFICATIONS) fire(t("Sound recognised"), Details(n.asNotice())) { t -> t is Trigger.SoundRecognition && NotificationMatch.sound(t, n) }
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
@@ -78,9 +82,9 @@ class NotifListener : NotificationListenerService() {
     private fun fireSleep(p: SleepPhase) =
         fire(t(if (p == SleepPhase.BEDTIME) "Bedtime began" else "Woke up")) { t -> t is Trigger.Sleep && t.phase == p }
 
-    private fun fire(why: String, matches: (Trigger) -> Boolean) {
+    private fun fire(why: String, details: Details = Details(), matches: (Trigger) -> Boolean) {
         val ctx = applicationContext
-        Engine.scope.launchCatching { Engine.onEvent(ctx, why) { a -> matches(a.trigger) } }
+        Engine.scope.launchCatching { Engine.onEvent(ctx, why, details) { a -> matches(a.trigger) } }
     }
 
     /** Debug builds: log channel/category/flags (never text) to calibrate [com.tuvin.pixelautomations.triggers.PixelSignals]. */
@@ -99,6 +103,8 @@ class NotifListener : NotificationListenerService() {
             val e = sbn.notification.extras
             val messages = e.getParcelableArray(Notification.EXTRA_MESSAGES, android.os.Parcelable::class.java)
             val last = messages?.lastOrNull() as? android.os.Bundle
+            val from = last?.getParcelable("sender_person", Person::class.java)
+            val me = e.getParcelable(Notification.EXTRA_MESSAGING_PERSON, Person::class.java)
             return NotifInfo(
                 key = sbn.key,
                 pkg = sbn.packageName,
@@ -108,6 +114,9 @@ class NotifListener : NotificationListenerService() {
                 text = (last?.getCharSequence("text") ?: e.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty(),
                 bigText = e.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty(),
                 sender = last?.getCharSequence("sender")?.toString(),
+                // Android's rule for these notifications: no sender means the user.
+                own = last != null && if (from == null) last.getCharSequence("sender") == null
+                else me != null && from.key == me.key && from.name?.toString() == me.name?.toString(),
                 ongoing = sbn.isOngoing,
                 groupSummary = sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0,
             )

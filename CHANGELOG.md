@@ -3,6 +3,31 @@
 Notable changes per release. **Before tagging a new version, add a `## vX.Y.Z` section here** — the release
 workflow pulls the matching section into the GitHub Release notes, so every version ships with its fixes listed.
 
+## v0.4.0
+
+### Added
+- **Insert: what started it, in your own texts.** In a step's text, tap **Insert** and choose a detail. It stands there as
+  a coloured word, and the run fills it in: "**Sender** wrote: **Message**". A message gives its sender, text and app; a mail
+  its sender, subject and app; a Wallet payment or a recognised sound the text of its notification; and an app, place,
+  Wi-Fi network, Bluetooth device, NFC tag or workout its name. The time, the date, the battery level and what started
+  the run are always there. It works in notifications, spoken text, text messages, the clipboard, web addresses and
+  requests, Home Assistant data, the note of Send Location, and the names of alarms and timers. Phone numbers stay as you
+  typed them, so nobody who writes to you can decide who gets a text.
+- **Reply**, a new step for the Message trigger. It answers in the same chat, through the message's own notification, as if
+  you had typed it there. So that two phones can't answer each other forever, a chat gets at most one reply in 5 minutes. Groups are
+  only answered if you switch that on. It is tested with a stand-in for WhatsApp, not with the real apps yet.
+- Both are in the new design and in Classic, in English and Hebrew.
+
+### Changed
+- What a message says is now kept in memory while a run that it started goes on, or until you answer or swipe away the question
+  that comes first. Before, it was dropped as soon as it was compared. It is still never saved, and never in the run log. If
+  Android closed Cuelet before you tapped Run, such an automation doesn't run, and says why.
+- With **Run**, there is no message. The steps then use the name of the detail, such as "[Message]", and Reply sends nothing.
+
+### Fixed
+- The Message trigger no longer starts from a message that you wrote yourself, which chat apps show in the same
+  notification.
+
 ## v0.3.0
 
 The first release since v0.1.2. It also has everything listed under [v0.2.0](https://github.com/DogT1/cuelet/blob/main/CHANGELOG.md#v020),

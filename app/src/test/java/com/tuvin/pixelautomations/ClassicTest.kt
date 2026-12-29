@@ -38,6 +38,7 @@ import com.tuvin.pixelautomations.model.Apps
 import com.tuvin.pixelautomations.model.Automation
 import com.tuvin.pixelautomations.model.BtDevice
 import com.tuvin.pixelautomations.model.Condition
+import com.tuvin.pixelautomations.model.Detail
 import com.tuvin.pixelautomations.model.MenuOption
 import com.tuvin.pixelautomations.model.Place
 import com.tuvin.pixelautomations.model.RunMode
@@ -838,4 +839,32 @@ class ClassicTest : Touches() {
         pass(400)
         assertTrue(shows("Allow Nearby devices to pick a device. Until then, any device counts."), "${read()}")
     }
+
+    /** Both designs have it. The next letter goes behind what was inserted, and a letter deleted from its name takes all of it. */
+    private fun insertsADetail(classic: Boolean) {
+        start(classic = classic)
+        model.new(Trigger.Message())
+        model.editing!!.run { unfold(add(listOf(0), Action.Speak("From "))) }
+        pass(1_000)
+        fun text() = (draft.actions.single() as Action.Speak).text
+        val field = nodes().first { SemanticsActions.SetText in it.config && it.config.getOrNull(SemanticsProperties.EditableText)?.text == "From " }
+        field.config[SemanticsActions.RequestFocus].action!!()
+        pass(200)
+        tap("Insert into Text to speak")
+        assertTrue(shows("Sender") && shows("Message") && shows("Battery Level") && !shows("Network"), "${read()}")
+        tap("Sender")
+        assertEquals("From ${Detail.SENDER.mark}", text())
+        val keyboard = assertNotNull(front.onCreateInputConnection(EditorInfo()), "the field has the focus")
+        keyboard.commitText("!", 1)
+        pass(200)
+        assertEquals("From ${Detail.SENDER.mark}!", text())
+        repeat(2) {
+            keyboard.deleteSurroundingText(1, 0)
+            pass(200)
+        }
+        assertEquals("From ", text())
+    }
+
+    @Test fun aDetailIsInsertedInTheClassicDesign() = insertsADetail(classic = true)
+    @Test fun aDetailIsInsertedInTheNewDesign() = insertsADetail(classic = false)
 }

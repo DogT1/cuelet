@@ -129,7 +129,7 @@ class DraftTest {
         val asks = actionCatalog().flatMap { g -> g.entries.map { it.name to it.make() } }.filter { (_, step) -> !step.isComplete() }.map { it.first }
         assertEquals(
             listOf(
-                "Show Notification", "Speak Text", "Send SMS", "Open App", "Open URL", "Copy to Clipboard", "Force-stop App", "Send Location",
+                "Show Notification", "Speak Text", "Send SMS", "Reply", "Open App", "Open URL", "Copy to Clipboard", "Force-stop App", "Send Location",
                 "Run Shortcut", "Home Assistant", "Get Contents of URL",
             ),
             asks,

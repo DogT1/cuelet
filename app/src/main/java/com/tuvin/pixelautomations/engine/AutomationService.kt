@@ -22,7 +22,9 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.car.app.connection.CarConnection
 import androidx.lifecycle.Observer
+import com.tuvin.pixelautomations.actions.Details
 import com.tuvin.pixelautomations.model.Automation
+import com.tuvin.pixelautomations.model.Detail
 import com.tuvin.pixelautomations.model.Trigger
 import com.tuvin.pixelautomations.triggers.AirplaneModeTrigger
 import com.tuvin.pixelautomations.triggers.AndroidAutoTrigger
@@ -97,9 +99,9 @@ class AutomationService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     /** Fires every enabled automation whose trigger passes [matches]. */
-    private fun fire(why: String, matches: (Trigger) -> Boolean) {
+    private fun fire(why: String, details: Details = Details(), matches: (Trigger) -> Boolean) {
         val ctx = applicationContext
-        Engine.scope.launchCatching { Engine.onEvent(ctx, why) { a: Automation -> matches(a.trigger) } }
+        Engine.scope.launchCatching { Engine.onEvent(ctx, why, details) { a: Automation -> matches(a.trigger) } }
     }
 
     /**
@@ -171,7 +173,7 @@ class AutomationService : Service() {
         val device = i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java) ?: return@listen
         val connected = i.action == BluetoothDevice.ACTION_ACL_CONNECTED
         val name = runCatching { device.name }.getOrNull() ?: device.address
-        fire(t(if (connected) "%s connected" else "%s disconnected", name)) { t ->
+        fire(t(if (connected) "%s connected" else "%s disconnected", name), Details(mapOf(Detail.DEVICE to name))) { t ->
             t is Trigger.Bluetooth && BluetoothTrigger.matches(t, device.address, connected)
         }
     }
@@ -208,7 +210,7 @@ class AutomationService : Service() {
 
     private fun fireWifi(e: WifiTrigger.Event) {
         val name = e.ssid ?: t("Wi-Fi")
-        fire(t(if (e is WifiTrigger.Event.Joined) "Joined %s" else "Disconnected from %s", name)) { t ->
+        fire(t(if (e is WifiTrigger.Event.Joined) "Joined %s" else "Disconnected from %s", name), Details(mapOf(Detail.NETWORK to name))) { t ->
             t is Trigger.WiFi && WifiTrigger.matches(t, e)
         }
     }

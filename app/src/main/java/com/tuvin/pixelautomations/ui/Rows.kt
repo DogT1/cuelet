@@ -64,6 +64,7 @@ import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -73,6 +74,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.tuvin.pixelautomations.model.Detail
 import com.tuvin.pixelautomations.setup.apart
 import com.tuvin.pixelautomations.setup.dayLetter
 import com.tuvin.pixelautomations.setup.dayName
@@ -325,14 +327,16 @@ fun SymbolButton(
 
 /**
  * A field for text with its name above it. [hint] stands in it while it is empty. [problem]: what is wrong or missing.
- * [ready]: when it is given, and whenever it is another one than before, the keyboard opens for this field.
+ * [ready]: when it is given, and whenever it is another one than before, the keyboard opens for this field. [insert]: details of
+ * what started the run can be inserted.
  */
 @Composable
 fun InputRow(
     label: String, value: String, modifier: Modifier = Modifier, hint: String = "", oneLine: Boolean = true,
     keyboard: KeyboardType = KeyboardType.Text, secret: Boolean = false, problem: String? = null, ready: Any? = null,
-    onChange: (String) -> Unit,
+    insert: Boolean = false, onChange: (String) -> Unit,
 ) {
+    val cursor = remember { arrayOf(TextRange(value.length)) }
     val colors = MaterialTheme.colorScheme
     val focus = LocalFocusManager.current
     // Addresses and codes are typed as they are, without a capital letter or a correction.
@@ -345,10 +349,13 @@ fun InputRow(
             capitalization = if (prose) KeyboardCapitalization.Sentences else KeyboardCapitalization.None,
             imeAction = if (oneLine) ImeAction.Done else ImeAction.Default,
         ),
-        KeyboardActions(onDone = { focus.clearFocus() }), oneLine, hidden = secret,
+        KeyboardActions(onDone = { focus.clearFocus() }), oneLine, hidden = secret, onCursor = if (insert) { it -> cursor[0] = it } else null,
     ) { text ->
         Column(Modifier.heightIn(min = 58.dp).padding(horizontal = side, vertical = 8.dp), Arrangement.spacedBy(1.dp)) {
-            Text(label, style = MaterialTheme.typography.bodySmall, color = if (problem == null) colors.onSurfaceVariant else colors.error)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = if (problem == null) colors.onSurfaceVariant else colors.error)
+                if (insert) InsertButton(label) { onChange(value.with(it, cursor[0])) }
+            }
             Box {
                 if (value.isEmpty()) Text(hint, color = colors.onSurfaceVariant)
                 text()
@@ -356,6 +363,19 @@ fun InputRow(
             if (problem != null) Text(problem, style = MaterialTheme.typography.bodySmall, color = colors.error)
         }
     }
+}
+
+/** Offers the details that can be inserted into the field [into]. */
+@Composable
+private fun InsertButton(into: String, onPick: (Detail) -> Unit) = Box {
+    var open by remember { mutableStateOf(false) }
+    Text(
+        t("Insert"),
+        Modifier.clip(MaterialTheme.shapes.small).clickable(role = Role.Button) { open = true }.semantics { contentDescription = t("Insert into %s", into) }
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+    )
+    Menu(open, onClose = { open = false }, LocalDetails.current.map { group -> group.map { MenuItem(t(it.label)) { onPick(it) } } })
 }
 
 /** Several short texts in one field, separated by commas. */

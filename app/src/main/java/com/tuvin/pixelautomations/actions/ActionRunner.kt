@@ -30,6 +30,7 @@ import com.tuvin.pixelautomations.app
 import com.tuvin.pixelautomations.engine.Notifications
 import com.tuvin.pixelautomations.engine.TAG
 import com.tuvin.pixelautomations.model.Action
+import com.tuvin.pixelautomations.model.Detail
 import com.tuvin.pixelautomations.model.MediaCommand
 import com.tuvin.pixelautomations.model.Radio
 import com.tuvin.pixelautomations.model.RingerMode
@@ -38,12 +39,16 @@ import com.tuvin.pixelautomations.model.SendVia
 import com.tuvin.pixelautomations.model.Toggle
 import com.tuvin.pixelautomations.model.VolumeStream
 import com.tuvin.pixelautomations.model.label
+import com.tuvin.pixelautomations.model.shown
+import com.tuvin.pixelautomations.model.texts
 import com.tuvin.pixelautomations.setup.Connections
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
+import java.net.MalformedURLException
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.roundToInt
@@ -52,6 +57,9 @@ import kotlin.math.roundToInt
 class RunReport {
     val notes = mutableListOf<String>()
     val failures = mutableListOf<String>()
+
+    /** The texts of the step that runs hold details of what started it. */
+    var inserted = false
 }
 
 /** Why something failed, for the log. */
@@ -63,15 +71,26 @@ object ActionRunner {
     const val MAX_DEPTH = 5
 
     /**
-     * [sender] is the phone number that triggered an SMS, for a "Send SMS" action that replies to it. What the action
-     * did goes into [report].
+     * [details]: what started the run, for the step's texts. What the action did goes into [report].
      */
-    suspend fun run(ctx: Context, action: Action, report: RunReport, depth: Int = 0, sender: String? = null) {
+    suspend fun run(ctx: Context, action: Action, report: RunReport, depth: Int = 0, details: Details = Details()) {
         currentCoroutineContext().ensureActive() // a run that was stopped starts no other step
-        step(ctx, action, report, depth, sender)
+        val filled = action.texts { text, into -> details.fill(ctx, text, into) }
+        report.inserted = filled != action
+        try {
+            step(ctx, filled, action, report, depth, details)
+        } catch (e: Exception) {
+            throw report.safe(e)
+        }
     }
 
-    private suspend fun step(ctx: Context, action: Action, report: RunReport, depth: Int, sender: String?): Unit = when (action) {
+    /** Android quotes what it couldn't open or read. What someone wrote may not get into the run log that way. */
+    private fun RunReport.safe(e: Exception): Exception =
+        if (!inserted || e is IllegalStateException || e is IOException && e !is MalformedURLException) e
+        else IllegalStateException(t("This step didn't work with the inserted details"))
+
+    /** [written]: the [action] as it stands in the editor, for what is said about it. */
+    private suspend fun step(ctx: Context, action: Action, written: Action, report: RunReport, depth: Int, details: Details): Unit = when (action) {
         is Action.ShowNotification -> attempt(report) { ShowNotificationAction.run(ctx, action) }
         is Action.OpenApp -> {
             val intent = ctx.packageManager.getLaunchIntentForPackage(action.app.pkg)
@@ -81,12 +100,12 @@ object ActionRunner {
         is Action.OpenUrl -> {
             // Browsers only know “https”, but a QR code may say “HTTPS”. How other apps want theirs is up to them.
             val address = Uri.parse(action.url).let { if (it.scheme?.lowercase() in setOf("http", "https")) it.normalizeScheme() else it }
-            startFromBackground(ctx, Intent(Intent.ACTION_VIEW, address), action.url, report)
+            startFromBackground(ctx, Intent(Intent.ACTION_VIEW, address), (written as Action.OpenUrl).url.shown(), report)
         }
         is Action.Webhook -> {
             check(action.url.startsWith("http", ignoreCase = true)) { t("Type a web address") }
             val r = Http.request(action.url, action.method, Http.parseHeaders(action.headers), action.body.ifBlank { null })
-            check(r.ok) { "${action.method} ${action.url} → HTTP ${r.code}" }
+            check(r.ok) { "${action.method} ${(written as Action.Webhook).url.shown()} → HTTP ${r.code}" }
         }
         is Action.HomeAssistant -> {
             val c = Connections(ctx)
@@ -156,7 +175,7 @@ object ActionRunner {
             check(depth < MAX_DEPTH) { t("Stopped: shortcuts run each other more than %d deep", MAX_DEPTH) }
             val other = ctx.app.repo.get(action.automationId)
                 ?: error(if (action.name.isBlank()) t("Choose a shortcut") else t("“%s” no longer exists", action.name))
-            other.actions.forEach { run(ctx, it, report, depth + 1, sender) }
+            other.actions.forEach { run(ctx, it, report, depth + 1, details) }
         }
         is Action.SetRadio -> {
             val on = when (action.mode) {
@@ -178,7 +197,7 @@ object ActionRunner {
             val loc = Locations.current(ctx) ?: error(t("Couldn't get a location. Check that Location is on and allowed."))
             val maps = "https://maps.google.com/?q=${loc.latitude},${loc.longitude}"
             val text = if (action.note.isBlank()) maps else "${action.note}\n$maps"
-            val number = action.to.ifBlank { sender }
+            val number = action.to.ifBlank { null }
             // The service in Accessibility presses Send, but only if it is on.
             val byHand = action.mode != SendMode.AUTO || !Permissions.granted(ctx, Permissions.ACCESSIBILITY)
             when (action.via) {
@@ -224,7 +243,7 @@ object ActionRunner {
             startFromBackground(ctx, intent, t("the Clock app"), report)
         }
         is Action.SendSms -> attempt(report) {
-            val to = action.to.ifBlank { sender } ?: error(t("No one to text; set a number"))
+            val to = action.to.ifBlank { error(t("No one to text; set a number")) }
             val loc = if (action.includeLocation) Locations.current(ctx) else null
             val body = buildString {
                 append(action.body)
@@ -239,9 +258,17 @@ object ActionRunner {
             Sms.send(ctx, to, body)
             report.notes += t(if (action.includeLocation && loc == null) "Text sent without your location" else "Text sent")
         }
+        is Action.Reply -> attempt(report) {
+            check(action.text.isNotBlank()) { t("The message is empty") }
+            report.notes += when {
+                details.reply != null -> Replies.send(ctx, details.reply, action.text, action.groups)
+                Detail.MESSAGE in details -> error(t("Not replied: this message's notification has no reply button"))
+                else -> t("Nothing to reply to: no message started this")
+            }
+        }
         is Action.If -> {
             val branch = if (Conditions.holds(action.condition, Conditions.read(ctx, action.condition))) action.then else action.otherwise
-            branch.forEach { run(ctx, it, report, depth, sender) }
+            branch.forEach { run(ctx, it, report, depth, details) }
         }
         // The engine handles menus at the top level; nested ones can't wait for a tap.
         is Action.ChooseFromMenu -> error(t("Choose from Menu only works directly in the shortcut you start, not inside If or another shortcut"))
@@ -267,8 +294,9 @@ object ActionRunner {
             step()
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive() // being stopped is no failure
-            Log.w(TAG, "step failed, going on", e)
-            report.failures += e.reason
+            val said = report.safe(e)
+            Log.w(TAG, "step failed, going on", said)
+            report.failures += said.reason
         }
     }
 

@@ -4,11 +4,15 @@ import com.tuvin.pixelautomations.model.Action
 import com.tuvin.pixelautomations.model.Automation
 import com.tuvin.pixelautomations.model.AutomationJson
 import com.tuvin.pixelautomations.model.Condition
+import com.tuvin.pixelautomations.model.Detail
 import com.tuvin.pixelautomations.model.RunMode
 import com.tuvin.pixelautomations.model.SendVia
 import com.tuvin.pixelautomations.model.Slot
 import com.tuvin.pixelautomations.model.Trigger
+import com.tuvin.pixelautomations.model.endOfHost
+import com.tuvin.pixelautomations.model.everyStep
 import com.tuvin.pixelautomations.model.flatten
+import com.tuvin.pixelautomations.model.tells
 import com.tuvin.pixelautomations.model.titleFor
 import com.tuvin.pixelautomations.setup.bare
 import com.tuvin.pixelautomations.setup.t
@@ -141,6 +145,21 @@ fun List<Action>.move(at: Path, by: Int): Pair<List<Action>, Path>? {
     return rest.insert(to, step) to to
 }
 
+// ---- Details for the steps' texts ----
+
+/**
+ * What the steps' texts can hold: what the trigger tells, and what is known in every run. One without a trigger may be run by
+ * [others], and then it gets what theirs tell.
+ */
+fun Draft.details(others: List<Automation>): List<List<Detail>> {
+    val from = if (trigger != null) listOf(trigger) else others.filter { other ->
+        val runs = mutableSetOf<Long>()
+        everyStep(other.actions, others, runs)
+        id != 0L && id in runs
+    }.map { it.trigger }
+    return listOf(from.flatMap { it.tells() }.distinct(), Detail.entries.filter { it.always }).filter { it.isNotEmpty() }
+}
+
 // ---- What is still missing ----
 
 /** Something an automation can't do without. [at]: the step, or the empty path for the trigger. [slot]: the value. */
@@ -203,16 +222,25 @@ private fun Condition.missing(): List<Pair<Slot, String>> = buildList {
     }
 }
 
+private fun ownHost(url: String) = Detail.marks !in url.take(endOfHost(url))
+
 /** What this step itself lacks; the steps in its branches are asked one by one. */
 fun Action.missing(): List<Pair<Slot, String>> = buildList {
     when (val a = this@missing) {
         is Action.ShowNotification -> need(a.title.isNotBlank(), Slot.TEXT, t("Type a title"))
         is Action.OpenApp -> need(a.app.pkg.isNotBlank(), Slot.APPS, t("Choose an app"))
         is Action.ForceStop -> need(a.app.pkg.isNotBlank(), Slot.APPS, t("Choose an app"))
-        is Action.OpenUrl -> need(a.url.contains("://") && a.url.substringAfter("://").isNotBlank(), Slot.URL, t("Type a web address"))
-        is Action.Webhook -> need(a.url.startsWith("http", ignoreCase = true) && a.url.substringAfter("://", "").isNotBlank(), Slot.URL, t("Type a web address"))
+        is Action.OpenUrl -> {
+            need(a.url.contains("://") && a.url.substringAfter("://").isNotBlank(), Slot.URL, t("Type a web address"))
+            need(ownHost(a.url), Slot.URL, t("Details can only be in the part after the site's name"))
+        }
+        is Action.Webhook -> {
+            need(a.url.startsWith("http", ignoreCase = true) && a.url.substringAfter("://", "").isNotBlank(), Slot.URL, t("Type a web address"))
+            need(ownHost(a.url), Slot.URL, t("Details can only be in the part after the site's name"))
+        }
         is Action.HomeAssistant -> need(a.service.contains('.'), Slot.SERVICE, t("Type a service, such as light.turn_on"))
         is Action.Speak -> need(a.text.isNotBlank(), Slot.TEXT, t("Type what to say"))
+        is Action.Reply -> need(a.text.isNotBlank(), Slot.TEXT, t("Type a text"))
         is Action.CopyToClipboard -> need(a.text.isNotEmpty(), Slot.TEXT, t("Type a text"))
         is Action.RunAutomation -> need(a.automationId != 0L, Slot.AUTOMATION, t("Choose a shortcut"))
         is Action.If -> addAll(a.condition.missing())

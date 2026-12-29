@@ -37,6 +37,7 @@ import com.tuvin.pixelautomations.model.Slot
 import com.tuvin.pixelautomations.model.duration
 import com.tuvin.pixelautomations.setup.I18n
 import com.tuvin.pixelautomations.setup.apart
+import com.tuvin.pixelautomations.editor.aboutReply
 import com.tuvin.pixelautomations.setup.t
 import kotlin.reflect.KClass
 
@@ -48,28 +49,28 @@ fun ActionFields(a: Action, others: List<Automation>, onChange: (Action) -> Unit
 
     when (a) {
         is Action.ShowNotification -> {
-            Field(t("Title"), a.title) { onChange(a.copy(title = it)) }
-            Field(t("Text (optional)"), a.body, oneLine = false) { onChange(a.copy(body = it)) }
+            Field(t("Title"), a.title, insert = true) { onChange(a.copy(title = it)) }
+            Field(t("Text (optional)"), a.body, oneLine = false, insert = true) { onChange(a.copy(body = it)) }
         }
-        is Action.Speak -> Field(t("Text to speak"), a.text, oneLine = false) { onChange(a.copy(text = it)) }
+        is Action.Speak -> Field(t("Text to speak"), a.text, oneLine = false, insert = true) { onChange(a.copy(text = it)) }
         is Action.Vibrate -> Small(t("Vibrates for half a second."))
         is Action.OpenApp -> OneApp(a.app) { onChange(a.copy(app = it)) }
         is Action.ForceStop -> {
             OneApp(a.app) { onChange(a.copy(app = it)) }
             Small(t("With Shizuku running this happens by itself. Without it, the app's page opens and you tap Force stop."))
         }
-        is Action.OpenUrl -> Field(t("Web address"), a.url, keyboard = KeyboardType.Uri) { onChange(a.copy(url = address(it))) }
-        is Action.CopyToClipboard -> Field(t("Text"), a.text, oneLine = false) { onChange(a.copy(text = it)) }
+        is Action.OpenUrl -> Field(t("Web address"), a.url, keyboard = KeyboardType.Uri, insert = true) { onChange(a.copy(url = address(it))) }
+        is Action.CopyToClipboard -> Field(t("Text"), a.text, oneLine = false, insert = true) { onChange(a.copy(text = it)) }
         is Action.Webhook -> {
             Pick(Slot.METHOD)
-            Field(t("Web address"), a.url, keyboard = KeyboardType.Uri) { onChange(a.copy(url = address(it))) }
+            Field(t("Web address"), a.url, keyboard = KeyboardType.Uri, insert = true) { onChange(a.copy(url = address(it))) }
             Field(t("Headers"), a.headers, hint = t("One “Name: value” on each line"), oneLine = false, keyboard = KeyboardType.Email) { onChange(a.copy(headers = it)) }
-            if (a.method != "GET") Field(t("Body (JSON)"), a.body, oneLine = false, keyboard = KeyboardType.Email) { onChange(a.copy(body = it)) }
+            if (a.method != "GET") Field(t("Body (JSON)"), a.body, oneLine = false, keyboard = KeyboardType.Email, insert = true) { onChange(a.copy(body = it)) }
         }
         is Action.HomeAssistant -> {
             Field(t("Service"), a.service, hint = "light.turn_on", keyboard = KeyboardType.Ascii) { onChange(a.copy(service = it.trim())) }
             Field(t("Entity"), a.entityId, hint = "light.living_room", keyboard = KeyboardType.Ascii) { onChange(a.copy(entityId = it.trim())) }
-            Field(t("Extra data JSON (optional)"), a.extraJson, hint = "{\"brightness_pct\": 40}", oneLine = false, keyboard = KeyboardType.Email) { onChange(a.copy(extraJson = it)) }
+            Field(t("Extra data JSON (optional)"), a.extraJson, hint = "{\"brightness_pct\": 40}", oneLine = false, keyboard = KeyboardType.Email, insert = true) { onChange(a.copy(extraJson = it)) }
         }
         is Action.SetVolume -> {
             Pick(Slot.STREAM)
@@ -90,9 +91,14 @@ fun ActionFields(a: Action, others: List<Automation>, onChange: (Action) -> Unit
         is Action.SendSms -> {
             Field(t("Phone number"), a.to, keyboard = KeyboardType.Phone) { onChange(a.copy(to = it)) }
             ContactButton(t("Pick a contact")) { number, _ -> onChange(a.copy(to = number)) }
-            Field(if (a.includeLocation) t("Message (optional)") else t("Message"), a.body, oneLine = false) { onChange(a.copy(body = it)) }
+            Field(if (a.includeLocation) t("Message (optional)") else t("Message"), a.body, oneLine = false, insert = true) { onChange(a.copy(body = it)) }
             Check(t("Append my location (Maps link)"), a.includeLocation) { onChange(a.copy(includeLocation = it)) }
             Small(t("Texts silently, no unlock. SMS is text only — use Capture Photo for photos."))
+        }
+        is Action.Reply -> {
+            Field(t("Message"), a.text, oneLine = false, insert = true) { onChange(a.copy(text = it)) }
+            Check(t("Also in groups"), a.groups) { onChange(a.copy(groups = it)) }
+            Small(aboutReply())
         }
         is Action.SendLocation -> {
             Label(t("Send via"))
@@ -114,7 +120,7 @@ fun ActionFields(a: Action, others: List<Automation>, onChange: (Action) -> Unit
                     Small(t("Opens the chat with the Maps link ready; you tap send."))
                 }
             }
-            Field(t("Note (optional)"), a.note) { onChange(a.copy(note = it)) }
+            Field(t("Note (optional)"), a.note, insert = true) { onChange(a.copy(note = it)) }
         }
         is Action.CapturePhoto -> {
             Check(t("Front camera"), a.front) { onChange(a.copy(front = it)) }
@@ -129,11 +135,11 @@ fun ActionFields(a: Action, others: List<Automation>, onChange: (Action) -> Unit
         is Action.TakeScreenshot -> Small(t("Needs the App-trigger accessibility service on."))
         is Action.SetAlarm -> {
             TimeField(t("Time"), a.hour * 60 + a.minute) { onChange(a.copy(hour = it / 60, minute = it % 60)) }
-            Field(t("Label (optional)"), a.label) { onChange(a.copy(label = it)) }
+            Field(t("Label (optional)"), a.label, insert = true) { onChange(a.copy(label = it)) }
         }
         is Action.StartTimer -> {
             Amount(t("Length"), a.seconds, timerLengths, ::duration) { onChange(a.copy(seconds = it)) }
-            Field(t("Label (optional)"), a.label) { onChange(a.copy(label = it)) }
+            Field(t("Label (optional)"), a.label, insert = true) { onChange(a.copy(label = it)) }
         }
         is Action.SetRadio -> {
             Pick(Slot.RADIO)

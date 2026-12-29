@@ -5,6 +5,7 @@ import androidx.compose.material.icons.automirrored.rounded.CallSplit
 import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
 import androidx.compose.material.icons.automirrored.rounded.Launch
+import androidx.compose.material.icons.automirrored.rounded.Reply
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AirplanemodeActive
 import androidx.compose.material.icons.rounded.Alarm
@@ -298,6 +299,7 @@ fun actionCatalog(): List<EntryGroup<Action>> = listOf(
         add(t("Vibrate"), t("A short buzz"), Icons.Rounded.Vibration) { Action.Vibrate() }
         // A text that carries your location is asked for, not a given.
         add(t("Send SMS"), t("A text to a number, sent by itself"), Icons.Rounded.Sms) { Action.SendSms(includeLocation = false) }
+        add(t("Reply"), t("Answers the message that started it"), Icons.AutoMirrored.Rounded.Reply) { Action.Reply() }
     },
     group(t("Apps & web"), Hue.INDIGO, Icons.Rounded.Apps) {
         add(t("Open App"), t("Brings an app to the front"), Icons.AutoMirrored.Rounded.Launch) { Action.OpenApp(AppRef("", "")) }
@@ -402,7 +404,8 @@ fun suggestions(draft: Draft, all: List<EntryGroup<Action>>): List<Entry<Action>
         is Trigger.AndroidAuto, is Trigger.Bluetooth -> listOf("Media", "Set Volume", "Open App")
         is Trigger.WiFi, is Trigger.AirplaneMode -> listOf("Set Ringer", "Set Bluetooth", "Show Notification")
         is Trigger.Charger, is Trigger.BatteryLevel, is Trigger.LowPowerMode -> listOf("Show Notification", "Brightness", "Speak Text")
-        is Trigger.Email, is Trigger.Message, is Trigger.Transaction -> listOf("Speak Text", "Show Notification", "Vibrate")
+        is Trigger.Message -> listOf("Speak Text", "Reply", "Show Notification")
+        is Trigger.Email, is Trigger.Transaction -> listOf("Speak Text", "Show Notification", "Vibrate")
         is Trigger.App -> listOf("Brightness", "Do Not Disturb", "Set Volume")
         is Trigger.Workout -> listOf("Media", "Do Not Disturb", "Set Volume")
         is Trigger.SoundRecognition -> listOf("Show Notification", "Flashlight", "Vibrate")

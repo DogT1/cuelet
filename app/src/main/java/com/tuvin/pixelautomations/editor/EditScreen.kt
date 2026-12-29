@@ -46,6 +46,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -92,6 +93,7 @@ import com.tuvin.pixelautomations.ui.Grip
 import com.tuvin.pixelautomations.ui.Group
 import com.tuvin.pixelautomations.ui.Hairline
 import com.tuvin.pixelautomations.ui.LateTaps
+import com.tuvin.pixelautomations.ui.LocalDetails
 import com.tuvin.pixelautomations.ui.Menu
 import com.tuvin.pixelautomations.ui.MenuItem
 import com.tuvin.pixelautomations.ui.PlainField
@@ -216,7 +218,8 @@ fun EditScreen(editing: Editing, others: List<Automation>, refresh: Int, run: Ru
         var gliding by remember(order) { mutableStateOf(true) }
         LaunchedEffect(order) { delay(450); gliding = false }
         val beside = margins()
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, contentPadding = PaddingValues(beside, 10.dp, beside, 28.dp)) {
+        val details = remember(draft, others) { draft.details(others) }
+        CompositionLocalProvider(LocalDetails provides details) { LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, contentPadding = PaddingValues(beside, 10.dp, beside, 28.dp)) {
             if (setup.isNotEmpty()) {
                 item(key = "setup") { Box(Modifier.padding(bottom = 16.dp)) { SetupCard(setup, events.onConnections) { answers++ } } }
             }
@@ -247,7 +250,7 @@ fun EditScreen(editing: Editing, others: List<Automation>, refresh: Int, run: Ru
                     editing.add(listOf(draft.actions.size), it)
                 }
             }
-        }
+        } }
         if (!WindowInsets.isImeVisible) {
             if (lesson != null) Hint(lesson, run == RunState.RUNNING, events.onHintClosed, Modifier.padding(start = beside, end = beside, top = 8.dp, bottom = 10.dp))
             Panel(

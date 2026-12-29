@@ -15,7 +15,9 @@ import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.tuvin.pixelautomations.actions.AutoSend
+import com.tuvin.pixelautomations.actions.Details
 import com.tuvin.pixelautomations.actions.Messaging
+import com.tuvin.pixelautomations.model.Detail
 import com.tuvin.pixelautomations.model.Trigger
 import com.tuvin.pixelautomations.triggers.AppTracker
 import com.tuvin.pixelautomations.triggers.AppTrigger
@@ -59,7 +61,7 @@ class AppWatchService : AccessibilityService() {
             val ctx = applicationContext
             val name = appName(ctx, e.pkg)
             Engine.scope.launchCatching {
-                Engine.onEvent(ctx, t(if (opened) "Opened %s" else "Closed %s", name)) { a ->
+                Engine.onEvent(ctx, t(if (opened) "Opened %s" else "Closed %s", name), Details(mapOf(Detail.APP to name))) { a ->
                     val t = a.trigger
                     t is Trigger.App && AppTrigger.matches(t, e)
                 }

@@ -10,13 +10,16 @@ import android.os.PowerManager
 import android.util.Log
 import com.tuvin.pixelautomations.actions.ActionRunner
 import com.tuvin.pixelautomations.actions.CaptureService
+import com.tuvin.pixelautomations.actions.Details
 import com.tuvin.pixelautomations.actions.RunReport
 import com.tuvin.pixelautomations.actions.reason
 import com.tuvin.pixelautomations.app
 import com.tuvin.pixelautomations.model.Action
 import com.tuvin.pixelautomations.model.Automation
+import com.tuvin.pixelautomations.model.Detail
 import com.tuvin.pixelautomations.model.RunLogRow
 import com.tuvin.pixelautomations.model.RunMode
+import com.tuvin.pixelautomations.model.known
 import com.tuvin.pixelautomations.setup.Permissions
 import com.tuvin.pixelautomations.triggers.ArriveLeaveTrigger
 import com.tuvin.pixelautomations.triggers.NfcTrigger
@@ -34,6 +37,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 
 const val TAG = "PixelAutomations"
 
@@ -59,30 +63,32 @@ object Engine {
     /** A trigger fired for one known automation (e.g. its alarm). */
     suspend fun onTriggered(ctx: Context, id: Long, why: String) {
         val a = ctx.app.repo.get(id) ?: return
-        if (a.enabled) fire(ctx, a, why)
+        if (a.enabled) fire(ctx, a, why, Details())
     }
 
-    /**
-     * A system event happened; fire every enabled automation whose trigger [matches] it. [sender] carries the
-     * phone number that triggered an SMS, so a "Send SMS" action can reply to it.
-     */
-    suspend fun onEvent(ctx: Context, why: String, sender: String? = null, matches: (Automation) -> Boolean) {
-        ctx.app.repo.all().filter { it.enabled && matches(it) }.forEach { fire(ctx, it, why, sender) }
+    /** A system event happened; fire every enabled automation whose trigger [matches] it. [details]: what its steps may use of it. */
+    suspend fun onEvent(ctx: Context, why: String, details: Details = Details(), matches: (Automation) -> Boolean) {
+        ctx.app.repo.all().filter { it.enabled && matches(it) }.forEach { fire(ctx, it, why, details) }
     }
 
-    private suspend fun fire(ctx: Context, a: Automation, why: String, sender: String? = null) {
+    /** What the automations were started by that now ask whether to run, by their ids: that of the notification that is there. */
+    val asked = ConcurrentHashMap<Long, Details>()
+
+    private suspend fun fire(ctx: Context, a: Automation, why: String, details: Details) {
         Log.i(TAG, "trigger: ${a.title} ($why)")
         when (val d = RunRules.decide(a)) {
             RunRules.Decision.AskFirst -> {
                 val result = try {
+                    asked[a.id] = details.orElse(mapOf(Detail.REASON to why))
                     Notifications.askToRun(ctx, a, why)
                     t("Asked to run")
                 } catch (e: Exception) {
+                    asked -= a.id
                     t("Failed: %s", e.reason)
                 }
                 log(ctx, a, why, result)
             }
-            is RunRules.Decision.RunNow -> launchRun(ctx, a.id) { run(ctx, a, why, d.notify, sender) }
+            is RunRules.Decision.RunNow -> launchRun(ctx, a.id) { run(ctx, a, why, d.notify, details) }
         }
     }
 
@@ -147,38 +153,40 @@ object Engine {
     }
 
     suspend fun run(
-        ctx: Context, a: Automation, why: String, notify: Boolean, sender: String? = null, tapped: Boolean = false, seen: () -> Boolean = { false },
-    ): RunResult = runFrom(ctx, a, 0, why, notify, sender = sender, tapped = tapped, seen = seen)
+        ctx: Context, a: Automation, why: String, notify: Boolean, details: Details = Details(), tapped: Boolean = false, seen: () -> Boolean = { false },
+    ): RunResult = runFrom(ctx, a, 0, why, notify, details = details, tapped = tapped, seen = seen)
 
     /**
      * Runs [a]'s top-level actions from [start]. A Choose from Menu pauses the run: its notification's buttons
      * resume it through [MenuReceiver] with the chosen option's actions, then the actions after the menu.
      * [tapped]: someone just tapped Run, which opens the camera and microphone to the run. A failure shows a notification
-     * even without [notify], unless the app is [seen] to be on the screen, which then tells about it itself.
+     * even without [notify], unless the app is [seen] to be on the screen, which then tells about it itself. [details]: what
+     * the steps may use of what started it.
      */
     suspend fun runFrom(
         ctx: Context, a: Automation, start: Int, why: String, notify: Boolean,
-        prefix: List<Action> = emptyList(), sender: String? = null, tapped: Boolean = false, seen: () -> Boolean = { false },
+        prefix: List<Action> = emptyList(), details: Details = Details(), tapped: Boolean = false, seen: () -> Boolean = { false },
     ): RunResult {
         val report = RunReport()
+        val known = details.orElse(a.trigger.known() + (Detail.REASON to t(why)))
         val job = currentCoroutineContext()[Job]
         var ran = 0
         var waiting: String? = null
         try {
             val captures = if (tapped) Permissions.captures(prefix + a.actions.drop(start), ctx.app.repo.all()) else emptySet()
             CaptureService.hold(ctx, captures.filter { Permissions.granted(ctx, it) }.toSet()) {
-                prefix.forEach { ActionRunner.run(ctx, it, report, sender = sender); ran++ }
+                prefix.forEach { ActionRunner.run(ctx, it, report, details = known); ran++ }
                 for (i in start until a.actions.size) {
                     currentCoroutineContext().ensureActive() // a step may only notice at its end that the run was stopped
                     val action = a.actions[i]
                     if (action is Action.ChooseFromMenu) {
                         // The draft that this is may have been saved meanwhile.
-                        val token = synchronized(this@Engine) { PendingMenus.put(a.copy(id = going[job] ?: a.id), i) }
+                        val token = synchronized(this@Engine) { PendingMenus.put(a.copy(id = going[job] ?: a.id), i, known) }
                         Notifications.menu(ctx, a, i, action, token)
                         waiting = t("Waiting for a choice in “%s”", action.prompt.ifBlank { t("Choose") })
                         break
                     }
-                    ActionRunner.run(ctx, action, report, sender = sender)
+                    ActionRunner.run(ctx, action, report, details = known)
                     ran++
                 }
             }
@@ -229,21 +237,21 @@ object Engine {
 }
 
 /**
- * Menus waiting for a tap: token → (automation snapshot, index of the menu action). In memory only; the snapshot
+ * Menus waiting for a tap: token → (automation snapshot, index of the menu action, what started it). In memory only; the snapshot
  * also covers unsaved drafts run with Run Now. If Android kills the app meanwhile, the tap is logged as expired.
  */
 object PendingMenus {
-    private val pending = java.util.concurrent.ConcurrentHashMap<Int, Pair<Automation, Int>>()
+    private val pending = ConcurrentHashMap<Int, Triple<Automation, Int, Details>>()
     private val next = java.util.concurrent.atomic.AtomicInteger(1)
 
-    fun put(a: Automation, index: Int): Int = next.getAndIncrement().also { pending[it] = a to index }
-    fun take(token: Int): Pair<Automation, Int>? = pending.remove(token)
+    fun put(a: Automation, index: Int, details: Details = Details()): Int = next.getAndIncrement().also { pending[it] = Triple(a, index, details) }
+    fun take(token: Int): Triple<Automation, Int, Details>? = pending.remove(token)
 
     /** Those of a deleted automation or of a draft that was thrown away. */
-    fun drop(ctx: Context, id: Long) = pending.filterValues { (a, _) -> a.id == id }.keys.forEach { if (take(it) != null) Notifications.cancelMenu(ctx, it) }
+    fun drop(ctx: Context, id: Long) = pending.filterValues { it.first.id == id }.keys.forEach { if (take(it) != null) Notifications.cancelMenu(ctx, it) }
 
     /** The draft was saved as number [id]. */
-    fun saved(id: Long) = pending.replaceAll { _, (a, index) -> (if (a.id == 0L) a.copy(id = id) else a) to index }
+    fun saved(id: Long) = pending.replaceAll { _, it -> if (it.first.id == 0L) it.copy(first = it.first.copy(id = id)) else it }
 }
 
 /** Launches [block], logging instead of crashing the service if it throws. */
