@@ -46,6 +46,8 @@ Without these, time / geofence / notification triggers may fire late or not at a
 | Your shortcuts in Android Auto | Android Auto as it came with the phone, and "Unknown sources" allowed in its developer settings, because Cuelet doesn't come from the Play Store | the car's screen doesn't show Cuelet |
 | Those that open something or set an alarm or timer, in the car | the App-trigger accessibility service enabled | the car's screen leaves them out |
 | Those that switch Wi-Fi, Bluetooth, Mobile Data or Airplane Mode, or force-stop an app, in the car | [Shizuku](https://shizuku.rikka.app/) running + allowed | the car's screen leaves them out |
+| Speaking in Shortcuts by Voice | a speech service: Google's app, or that of the phone's maker | you type instead, or use the microphone of your keyboard |
+| Check for Updates | the APK from the Releases page, and "Install unknown apps" allowed for Cuelet | Android refuses an update that is signed with another key, such as over a build of your own |
 | Workout trigger | Wear OS 3+ watch with Health Services + the `wear/` companion | trigger unavailable |
 | Transaction trigger | Google Wallet | trigger unavailable |
 | Alarm trigger | Google Clock or Samsung Clock | other clock apps may not be detected |

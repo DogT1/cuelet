@@ -803,6 +803,26 @@ class DetailsTest {
         assertEquals(7, runs(), "an app that gives no time")
     }
 
+    /** With App Lock, Android 17 leaves nothing of a message but its time. What it shows after a restart isn't hidden. */
+    @Test fun aMessageOfALockedAppCountsOnce() {
+        save(Action.CopyToClipboard("x"))
+        fun locked(at: Int, on: NotifListener = listener) = posts("New notification", Apps.WHATSAPP) {
+            setContentTitle("WhatsApp").setCategory(Notification.CATEGORY_MESSAGE).setShortcutId("dana").setWhen(began + at)
+        }.also(on::onNotificationPosted)
+        repeat(3) { listener.onNotificationRemoved(locked(1_000), null, NotificationListenerService.REASON_GROUP_SUMMARY_CANCELED) }
+        assertEquals(1, runs(), "shown again every hour")
+        locked(5_000)
+        locked(5_000)
+        assertEquals(2, runs())
+        val restarted = Robolectric.setupService(NotifListener::class.java)
+        soon("it knows it, too") { restarted.waitsFor(Apps.WHATSAPP) }
+        whatsApp("Dana" to 1_000, "Dana" to 5_000, on = restarted)
+        locked(5_000, restarted)
+        assertEquals(2, runs(), "after a restart")
+        locked(9_000, restarted)
+        assertEquals(3, runs())
+    }
+
     /** Mail apps show every unread mail again when the next one comes. */
     @Test fun aMailStartsItsAutomationOnce() {
         save(Action.CopyToClipboard("$sender: ${Detail.SUBJECT.mark} (${Detail.APP.mark})"), trigger = Trigger.Email())

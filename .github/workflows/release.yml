@@ -47,6 +47,7 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:assembleRelease
 
+      # "Check for Updates" in the app looks for exactly this name, also in the versions that people already have.
       - name: Name the artifact
         run: cp app/build/outputs/apk/release/app-release.apk "cuelet-${{ github.ref_name }}.apk"
 

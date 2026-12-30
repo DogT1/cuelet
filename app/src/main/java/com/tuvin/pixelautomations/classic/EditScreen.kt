@@ -50,9 +50,11 @@ import com.tuvin.pixelautomations.model.Automation
 import com.tuvin.pixelautomations.model.RunMode
 import com.tuvin.pixelautomations.setup.I18n
 import com.tuvin.pixelautomations.setup.Permissions
+import com.tuvin.pixelautomations.setup.apart
 import com.tuvin.pixelautomations.setup.t
 import com.tuvin.pixelautomations.ui.LateTaps
 import com.tuvin.pixelautomations.ui.LocalDetails
+import com.tuvin.pixelautomations.voice.remarks
 
 private enum class Asking { LEAVE, SAVE, RUN, DELETE }
 
@@ -119,6 +121,12 @@ fun EditScreen(
         title, start = { TextButton(::leave) { Text(t("Cancel")) } },
         end = { TextButton(::save) { Text(t("Done")) } }, messages,
     ) {
+        vm.heard?.let {
+            Section(t("You said")) {
+                Text(apart("“${it.said}”"))
+                it.remarks.forEach { remark -> Small(remark, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        }
         Section(t("When")) {
             val kind = trigger?.let(Kind::of)
             Beside(

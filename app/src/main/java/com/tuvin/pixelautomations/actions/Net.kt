@@ -22,31 +22,35 @@ data class HttpResult(val code: Int, val body: String) {
 }
 
 object Http {
-    /** One HTTP request with a 15 s timeout. Throws on network errors; non-2xx comes back as a result. Cancelling cuts it off. */
-    suspend fun request(url: String, method: String, headers: Map<String, String> = emptyMap(), body: String? = null): HttpResult =
-        withContext(Dispatchers.IO) {
-            val conn = URL(url).openConnection() as HttpURLConnection
-            // Waiting for an answer can only be ended from outside, by closing the line.
-            val open = launch(start = CoroutineStart.UNDISPATCHED) { try { awaitCancellation() } finally { conn.disconnect() } }
-            try {
-                conn.requestMethod = method.uppercase()
-                conn.connectTimeout = 15_000
-                conn.readTimeout = 15_000
-                headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
-                if (body != null && method.uppercase() !in setOf("GET", "HEAD")) {
-                    conn.doOutput = true
-                    if (headers.keys.none { it.equals("Content-Type", ignoreCase = true) }) {
-                        conn.setRequestProperty("Content-Type", "application/json")
-                    }
-                    conn.outputStream.use { it.write(body.toByteArray()) }
-                }
-                val code = conn.responseCode
-                val stream = if (code >= 400) conn.errorStream else conn.inputStream
-                HttpResult(code, stream?.bufferedReader()?.use { it.readText() }.orEmpty().take(4_000))
-            } finally {
-                open.cancel()
+    /** One HTTP request. Non-2xx comes back as a result. */
+    suspend fun request(url: String, method: String, headers: Map<String, String> = emptyMap(), body: String? = null): HttpResult = open(url) { conn ->
+        conn.requestMethod = method.uppercase()
+        headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
+        if (body != null && method.uppercase() !in setOf("GET", "HEAD")) {
+            conn.doOutput = true
+            if (headers.keys.none { it.equals("Content-Type", ignoreCase = true) }) {
+                conn.setRequestProperty("Content-Type", "application/json")
             }
+            conn.outputStream.use { it.write(body.toByteArray()) }
         }
+        val code = conn.responseCode
+        val stream = if (code >= 400) conn.errorStream else conn.inputStream
+        HttpResult(code, stream?.bufferedReader()?.use { it.readText() }.orEmpty().take(4_000))
+    }
+
+    /** Lets [talk] speak with [url], off the main thread and with 15 s timeouts. Throws on network errors. Cancelling cuts it off. */
+    suspend fun <T> open(url: String, talk: (HttpURLConnection) -> T): T = withContext(Dispatchers.IO) {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        // Waiting for an answer can only be ended from outside, by closing the line.
+        val open = launch(start = CoroutineStart.UNDISPATCHED) { try { awaitCancellation() } finally { conn.disconnect() } }
+        try {
+            conn.connectTimeout = 15_000
+            conn.readTimeout = 15_000
+            talk(conn)
+        } finally {
+            open.cancel()
+        }
+    }
 
     /** "Name: value" lines → map; blank and malformed lines are skipped. */
     fun parseHeaders(text: String): Map<String, String> = text.lines()

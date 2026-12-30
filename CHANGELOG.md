@@ -3,6 +3,30 @@
 Notable changes per release. **Before tagging a new version, add a `## vX.Y.Z` section here** — the release
 workflow pulls the matching section into the GitHub Release notes, so every version ships with its fixes listed.
 
+## v0.6.0
+
+### Added
+- **Shortcuts by Voice**, an experiment that you switch on in Settings: say or type what should happen and when, such as "When
+  I plug in the charger, turn on Do Not Disturb", and Cuelet puts the shortcut together. A microphone for it appears next to
+  the plus, in the new design and in Classic. You check the shortcut, change what you like, and save it.
+- Shortcuts by Voice understands English and Hebrew, by fixed rules on the phone. It needs no account and no permission. It is
+  no AI that understands everything: what it couldn't use of your words, it tells you.
+- For harder wishes there, **Ask an AI App** hands your words to an app of your choice, such as Gemini or ChatGPT, and
+  **Paste Its Answer** makes a shortcut of what that app says.
+- **Check for Updates** in Settings asks GitHub for the newest version, only when you tap it, and downloads it when you tap
+  Download. Android asks before it installs.
+
+### Fixed
+- On Android 17, a message of an app that is locked with App Lock starts **Message** and **Notification** only once. It
+  started them again whenever Android showed it anew.
+
+### Good to know
+- To hear you, Shortcuts by Voice opens the phone's own speech window, usually Google's, which may send what you say to its
+  maker. Cuelet only gets the text. On a phone without one, you type, or use the microphone of your keyboard.
+- While App Lock hides an app, Android tells Cuelet neither who wrote nor what. So an automation that waits for a sender or a
+  word doesn't start for those messages, not even after you unlock the app.
+- Check for Updates can only help from this version on: to get it, install this one by hand once more.
+
 ## v0.5.1
 
 ### Fixed

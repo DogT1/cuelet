@@ -114,6 +114,8 @@ class HomeEvents(
     val onUndoGone: () -> Unit,
     val onFreshShown: () -> Unit,
     val onHintClosed: () -> Unit,
+    /** Opens the page where a shortcut is said. */
+    val onVoice: () -> Unit = {},
 )
 
 /** What a page's menus can start for one automation, on top of [HomeEvents]. */

@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.AlarmOn
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Error
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -74,6 +75,7 @@ import com.tuvin.pixelautomations.ui.margin
 import com.tuvin.pixelautomations.ui.signals
 import com.tuvin.pixelautomations.ui.tickFor
 import com.tuvin.pixelautomations.ui.withText
+import com.tuvin.pixelautomations.voice.Voice
 import kotlinx.coroutines.launch
 
 /** The shortcuts that run by themselves, each as a sentence that says when, with its switch. */
@@ -91,7 +93,11 @@ fun AutomationPage(state: HomeState, cards: CardEvents, lift: Lift) {
         if (list.layoutInfo.visibleItemsInfo.none { it.key == state.fresh }) scope.launch { list.animateScrollToItem(if (at == 0) 0 else at + 1) }
         cards.home.onFreshShown()
     }
-    Page(t("Automation"), end = { BarSymbol(Glyphs.Plus, t("New Automation")) { choosing = true } }, list = list, overTabs = true) {
+    val new = @Composable {
+        if (Voice.on) BarSymbol(Icons.Rounded.Mic, t("New Shortcut by Voice"), onClick = cards.home.onVoice)
+        BarSymbol(Glyphs.Plus, t("New Automation")) { choosing = true }
+    }
+    Page(t("Automation"), end = { new() }, list = list, overTabs = true) {
         if (state.heldBack) item("held back") { HeldBack(Modifier.padding(bottom = 16.dp), cards.home.onUnblock) }
         itemsIndexed(rows, { _, a -> a.id }) { i, a ->
             CardRow(i == 0, i == rows.lastIndex, Modifier.animateItem().liftedBy(lift, a.id), inset = 18.dp) {

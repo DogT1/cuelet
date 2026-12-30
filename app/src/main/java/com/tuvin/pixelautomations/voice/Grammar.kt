@@ -1,0 +1,737 @@
+package com.tuvin.pixelautomations.voice
+
+import com.tuvin.pixelautomations.editor.Draft
+import com.tuvin.pixelautomations.model.Action
+import com.tuvin.pixelautomations.model.AppRef
+import com.tuvin.pixelautomations.model.BtDevice
+import com.tuvin.pixelautomations.model.Condition
+import com.tuvin.pixelautomations.model.Detail
+import com.tuvin.pixelautomations.model.LevelCondition
+import com.tuvin.pixelautomations.model.MediaCommand
+import com.tuvin.pixelautomations.model.Place
+import com.tuvin.pixelautomations.model.Radio
+import com.tuvin.pixelautomations.model.RingerMode
+import com.tuvin.pixelautomations.model.RunMode
+import com.tuvin.pixelautomations.model.SendVia
+import com.tuvin.pixelautomations.model.TimeWindow
+import com.tuvin.pixelautomations.model.Toggle
+import com.tuvin.pixelautomations.model.Trigger
+import com.tuvin.pixelautomations.setup.Clock
+import com.tuvin.pixelautomations.setup.t
+import java.util.IdentityHashMap
+import java.util.regex.Matcher
+import java.util.regex.Pattern
+
+/** What a sentence became. [missed]: the parts of it that nothing could be made of. [notes]: what was filled in without being said. */
+class Understood(val said: String, val draft: Draft, val missed: List<String> = emptyList(), val notes: List<String> = emptyList())
+
+/**
+ * Makes a shortcut out of a sentence, in English or Hebrew, with nothing but rules. It needs no AI and no internet, so it is the
+ * same on every phone. What it can't make out it says, rather than guess.
+ */
+fun understand(said: String, known: Known): Understood {
+    if (said.none { it in 'א'..'ת' }) return Reader(English, known).read(said)
+    val best = Reader(Hebrew, known).read(said)
+    if (best.missed.isEmpty() || said.none { it in 'a'..'z' }) return best
+    // “When דנה texts me” is English with a name in it.
+    val other = Reader(English, known).read(said)
+    return if (other.draft.actions.isNotEmpty() && other.missed.sumOf { it.length } < best.missed.sumOf { it.length }) other else best
+}
+
+/** One way to say something: [words] in small letters, with named groups, and what they mean. Nothing if they mean something else. */
+internal class Rule<T>(val words: String, val make: Found.() -> T?) {
+    val pattern: Pattern by lazy { Pattern.compile(words) }
+}
+
+/** The words that fit a rule. [sure]: a name nobody knows doesn't count, because the words may mean something else. */
+internal class Found(private val match: Matcher, private val said: String, val reader: Reader, val sure: Boolean) {
+    val known: Known get() = reader.known
+    val whole: String get() = said.substring(match.start(), match.end())
+    val earlier: String get() = said.substring(0, match.start())
+    val trigger: Trigger? get() = reader.trigger
+    /** What the steps before this one do. */
+    val before: List<Action> get() = reader.last
+    /** The words after “when”, for a message that says what happened. */
+    val cause: String get() = reader.cause
+    val notes = mutableListOf<String>()
+
+    /** Someone's own words stand at the end: what follows may belong to them. */
+    var open = false
+
+    /** They were asked to do several things: “remind me to buy milk and call Dana”. */
+    var listing = false
+
+    /** Only a name, without a word that says what to do with it: another way to read it is better. */
+    var weak = false
+
+    /** Who gets it, for a later “send him my location”. */
+    var person: String? = null
+
+    operator fun get(group: String): String? = if (has(group)) plain(said.substring(match.start(group), match.end(group))).ifEmpty { null } else null
+
+    /** Also false for a group that this rule doesn't have. */
+    fun has(group: String): Boolean = try { match.start(group) >= 0 } catch (_: IllegalArgumentException) { false }
+
+    /** What someone wants to be said or written, as they said it. */
+    fun words(group: String): String {
+        if (!has(group)) return ""
+        if (match.end(group) == match.end()) open = true
+        return get(group).orEmpty().replaceFirstChar(Char::uppercase)
+    }
+
+    fun plain(text: String): String = reader.shown(text)
+
+    fun note(text: String) { notes += text }
+
+    /** For what isn't known on this phone: nothing at first, and only if the words can't mean anything else, what [other] makes of them. */
+    fun <V> unless(sure: Boolean, other: () -> V?): V? = if (sure) null else other()
+}
+
+internal class Moment(val hour: Int, val minute: Int, val fixed: Boolean) {
+    /** On a clock with 24 hours. Someone who says “at five” means the afternoon, unless [part] says otherwise. */
+    fun on(part: DayPart?): Moment = when {
+        fixed -> this
+        part == DayPart.MORNING -> Moment(if (hour == 12) 0 else hour, minute, true)
+        part == DayPart.NOON || part == DayPart.EVENING -> Moment(if (hour in 1..11) hour + 12 else hour, minute, true)
+        part == DayPart.NIGHT -> Moment(if (hour == 12) 0 else if (hour in 6..11) hour + 12 else hour, minute, true)
+        hour in 1..5 -> Moment(hour + 12, minute, true)
+        else -> Moment(hour, minute, true)
+    }
+
+    /** For an alarm “at five” is the morning. */
+    fun early(part: DayPart?): Moment = if (part == null) Moment(hour, minute, true) else on(part)
+}
+
+/** [at]: when it is, if no time was said. [window]: how long it lasts. */
+internal enum class DayPart(val at: Int, val window: TimeWindow) {
+    MORNING(8 * 60, TimeWindow(5 * 60, 12 * 60)), NOON(14 * 60, TimeWindow(12 * 60, 18 * 60)),
+    EVENING(19 * 60, TimeWindow(17 * 60, 23 * 60)), NIGHT(22 * 60, TimeWindow(21 * 60, 6 * 60)),
+}
+
+/** The days of a schedule. [without]: “except on Fridays”. [once]: someone meant only today or tomorrow. */
+internal class Days(val days: Set<Int>, val part: DayPart? = null, val without: Boolean = false, val once: Boolean = false)
+
+/** How a language says all this. */
+internal abstract class Tongue {
+    /** What someone could say, understood on every phone. */
+    abstract val examples: List<String>
+
+    /** What starts a shortcut, as it is said after “when” or “if”; and the ways to say it without them. */
+    abstract val events: List<Rule<Trigger>>
+    abstract val openings: List<Rule<Trigger>>
+    abstract val whenever: Pattern
+    abstract val whether: Pattern
+    abstract val sun: List<Rule<Trigger.TimeOfDay>>
+    abstract val days: List<Rule<Days>>
+    abstract val times: List<Rule<Pair<Moment, DayPart?>>>
+    abstract val windows: List<Rule<TimeWindow>>
+
+    /** What has to be true, after “if” or “only when”. With the group not it is an “unless”. */
+    abstract val tests: List<Rule<Condition>>
+    abstract val given: Pattern
+
+    /** After these it is about the step before them, even if more follows: “turn on Wi-Fi only if I'm at home, then vibrate”. That step begins after a [then]. */
+    abstract val back: Pattern
+    abstract val then: Pattern
+    abstract val steps: List<Rule<List<Action>>>
+
+    /** “… for ten minutes”: with the groups what and long. */
+    abstract val lasting: Rule<Pair<String, Int>>
+    abstract val names: List<Rule<String>>
+
+    /** What stands between two steps, and the words with which one can begin when nothing stands between them. */
+    abstract val between: Pattern
+    abstract val begin: Pattern
+    abstract val otherwise: Pattern
+    abstract val unless: Pattern
+
+    /** Words without a meaning of their own, before and after a step; and those after it that can also be a part of what is said. */
+    abstract val before: Pattern
+    abstract val after: Pattern
+    abstract val ending: Pattern
+
+    /** The first word of a step, for one that is left out: “turn on Wi-Fi and Bluetooth”. */
+    abstract val verb: Pattern
+
+    /** The step as an order: “opens Spotify” is “open Spotify”. */
+    open fun order(step: String): String = step
+
+    /** Without the sounds people make while they think. */
+    open fun clean(said: String): String = said
+
+    /** What someone leaves out: “home” is “I'm home”. */
+    abstract val subjects: List<String>
+
+    /** “… because we are in church”: why someone wants it is no part of it. */
+    abstract val reason: Pattern
+
+    /** “Open Waze, no, sorry, open Maps”: what stood before it doesn't count. */
+    abstract val instead: Pattern
+
+    /** What starts it can't end before [more] (“a message | from Dana”) nor after [dangling] (“a message from | Dana”). */
+    abstract val more: Pattern
+    abstract val dangling: Pattern
+
+    /** These words go on with the step before it: “remind me when I get home | to buy milk”. */
+    abstract val goesOn: Pattern
+}
+
+/**
+ * One sentence on its way to a shortcut: what is understood is cut out of [rest]. Most sentences can be read in more than one way (is it
+ * “when I get a message from Dana | read it” or “… from Dana read it”?), so another reader tries each, and the one with the least left over wins.
+ */
+internal class Reader(
+    private val tongue: Tongue, val known: Known, private val quotes: MutableList<String> = mutableListOf(), private val tries: IntArray = IntArray(1),
+    private val fits: MutableMap<List<Rule<*>>, MutableMap<String, List<Rule<*>>>> = IdentityHashMap(),
+) {
+    var trigger: Trigger? = null
+        private set
+    var cause = ""
+        private set
+    var last: List<Action> = emptyList()
+        private set
+    var person: String? = null
+        private set
+    private var rest = ""
+    private var actions: List<Action> = emptyList()
+    private val limits = mutableListOf<Condition>()
+    private var days: List<Days> = emptyList()
+    private var hours: TimeWindow? = null
+    private val notes = mutableListOf<String>()
+    private val missed = mutableListOf<String>()
+    private var guesses = 0
+
+    fun read(said: String): Understood {
+        // “Send Dad a text: "I'm late"” is one step.
+        rest = quoted.replace(tidy(said)) { quotes += it.groupValues[2]; it.groupValues[1] + (QUOTE + quotes.lastIndex) }.replace(colon, " ").let(tongue::clean)
+        val name = cut(tongue.names, sure = false)
+        val best = best(readings())!!
+        return Understood(
+            said, Draft(name = name?.let(::shown).orEmpty(), trigger = best.trigger, actions = best.actions, runMode = RunMode.IMMEDIATELY),
+            best.missed.map(::shown), (notes + best.notes).distinct(),
+        )
+    }
+
+    private fun fork(change: Reader.() -> Unit): Reader {
+        val other = Reader(tongue, known, quotes, tries, fits)
+        other.rest = rest
+        other.trigger = trigger
+        other.cause = cause
+        other.limits += limits
+        other.days = days
+        other.hours = hours
+        other.notes += notes
+        other.missed += missed
+        other.guesses = guesses
+        other.person = person
+        other.change()
+        return other
+    }
+
+    /** How much of it was not understood, in letters. */
+    private val cost: Int get() = missed.sumOf { it.count(::counts) } + guesses * GUESS + if (actions.isEmpty()) NOTHING else 0
+
+    private fun best(readers: Sequence<Reader>): Reader? {
+        var best: Reader? = null
+        for (one in readers) {
+            if (best == null || one.cost < best.cost) best = one
+            if (best.cost == 0) break
+        }
+        return best
+    }
+
+    /** All ways to read the whole sentence, the likeliest first. */
+    private fun readings(): Sequence<Reader> = sequence {
+        // “On weekdays when I leave work”, “when I get home in the evening”: what narrows it down is cut out first.
+        val event = fork {
+            days = cutAll(tongue.days)
+            hours = cut(tongue.windows, sure = true) ?: days.firstNotNullOfOrNull { it.part }?.window
+        }
+        fun started(hits: Sequence<Hit<Trigger>>, sure: Boolean = true): Sequence<Reader> =
+            hits.map { event.fork { if (!sure) guesses += 1 + 5 * (bits(it.words).size - 1); start(it) } }
+        // With an “otherwise” the “if” is a question and no start.
+        val question = tongue.otherwise.matcher(low(rest)).find()
+        yieldAll(started(event.find(tongue.openings, sure = true)))
+        yieldAll(started(event.after(tongue.whenever, tongue.events, event.rest, sure = true)))
+        fork { trigger = schedule() }.takeIf { it.trigger != null }?.let { yield(it.apply { finish() }) }
+        if (!question) yieldAll(started(event.after(tongue.whether, tongue.events, event.rest, sure = true)))
+        yieldAll(started(event.bare()))
+        yieldAll(started(event.after(tongue.whenever, tongue.events, event.rest, sure = false), sure = false))
+        if (!question) yieldAll(started(event.after(tongue.whether, tongue.events, event.rest, sure = false), sure = false))
+        yield(fork {
+            finish()
+            // “Remind me to water the plants when it rains”: it says so, instead of leaving it in the text without a word.
+            val m = tongue.whenever.matcher(low(rest))
+            if (m.find() && m.start() > 0) rest.substring(m.start()).let { it.substring(0, bits(it).first().to).trim() }.let { part -> if (missed.none { part in it || it in part }) missed += part }
+        })
+    }
+
+    // ---- What starts it ----
+
+    private fun start(hit: Hit<Trigger>) {
+        cause = shown(hit.words).replaceFirstChar(Char::uppercase)
+        take(hit, goesOn = tongue.goesOn.matcher(low(rest.substring(hit.to))).lookingAt())
+        daysOf(days)?.let { limits += Condition.Weekday(it) }
+        trigger = when (val made = hit.made) {
+            is Trigger.Arrive -> made.copy(window = hours)
+            is Trigger.Leave -> made.copy(window = hours)
+            else -> made.also { hours?.let { limits += Condition.TimeBetween(it) } }
+        }
+        // A place nobody knows, and all the more if there is a step in its name: “home unlock the front door”
+        val place = (trigger as? Trigger.Arrive)?.place ?: (trigger as? Trigger.Leave)?.place
+        if (place != null && !place.isSet && !isPlace(place.name)) guesses += 1 + 5 * (bits(place.name).size - 1) + if (tongue.given.matcher(low(place.name)).find()) 5 else 0
+        finish()
+    }
+
+    private fun finish() {
+        val steps = branches(rest)
+        actions = limits.fold(steps) { inner, limit -> if (inner.isEmpty()) inner else listOf(Action.If(limit, inner)) }
+        // “At bedtime, when I go to sleep”: said twice.
+        if (trigger != null) missed.removeAll { part -> clause(tongue.events, part, sure = true)?.first == trigger || find(tongue.openings, sure = true, part).any { it.made == trigger } }
+    }
+
+    /** What happens, without a “when” before it: “Battery full, say unplug me”. Only at the beginning, and only if it can't be a step. */
+    private fun bare(): Sequence<Hit<Trigger>> = sequence {
+        val from = tongue.before.matcher(low(rest)).let { if (it.lookingAt()) it.end() else 0 }
+        for (to in ends(rest.substring(from))) {
+            val words = rest.substring(from, from + to).trim()
+            if (from + to >= rest.trimEnd().length || parse(words, sure = true) != null) continue
+            clause(tongue.events, words, sure = true)?.let { (made, by) -> yield(Hit(made, from, from + to, words, by.notes)) }
+        }
+    }
+
+    private fun schedule(): Trigger? {
+        val sun = cut(tongue.sun, sure = true)
+        val days = cutAll(tongue.days)
+        val time = if (sun == null) cut(tongue.times, sure = true) else null
+        // “Wake me up tomorrow at 6”: that is the time of the alarm, and it can be set right now.
+        if (sun == null && time == null && days.all { it.once }) return null
+        if (days.any { it.once }) notes += t("It repeats. Turn it off when you don't need it any more.")
+        val on = daysOf(days).orEmpty()
+        if (sun != null) return sun.copy(days = on)
+        val part = time?.second ?: days.firstNotNullOfOrNull { it.part }
+        val at = time?.first?.on(part) ?: (part?.at ?: (8 * 60)).let { Moment(it / 60, it % 60, true) }
+        if (time == null) notes += t("You didn't say a time, so it is %s.", Clock.text(at.hour, at.minute))
+        return Trigger.TimeOfDay(at.hour, at.minute, on)
+    }
+
+    /** Null if it is every day. */
+    private fun daysOf(said: List<Days>): Set<Int>? {
+        val some = said.filter { !it.without }.flatMap { it.days }.toSet()
+        val without = said.filter { it.without }.flatMap { it.days }.toSet()
+        val left = some.ifEmpty { (1..7).toSet() } - without
+        return left.takeIf { it.size in 1..6 }
+    }
+
+    // ---- Steps ----
+
+    /** The steps, with an If around those that a condition is about. */
+    private fun branches(text: String): List<Action> {
+        // “At 8 when I'm home open Netflix”
+        val words = listOfNotNull(tongue.given, tongue.whenever.takeIf { trigger is Trigger.TimeOfDay })
+        val hits = sequenceOf(true, false).flatMap { sure -> words.asSequence().flatMap { after(it, tongue.tests, text, sure) }.flatMap { together(it, text) }.map { it to if (sure) 0 else 1 } }
+        val best = best(hits.map { (hits, guess) -> fork { missed.clear(); notes.clear(); guesses = guess; actions = branch(hits, text.substring(0, hits.first().from)) } })
+        if (best == null || (best.actions.isEmpty() && text.isNotBlank())) return steps(text)
+        missed += best.missed
+        notes += best.notes
+        guesses += best.guesses
+        return best.actions
+    }
+
+    /** “If I'm at home and it's after 6 and …”: what belongs together, and also only the first of it. The last one knows what comes [Hit.next]. */
+    private fun together(hit: Hit<Condition>, text: String): Sequence<List<Hit<Condition>>> = sequence {
+        // Where something was cut out there is a line break, so “… | and it's after 6” is found as another condition.
+        hit.next = "\n" + text.substring(hit.to)
+        for (more in after(tongue.given, tongue.tests, hit.next, sure = true).takeWhile { it.from == 0 }) yieldAll(together(more, hit.next).map { listOf(hit) + it })
+        yield(listOf(hit))
+    }
+
+    /** [said]: what stands before the conditions. */
+    private fun branch(hits: List<Hit<Condition>>, said: String): List<Action> {
+        hits.forEach { notes += it.notes }
+        val hit = hits.first()
+        val first = steps(said)
+        val (then, otherwise) = halves(hits.last().next).map { if (it.isBlank()) emptyList() else branches(it) }
+        fun all(steps: List<Action>, others: List<Action>) = hits.foldRight(steps) { one, inner -> listOf(Action.If(one.made, inner, others)) }.single()
+        fun branch(steps: List<Action>, others: List<Action>): Action =
+            if (!hit.unless) all(steps, others) else hit.made.not()?.takeIf { hits.size == 1 }?.let { Action.If(it, steps, others) } ?: all(others, steps)
+        // “Open Spotify if I'm at home” is about what was said before it.
+        if (first.isEmpty() || (then.isNotEmpty() && !hit.back)) return if (then.isEmpty() && otherwise.isEmpty()) emptyList() else first + branch(then, otherwise)
+        val apart = tongue.then.matcher(low(said)).takeIf { hit.back }?.run { generateSequence { if (find()) end() else null }.lastOrNull() }
+            ?.let { fork {}.steps(said.substring(0, it)).size }?.takeIf { it < first.size } ?: 0
+        return first.take(apart) + branch(first.drop(apart), otherwise) + then
+    }
+
+    private fun halves(text: String): List<String> {
+        val m = tongue.otherwise.matcher(low(text))
+        return if (m.find()) listOf(text.substring(0, m.start()), text.substring(m.end())) else listOf(text, "")
+    }
+
+    /** A piece of the text that may be a step. [listed]: only an “and” stands before it. [apart]: something was cut out before it. [instead]: it replaces the one before. */
+    private class Bit(val from: Int, val to: Int, val listed: Boolean, val apart: Boolean, val instead: Boolean)
+
+    private class Step(
+        val actions: List<Action>, val open: Boolean = false, val listing: Boolean = false, val notes: List<String>, val guess: Boolean, val weak: Boolean = false, val person: String? = null,
+    )
+
+    private fun bits(text: String): List<Bit> = buildList {
+        val small = low(text)
+        val parts = tongue.between.matcher(small)
+        var from = 0
+        var listed = false
+        var apart = false
+        var instead = false
+        fun add(from: Int, to: Int, first: Boolean) {
+            if (small.substring(from, to).isNotBlank()) add(Bit(from, to, first && listed, first && apart, first && instead))
+        }
+        fun add(to: Int) {
+            var at = from
+            val begin = tongue.begin.matcher(small).region(from, to).useTransparentBounds(true)
+            while (begin.find()) {
+                add(at, begin.start(), at == from)
+                at = begin.start()
+            }
+            add(at, to, at == from)
+        }
+        while (parts.find()) {
+            add(parts.start())
+            from = parts.end()
+            listed = parts.start("and") >= 0
+            apart = '\n' in parts.group()
+            instead = tongue.instead.matcher(parts.group()).find()
+        }
+        add(text.length)
+    }
+
+    private fun steps(text: String): List<Action> {
+        val bits = bits(text)
+        val done = mutableListOf<List<Action>>()
+        this.last = emptyList()
+        var last: Step? = null
+        var lastFrom = 0
+        var verb = ""
+        var i = 0
+        while (i < bits.size) {
+            // The words may go on over an “and” or a word that looks like the beginning of a step.
+            fun reach(sure: Boolean, verb: String = ""): Pair<Step, Int>? = (1..minOf(5, bits.size - i)).firstNotNullOfOrNull { n ->
+                parse(verb + text.substring(bits[i].from, bits[i + n - 1].to), sure)?.let { it to n }
+            }
+            val words = last?.takeIf { it.open }
+            val longer = words?.let { parse(text.substring(lastFrom, bits[i].to), sure = false) }
+            // What stands in quotation marks belongs to a step of its own.
+            val more = words?.listing == true && bits[i].listed && text.substring(bits[i].from, bits[i].to).none(::quote)
+            val next = if (more) null else reach(sure = true)
+            // “Turn on Wi-Fi and Bluetooth”, but “say I'm driving, I'll call you” is one text.
+            val again = if (verb.isEmpty() || bits[i].apart || next?.first?.weak == false) null else reach(sure = true, "$verb ")?.takeIf { !it.first.open }
+            val hit = again ?: next ?: if (longer != null) null else reach(sure = false)
+            when {
+                hit != null -> {
+                    if (bits[i].instead) done.removeLastOrNull()
+                    done += hit.first.actions
+                    notes += hit.first.notes
+                    if (hit.first.guess || hit.first.weak) guesses++
+                    this.last = done.flatten()
+                    person = hit.first.person ?: person
+                    last = hit.first
+                    lastFrom = bits[i].from
+                    val spoken = strip(text.substring(bits[i].from, bits[i + hit.second - 1].to), tongue.after)
+                    tongue.verb.matcher(low(spoken)).let { if (it.lookingAt()) verb = spoken.substring(0, it.end()).trim() }
+                    i += hit.second
+                }
+                longer != null -> {
+                    done[done.lastIndex] = longer.actions
+                    last = longer
+                    i++
+                }
+                else -> {
+                    strip(text.substring(bits[i].from, bits[i].to), tongue.after).takeIf { it.any(::counts) }?.let { missed += it }
+                    last = null
+                    i++
+                }
+            }
+        }
+        return done.flatten()
+    }
+
+    /** What one step says, or null. */
+    private fun parse(text: String, sure: Boolean): Step? {
+        for (words in listOf(strip(text, tongue.after), strip(text, tongue.ending)).distinct()) {
+            if (words.isEmpty()) continue
+            for (rule in fitting(tongue.steps, words)) whole(rule, words, sure)?.let { (made, found) -> return Step(made, found.open, found.listing, found.notes, guess = !sure, found.weak, found.person) }
+            whole(tongue.lasting, words, sure)?.first?.let { (what, seconds) ->
+                val step = parse(what, sure)
+                val back = step?.actions?.singleOrNull()?.back()
+                if (back != null) return Step(step.actions + Action.Wait(seconds) + back, notes = step.notes, guess = step.guess, person = step.person)
+            }
+            val why = tongue.reason.matcher(low(words))
+            if (why.find() && why.start() > 0) return parse(words.substring(0, why.start()), sure)
+        }
+        return null
+    }
+
+    private fun strip(text: String, ending: Pattern): String {
+        val body = text.substring(tongue.before.matcher(low(text)).let { if (it.lookingAt()) it.end() else 0 })
+        return tongue.order(trimmed(body, ending))
+    }
+
+    private fun trimmed(text: String, ending: Pattern): String =
+        text.substring(0, ending.matcher(low(text)).let { if (it.find()) it.start() else text.length }).trim()
+
+    // ---- Finding ----
+
+    /** [words]: what was said, without the “when”. */
+    private class Hit<T>(val made: T, val from: Int, val to: Int, val words: String, val notes: List<String>, val unless: Boolean = false, val back: Boolean = false) {
+        var next = ""
+    }
+
+    private fun <T> find(rules: List<Rule<T>>, sure: Boolean, text: String = rest): Sequence<Hit<T>> = sequence {
+        val small = low(text)
+        for (rule in rules) {
+            val m = rule.pattern.matcher(small)
+            while (m.find()) {
+                if (m.end() == m.start()) continue
+                val found = Found(m, text, this@Reader, sure)
+                val made = rule.make(found) ?: continue
+                yield(Hit(made, m.start(), m.end(), found.whole, found.notes))
+            }
+        }
+    }
+
+    /** Where a clause at the beginning of [text] may end: after each of its first words, because nothing says where (“when I get home open Spotify”). */
+    private fun ends(text: String): List<Int> =
+        (space.findAll(text).filter { space ->
+            space.range.first > 0 && !tongue.more.matcher(low(text)).region(space.range.last + 1, text.length).useTransparentBounds(true).lookingAt() &&
+                !tongue.dangling.matcher(low(text.substring(0, space.range.first))).find()
+        }.map { it.range.first } + text.length).take(16).toList()
+
+    /** What [rules] make of the words after a [word] such as “when”, for each place where they may end. */
+    private fun <T> after(word: Pattern, rules: List<Rule<T>>, text: String, sure: Boolean): Sequence<Hit<T>> = sequence {
+        val m = word.matcher(low(text))
+        while (m.find()) {
+            val (from, to) = m.start() to m.end()
+            val unless = tongue.unless.matcher(m.group()).find()
+            val back = tongue.back.matcher(m.group()).find()
+            for (end in ends(text.substring(to))) {
+                val words = text.substring(to, to + end).trim()
+                clause(rules, words, sure)?.let { (made, by) -> yield(Hit(made, from, to + end, words, by.notes, unless, back)) }
+            }
+        }
+    }
+
+    private fun <T> clause(rules: List<Rule<T>>, said: String, sure: Boolean): Pair<T, Found>? {
+        for (words in listOf(trimmed(said, tongue.after), trimmed(said, tongue.ending)).distinct()) {
+            if (words.isEmpty()) continue
+            for (subject in if (sure) tongue.subjects else tongue.subjects.take(1)) for (rule in fitting(rules, subject + words)) whole(rule, subject + words, sure)?.let { return it }
+        }
+        return null
+    }
+
+    /** The [rules] whose words these are. The same words come up in most ways to read a sentence, and to look through all rules takes long. */
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> fitting(rules: List<Rule<T>>, text: String): List<Rule<T>> {
+        if (tries[0]++ > TRIES) return emptyList()
+        return fits.getOrPut(rules) { HashMap() }.getOrPut(text) { low(text).let { small -> rules.filter { it.pattern.matcher(small).matches() } } } as List<Rule<T>>
+    }
+
+    private fun <T> whole(rule: Rule<T>, text: String, sure: Boolean): Pair<T, Found>? {
+        val m = rule.pattern.matcher(low(text))
+        if (!m.matches()) return null
+        val found = Found(m, text, this, sure)
+        return rule.make(found)?.let { it to found }
+    }
+
+    private fun take(hit: Hit<*>, goesOn: Boolean = true) {
+        notes += hit.notes
+        // “Remind me | every evening at 9 | to take my pills” is one step, but “every day at 9 | open Spotify” is not.
+        val next = low(rest.substring(hit.to)).trimStart()
+        val one = goesOn && next.isNotEmpty() && hit.from > 0 && !tongue.between.matcher(low(rest.substring(hit.to))).lookingAt() && !tongue.begin.matcher(next).lookingAt()
+        rest = rest.replaceRange(hit.from, hit.to, if (one) " " else "\n").replace(Regex(" {2,}"), " ")
+    }
+
+    private fun <T> cut(rules: List<Rule<T>>, sure: Boolean): T? = find(rules, sure).firstOrNull()?.also { take(it) }?.made
+    private fun <T> cutAll(rules: List<Rule<T>>): List<T> = generateSequence { cut(rules, sure = true) }.take(9).toList()
+
+    /** With what stood in quotation marks in its place again. */
+    fun shown(text: String): String = text.map { quotes.getOrNull(it - QUOTE) ?: it.toString() }.joinToString("").replace('\n', ' ').trim()
+
+    companion object {
+        /** Stands for what someone put in quotation marks, so that no rule looks for a time or a step in it. */
+        const val QUOTE = '\uE000'
+        const val QUOTES = "\uE000-\uE0FF"
+
+        /** A name that isn't known here costs as much as this many letters that aren't understood, and a sentence without a step as [NOTHING]. */
+        private const val GUESS = 6
+
+        /** A long text full of “when” and “if” can be read in more ways than there is time for. The hardest sentences so far took 350. */
+        private const val TRIES = 2_000
+        private const val NOTHING = 40
+        private val space = Regex("[\\s,;:.?!]+")
+        private val colon = Regex("\\s*:\\s*(?=[$QUOTES])")
+        private fun quote(c: Char) = c in QUOTE..'\uE0FF'
+        private fun counts(c: Char) = c.isLetterOrDigit() || quote(c)
+
+        /** Not the mark in a Hebrew abbreviation, which stands between two letters. The letters before it are the Hebrew “to”, “in”, “from” … */
+        private val quoted = Regex("(?<!\\p{L})([בלמהוכש]{0,3}-?)\"([^\"]+)\"(?!\\p{L})")
+
+        /** Letter by letter, so that both are equally long. */
+        fun low(text: String) = String(CharArray(text.length) { text[it].lowercaseChar() })
+
+        /** One kind of quotation mark and space, and none of the signs that aren't seen. */
+        fun tidy(said: String): String = said.replace('\u05BE', '-').replace(Regex("[\\u0591-\\u05C7\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2069]"), "")
+            .replace(Regex("[’‘׳´`]"), "'").replace(Regex("[“”„«»״]"), "\"").replace(Regex("[–—−]"), "-")
+            .replace(Regex("\\s+"), " ").trim().trimEnd('.', '!', '?', ',', ' ')
+    }
+}
+
+/** “… and then turn it off again”: what was turned on before, or nothing if “for ten minutes” already did it. */
+internal fun Found.turnIt(on: Boolean): List<Action>? {
+    val mode = if (on) Toggle.ON else Toggle.OFF
+    val last = before.lastOrNull { it is Action.Flashlight || it is Action.SetRadio || it is Action.SetDnd || it is Action.SetRinger }
+    val next = when (last) {
+        is Action.Flashlight -> last.copy(mode = mode)
+        is Action.SetRadio -> last.copy(mode = mode)
+        is Action.SetDnd -> last.copy(on = on)
+        is Action.SetRinger -> if (on) last else last.copy(mode = RingerMode.NORMAL)
+        else -> return null
+    }
+    return if (next == last) emptyList() else listOf(next)
+}
+
+/** The step that undoes this one, if there is one. */
+private fun Action.back(): Action? = when (this) {
+    is Action.Flashlight -> if (mode == Toggle.ON) copy(mode = Toggle.OFF) else null
+    is Action.SetRadio -> copy(mode = if (mode == Toggle.ON) Toggle.OFF else Toggle.ON).takeIf { mode != Toggle.TOGGLE }
+    is Action.SetDnd -> copy(on = !on)
+    is Action.SetRinger -> copy(mode = RingerMode.NORMAL).takeIf { mode != RingerMode.NORMAL }
+    else -> null
+}
+
+// ---- What both languages make the same way ----
+
+internal fun capital(name: String) = name.replaceFirstChar(Char::uppercase)
+
+internal fun Found.unknown(app: String) = note(t("There is no app called “%s” here. Choose one.", capital(app)))
+internal fun Found.appOr(said: String): AppRef? = known.app(said) ?: unless(sure) { unknown(said); AppRef("", "") }
+
+/** A notification of [app], or of any if it is null. */
+internal fun Found.notice(app: String?, text: String): Trigger? {
+    if (app == null) return Trigger.Notification(any = true, contains = text)
+    val found = known.app(app)
+    return if (found != null) Trigger.Notification(listOf(found), contains = text) else unless(sure) { unknown(app); Trigger.Notification(contains = text) }
+}
+
+internal fun Found.bluetooth(devices: List<BtDevice>, connected: Boolean): Trigger {
+    if (devices.isEmpty()) note(t("Any Bluetooth device starts it. Choose yours, if you like."))
+    return Trigger.Bluetooth(devices, connected)
+}
+
+internal fun Found.car(connects: Boolean): Trigger = if (known.cars.isNotEmpty()) Trigger.Bluetooth(known.cars, connects) else {
+    note(t("It waits for Android Auto. For a car that only has Bluetooth, choose Bluetooth instead."))
+    Trigger.AndroidAuto(connects)
+}
+
+/** [name]: null if none was said. */
+internal fun Found.network(name: String?, joins: Boolean): Trigger {
+    // In quotation marks it is spelled as it is.
+    val same = name?.let { known.network(it) ?: it.takeIf { plain(whole) != whole.trim() } }
+    if (name != null && same == null) note(t("Any Wi-Fi network starts it. Choose yours, if you like."))
+    return Trigger.WiFi(listOfNotNull(same), joins)
+}
+
+/** [minutes] before the way to work. */
+internal fun commute(home: Place, work: Place, minutes: Int?) =
+    Trigger.BeforeCommute(home, work, 8, 0, listOf(0, 5, 10, 15, 30, 60).minBy { kotlin.math.abs(it - (minutes ?: 15)) })
+
+internal fun battery(percent: Int?, way: LevelCondition): Trigger? = percent?.takeIf { it in 1..100 }?.let { Trigger.BatteryLevel(way, it) }
+
+/** The message or whatever else started it, as a text. */
+internal fun Found.whatCame(): String = when (trigger) {
+    is Trigger.Message -> "${Detail.SENDER.mark}: ${Detail.MESSAGE.mark}"
+    is Trigger.Email -> "${Detail.SENDER.mark}: ${Detail.SUBJECT.mark}"
+    is Trigger.Transaction, is Trigger.SoundRecognition -> Detail.NOTICE.mark
+    else -> "${Detail.TITLE.mark}: ${Detail.TEXT.mark}"
+}
+
+internal fun Found.whoCame(): String = if (trigger is Trigger.Message || trigger is Trigger.Email) Detail.SENDER.mark else Detail.TITLE.mark
+internal fun Found.copyWhatCame() = Action.CopyToClipboard(
+    when (trigger) { is Trigger.Message -> Detail.MESSAGE; is Trigger.Email -> Detail.SUBJECT; is Trigger.Transaction, is Trigger.SoundRecognition -> Detail.NOTICE; else -> Detail.TEXT }.mark,
+)
+
+/** The number in [said], or null if it is a name. */
+internal fun digits(said: String): String? = said.filter { it.isDigit() || it == '+' }.takeIf { it.count(Char::isDigit) >= 3 && said.none(Char::isLetter) }
+
+/** [said], or the one a “him” or “her” means. */
+private fun Found.someone(said: String?): String? {
+    val sender = (trigger as? Trigger.Message)?.senders?.singleOrNull()
+    val name = if (said != null && said.lowercase() in pronouns) reader.person ?: sender ?: return null else said
+    person = name
+    return name
+}
+private val pronouns = setOf("him", "her", "them", "it", "ו", "ה", "הם", "הן", "לו", "לה", "להם", "להן")
+
+internal fun Found.sms(said: String?, text: String): Action {
+    val to = someone(said)
+    if (to != null && digits(to) == null) note(t("Choose the number of %s.", capital(to)))
+    return Action.SendSms(to?.let(::digits).orEmpty(), text, includeLocation = false)
+}
+
+internal fun Found.location(said: String?, via: SendVia): Action {
+    val to = someone(said)
+    if (to != null && digits(to) == null) note(t("Choose the number of %s.", capital(to)))
+    return Action.SendLocation(via, to = to?.let(::digits).orEmpty(), toName = to?.takeIf { digits(it) == null }?.let(::capital).orEmpty())
+}
+
+/** Opens it, and presses Play once it is there. */
+internal fun playIn(app: AppRef) = listOf(Action.OpenApp(app), Action.Wait(3), Action.Media(MediaCommand.PLAY))
+
+private fun encode(text: String) = java.net.URLEncoder.encode(text, "UTF-8")
+internal fun search(text: String) = Action.OpenUrl("https://www.google.com/search?q=" + encode(text))
+internal fun searchYouTube(text: String) = Action.OpenUrl("https://www.youtube.com/results?search_query=" + encode(text))
+internal fun Found.navigate(to: String, waze: Boolean): Action {
+    val place = known.place(to)?.let { "${it.lat},${it.lng}" }
+    return Action.OpenUrl(
+        if (waze) "https://waze.com/ul?" + (if (place != null) "ll=$place" else "q=${encode(to)}") + "&navigate=yes"
+        else "https://www.google.com/maps/dir/?api=1&destination=${place ?: encode(to)}&dir_action=navigate",
+    )
+}
+
+/** The opposite, for “unless”. Null if there is none. */
+private fun Condition.not(): Condition? = when (this) {
+    is Condition.BatteryAbove -> Condition.BatteryBelow(percent)
+    is Condition.BatteryBelow -> Condition.BatteryAbove(percent)
+    is Condition.Charging -> copy(yes = !yes)
+    is Condition.DndOn -> copy(yes = !yes)
+    is Condition.Weekday -> copy(days = (1..7).toSet() - days)
+    is Condition.BatterySaver -> copy(on = !on)
+    is Condition.Airplane -> copy(on = !on)
+    is Condition.DarkMode -> copy(on = !on)
+    is Condition.BluetoothConnected -> copy(connected = !connected)
+    is Condition.Headphones -> copy(connected = !connected)
+    is Condition.Volume -> copy(above = !above)
+    is Condition.MusicPlaying -> copy(yes = !yes)
+    is Condition.OnCall -> copy(yes = !yes)
+    is Condition.AtPlace -> copy(there = !there)
+    is Condition.Locked -> copy(yes = !yes)
+    is Condition.AppInFront -> copy(yes = !yes)
+    else -> null
+}
+
+/** Where someone only says “louder” or “quieter”. */
+internal fun Found.about(percent: Int): Int { note(t("You didn't say how much, so it is %d%%.", percent)); return percent }
+
+/** What can be turned on and off. */
+internal enum class Switch { WIFI, BLUETOOTH, DATA, AIRPLANE, DND, FLASHLIGHT, SILENT, SOUND }
+
+internal fun Switch.turn(on: Boolean?): Action {
+    val mode = when (on) { true -> Toggle.ON; false -> Toggle.OFF; null -> Toggle.TOGGLE }
+    return when (this) {
+        Switch.WIFI -> Action.SetRadio(Radio.WIFI, mode)
+        Switch.BLUETOOTH -> Action.SetRadio(Radio.BLUETOOTH, mode)
+        Switch.DATA -> Action.SetRadio(Radio.MOBILE_DATA, mode)
+        Switch.AIRPLANE -> Action.SetRadio(Radio.AIRPLANE, mode)
+        Switch.DND -> Action.SetDnd(on != false)
+        Switch.FLASHLIGHT -> Action.Flashlight(mode)
+        Switch.SILENT -> Action.SetRinger(if (on == false) RingerMode.NORMAL else RingerMode.SILENT)
+        Switch.SOUND -> Action.SetRinger(if (on == false) RingerMode.SILENT else RingerMode.NORMAL)
+    }
+}

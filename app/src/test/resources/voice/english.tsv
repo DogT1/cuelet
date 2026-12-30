@@ -1,0 +1,420 @@
+as soon as I stop my alarm tell me the time and the date	ALARM stopped | SAY <time> ; SAY <date>
+when my phone connects to the Mazda open waze and set the volume to 70	BLUETOOTH Mazda on | OPEN Waze ; VOLUME media 70
+remind me to load the table saw every weekday at quarter to seven in the morning	TIME 06:45 1,2,3,4,5 | NOTIFY load the table saw
+whenever I leave the house switch the wifi off	LEAVE Home | WIFI off
+if my battery drops under 15 percent turn on airplane mode and dim the screen	BATTERY <15 | AIRPLANE on ; BRIGHTNESS 20
+when a message from Lisa comes in and I have my headphones on read it to me	MESSAGE from=Lisa | IF headphones { SAY <message> }
+When Mom writes to me on WhatsApp, reply "I'm in class".	MESSAGE from=Mom app=WhatsApp | REPLY I'm in class
+when I get to the gym put my phone on silent and play music on spotify	ARRIVE Gym | RINGER silent ; OPEN Spotify ; WAIT 3 ; MEDIA play
+turn on the flashlight for two minutes	TAP | FLASHLIGHT on ; WAIT 120 ; FLASHLIGHT off
+When the dog barks, send Dad a text: "Biscuit is barking again"	SOUND Dog | SMS to=Dad text=Biscuit is barking again
+When the battery is full, say "you can unplug me now".	BATTERY =100 | SAY you can unplug me now
+Every Tuesday and Thursday at 4:30 pm, remind me to pack my hockey bag.	TIME 16:30 2,4 | NOTIFY pack my hockey bag
+set a timer for 12 minutes	TAP | TIMER 720
+navigate home with waze when I leave work	LEAVE Work | NAVIGATE Home waze
+when I go to bed turn on do not disturb and put the brightness at 10 percent	SLEEP bed | DND on ; BRIGHTNESS 10
+tell me the date and how much battery I have when I wake up	SLEEP wake | SAY <date> ; SAY <battery>
+half an hour before sunset remind me to bring in the chickens	SUNSET -30 daily | NOTIFY bring in the chickens
+at sunrise on weekends take the phone off silent	SUNRISE 0 6,7 | RINGER normal
+turn on do not disturb when I open Netflix	APP open Netflix | DND on
+as soon as I close youtube remind me to do my math homework	APP close YouTube | NOTIFY do my math homework
+Every time I pay at Tim Hortons, show a notification that says "write it in the budget".	PAY shop=Tim Hortons | NOTIFY write it in the budget
+after I pay with google wallet open the calculator	PAY | OPEN Calculator
+when I tap the nfc tag on my workbench pause the music if it's playing otherwise start it	NFC | IF music { MEDIA pause } ELSE { MEDIA play }
+when I start a run play music on yt music	WORKOUT start RUNNING | OPEN YT Music ; WAIT 3 ; MEDIA play
+Once my bike ride is finished, pause the music and text Grandpa "I'm on my way".	WORKOUT end BIKING | MEDIA pause ; SMS to=Grandpa text=I'm on my way
+if the doorbell rings and my phone is on silent make it vibrate	SOUND Doorbell | IF silent { VIBRATE }
+if the smoke alarm goes off turn the flashlight on put the ringer volume at 100 and send my location to Karen	SOUND Smoke alarm | FLASHLIGHT on ; VOLUME ring 100 ; LOCATION to=Karen via=SMS
+30 minutes before I usually leave for work open maps	COMMUTE 30 | OPEN Maps
+turn bluetooth off as soon as battery saver kicks in	SAVER on | BLUETOOTH off
+after I turn airplane mode off put the wifi back on	AIRPLANE off | WIFI on
+once do not disturb is over open my messages	FOCUS off | OPEN Messages
+put my phone on vibrate when it connects to the office wifi	WIFI Office on | RINGER vibrate
+if I lose the connection to Home-5G switch on mobile data	WIFI Home-5G off | DATA on
+when android auto starts and it's the weekend open spotify	ANDROIDAUTO on | IF days=6,7 { OPEN Spotify }
+when android auto disconnects lower the media volume to 30 percent	ANDROIDAUTO off | VOLUME media 30
+when an email from Mr Patel comes in remind me to check my grades	EMAIL from=Mr Patel | NOTIFY check my grades
+If I get an email with the word "invoice", open Gmail and say "there is a bill to pay".	EMAIL text=invoice | OPEN Gmail ; SAY there is a bill to pay
+when I get a telegram message say out loud who it's from	MESSAGE app=Telegram | SAY <sender>
+vibrate when I get a discord notification with the word practice in it	NOTIFICATION app=Discord text=practice | VIBRATE
+when I plug in the phone at night turn on do not disturb	CHARGER on | IF time=21:00-06:00 { DND on }
+when I take the phone off the charger and the battery is below 50 percent remind me to bring the power bank	CHARGER off | IF battery<50 { NOTIFY bring the power bank }
+when I come home in the evening open netflix	ARRIVE Home 17:00-23:00 | OPEN Netflix
+silence my phone and turn the brightness down when I get to school	ARRIVE school | RINGER silent ; BRIGHTNESS 20
+when I leave school play music but only if my headphones are connected	LEAVE school | IF headphones { MEDIA play }
+Every night at 10 pm, if the phone isn't charging, remind me to plug it in.	TIME 22:00 daily | IF !charging { NOTIFY plug it in }
+if I'm at home open netflix otherwise open spotify	TAP | IF at=Home { OPEN Netflix } ELSE { OPEN Spotify }
+every day at 3:15 pm if I'm on wifi open duolingo otherwise remind me to practise French	TIME 15:15 daily | IF wifi { OPEN Duolingo } ELSE { NOTIFY practise French }
+when my pixel buds connect set the volume to 40 and open yt music	BLUETOOTH Pixel Buds Pro on | VOLUME media 40 ; OPEN YT Music
+pause the music if the JBL speaker disconnects	BLUETOOTH JBL Flip 5 off | MEDIA pause
+wait five seconds and then take a selfie	TAP | WAIT 5 ; PHOTO front
+set an alarm for 5:30 in the morning	TAP | ALARM 05:30
+every friday evening order a pizza	TIME 19:00 5 | CANNOT order a pizza
+every morning start the coffee maker and tell me the time	TIME 08:00 daily | CANNOT start the coffee maker ; SAY <time>
+when I get home unlock the front door and turn on the wifi	ARRIVE Home | CANNOT unlock the front door ; WIFI on
+transfer 20 dollars to my daughter every saturday at noon	TIME 12:00 6 | CANNOT transfer 20 dollars to my daughter
+search the web for how to sharpen a chisel	TAP | SEARCH how to sharpen a chisel
+Open theweathernetwork.com every morning at 6.	TIME 06:00 daily | URL theweathernetwork.com
+record 30 seconds of audio when the baby cries	SOUND Baby | RECORD 30
+send my location to Mom on whatsapp when I arrive at Westmount Arena	ARRIVE Westmount Arena | LOCATION to=Mom via=WhatsApp
+from sunday to thursday at 9:30 pm close tiktok and lock the phone	TIME 21:30 1,2,3,4,7 | STOPAPP TikTok ; LOCK
+run good night every night at quarter past eleven	TIME 23:15 daily | RUN Good Night
+if I snooze my alarm put the alarm volume at 100	ALARM snoozed | VOLUME alarm 100
+skip to the next song and turn the volume up	TAP | MEDIA next ; VOLUME media 80
+When I get an SMS with the word "code", copy the message.	MESSAGE text=code app=SMS | COPY <message>
+take a screenshot then open whatsapp	TAP | SCREENSHOT ; OPEN WhatsApp
+set the brightness to 100 percent and tell me what time it is	TAP | BRIGHTNESS 100 ; SAY <time>
+saturdays and sundays at 9 remind me to walk the dog	TIME 09:00 6,7 | NOTIFY walk the dog
+do not disturb on for one hour	TAP | DND on ; WAIT 3600 ; DND off
+When you hear water running, say "check the bathtub".	SOUND Water | SAY check the bathtub
+Every Monday at 5, remind me to pay the lumber bill and text Karen "I'll be home late".	TIME 17:00 1 | NOTIFY pay the lumber bill ; SMS to=Karen text=I'll be home late
+hey so every weekday at 6:45 take the phone off silent and tell me the time	TIME 06:45 1,2,3,4,5 | RINGER normal ; SAY <time>
+remind me to take out the trash every tuesday at 8 pm	TIME 20:00 2 | NOTIFY take out the trash
+I want my phone to go on silent as soon as I get to work	ARRIVE Work | RINGER silent
+text Mike on my way when I leave work	LEAVE Work | SMS to=Mike text=on my way
+um can you make it so that when the battery drops under 15 percent it dims the screen and shuts off bluetooth	BATTERY <15 | BRIGHTNESS 20 ; BLUETOOTH off
+when the doorbell rings and I've got my headphones on make the phone vibrate	SOUND Doorbell | IF headphones { VIBRATE }
+if you hear the baby crying pause whatever's playing and say the baby is up	SOUND Baby | MEDIA pause ; SAY the baby is up
+When I get a WhatsApp from Grandma, read it out loud.	MESSAGE from=Grandma app=WhatsApp | SAY <message>
+I need a timer for 12 minutes	TAP | TIMER 720
+every sunday at 9 pm set an alarm for 6:15 am	TIME 21:00 7 | ALARM 06:15
+okay every night at ten turn on do not disturb and uh set my alarm for six	TIME 22:00 daily | DND on ; ALARM 06:00
+once I've stopped my alarm tell me the date and then the battery level	ALARM stopped | SAY <date> ; SAY <battery>
+half an hour before sunset remind me to bring the dog in	SUNSET -30 daily | NOTIFY bring the dog in
+At sunrise on weekends, turn off do not disturb.	SUNRISE 0 6,7 | DND off
+so when I plug in my phone at night I'd like it to turn on do not disturb and run my good night shortcut	CHARGER on | IF time=21:00-06:00 { DND on ; RUN Good Night }
+say you can unplug me now when the phone is fully charged	BATTERY =100 | SAY you can unplug me now
+Fifteen minutes before I leave for work, remind me to pack the lunches.	COMMUTE 15 | NOTIFY pack the lunches
+whenever I connect to the JBL speaker put the volume at 60 and hit play on the music	BLUETOOTH JBL Flip 5 on | VOLUME media 60 ; MEDIA play
+when the phone connects to the Mazda open waze no sorry open maps	BLUETOOTH Mazda on | OPEN Maps
+send my location to Dave when the Mazda bluetooth disconnects	BLUETOOTH Mazda off | LOCATION to=Dave via=SMS
+if I get home between 5 and 11 pm turn on the wifi and open netflix	ARRIVE Home 17:00-23:00 | WIFI on ; OPEN Netflix
+I'd love it if my phone would play music on spotify when I start a run	WORKOUT start RUNNING | OPEN Spotify ; WAIT 3 ; MEDIA play
+after I finish a bike ride remind me to drink some water	WORKOUT end BIKING | NOTIFY drink some water
+When I tap the NFC tag, start a 45 minute timer and put the phone on vibrate.	NFC | TIMER 2700 ; RINGER vibrate
+set the brightness to 70 percent any time I open youtube	APP open YouTube | BRIGHTNESS 70
+the second I close tiktok say okay back to real life	APP close TikTok | SAY okay back to real life
+when I pay at Target with google wallet remind me to save the receipt	PAY shop=Target | NOTIFY save the receipt
+If a message from Emma says "pick me up", reply "on my way".	MESSAGE from=Emma text=pick me up | REPLY on my way
+can you copy the message whenever I get an sms from Chase	MESSAGE from=Chase app=SMS | COPY <message>
+turn off mobile data when battery saver kicks in	SAVER on | DATA off
+when I turn airplane mode off text Mom landed safely	AIRPLANE off | SMS to=Mom text=landed safely
+I'd like the screen to get darker whenever do not disturb goes on	FOCUS on | BRIGHTNESS 20
+open slack once I'm connected to the Office wifi	WIFI Office on | OPEN Slack
+when the phone disconnects from the Home-5G wifi switch on mobile data	WIFI Home-5G off | DATA on
+when android auto starts say drive safe and then navigate to work with waze	ANDROIDAUTO on | SAY drive safe ; NAVIGATE Work waze
+pause the music when android auto disconnects please	ANDROIDAUTO off | MEDIA pause
+I want the ringer on silent when I go to sleep	SLEEP bed | RINGER silent
+when I wake up tell me what time it is and what the date is	SLEEP wake | SAY <time> ; SAY <date>
+If the smoke alarm goes off, turn the volume up to 100 and say "smoke alarm everybody out".	SOUND Smoke alarm | VOLUME media 100 ; SAY smoke alarm everybody out
+make the phone vibrate if I get a slack notification with the word urgent in it	NOTIFICATION app=Slack text=urgent | VIBRATE
+every day at noon remind me to take my vitamins	TIME 12:00 daily | NOTIFY take my vitamins
+mondays and wednesdays at 4 I need a reminder to pack the soccer cleats	TIME 16:00 1,3 | NOTIFY pack the soccer cleats
+take a picture with the front camera and then lock the phone	TAP | PHOTO front ; LOCK
+search the web for easy chicken thigh recipes	TAP | SEARCH easy chicken thigh recipes
+Open nytimes.com every morning at 7.	TIME 07:00 daily | URL nytimes.com
+just record 30 seconds of audio	TAP | RECORD 30
+grab a screenshot and then open photos	TAP | SCREENSHOT ; OPEN Photos
+turn on the living room lights every evening at 8:30	TIME 20:30 daily | CANNOT turn on the living room lights
+Every Friday at 6 pm, order a large pepperoni pizza.	TIME 18:00 5 | CANNOT order a large pepperoni pizza
+I'm always forgetting this so when I leave the house start the robot vacuum and take my phone off silent	LEAVE Home | CANNOT start the robot vacuum ; RINGER normal
+print the permission slip	TAP | CANNOT print the permission slip
+at the gym like when I get there play music on yt music and turn on do not disturb	ARRIVE Gym | OPEN YT Music ; WAIT 3 ; MEDIA play ; DND on
+when I leave the gym if it's the weekend navigate home	LEAVE Gym | IF days=6,7 { NAVIGATE Home }
+every night at eleven pm if the phone isn't charging say plug in your phone dummy	TIME 23:00 daily | IF !charging { SAY plug in your phone dummy }
+Weekdays at 3:10 pm, if I'm at work text Jen "can you grab the kids", otherwise open Waze.	TIME 15:10 1,2,3,4,5 | IF at=Work { SMS to=Jen text=can you grab the kids } ELSE { OPEN Waze }
+when I plug the phone in and the battery's below 20 percent turn on airplane mode	CHARGER on | IF battery<20 { AIRPLANE on }
+send me a notification that says someone's at the door when you hear knocking	SOUND Knocking | NOTIFY someone's at the door
+when a message comes in and I'm connected to the Mazda tell me who it's from and then read it to me	MESSAGE | IF bt=Mazda { SAY <sender> ; SAY <message> }
+set the alarm volume to 90 and the ring volume to 50	TAP | VOLUME alarm 90 ; VOLUME ring 50
+skip to the next song	TAP | MEDIA next
+if I snooze my alarm say seriously get up	ALARM snoozed | SAY seriously get up
+remind me to turn off the faucet when you hear water running	SOUND Water | NOTIFY turn off the faucet
+I need help with this one close instagram at 10:30 every night and then lock the phone	TIME 22:30 daily | STOPAPP Instagram ; LOCK
+Every Saturday at 9, open Calendar and say "what's the plan today".	TIME 09:00 6 | OPEN Calendar ; SAY what's the plan today
+open gmail when I get an email with the words field trip in it	EMAIL text=field trip | OPEN Gmail
+sundays at 7 pm if I'm at home remind me to sign the homework folders	TIME 19:00 7 | IF at=Home { NOTIFY sign the homework folders }
+At 9:30 pm every day, if music is playing, pause it.	TIME 21:30 daily | IF music { MEDIA pause }
+can my phone share my location with Tom on whatsapp whenever I leave work	LEAVE Work | LOCATION to=Tom via=WhatsApp
+when I get in the car open waze and set the volume to 70	BLUETOOTH Mazda on | OPEN Waze ; VOLUME media 70
+every weekday at 7:15 tell me the battery level and open moovit	TIME 07:15 1,2,3,4,5 | SAY <battery> ; OPEN Moovit
+if the battery drops under 20 percent turn bluetooth off and make the screen darker	BATTERY <20 | BLUETOOTH off ; BRIGHTNESS 20
+open slack when i connect to the office wifi but only if it is morning	WIFI Office on | IF time=05:00-12:00 { OPEN Slack }
+send my location to Maya on whatsapp when I leave work between 5 pm and 8 pm	LEAVE Work 17:00-20:00 | LOCATION to=Maya via=WhatsApp
+after my headphones are connected play music on spotify	BLUETOOTH Pixel Buds Pro on | OPEN Spotify ; WAIT 3 ; MEDIA play
+read me the message out loud when Dana writes me in whatsapp but only when my headphones are connected	MESSAGE from=Dana app=WhatsApp | IF headphones { SAY <message> }
+monday to friday at 9 put the phone on silent unless i am at home	TIME 09:00 1,2,3,4,5 | IF !at=Home { RINGER silent }
+when i come home in the evening turn on the wifi and take the phone off silent	ARRIVE Home 17:00-23:00 | WIFI on ; RINGER normal
+Every Sunday at 20:30 remind me to charge the scooter.	TIME 20:30 7 | NOTIFY charge the scooter
+Battery full? Say "unplug me please".	BATTERY =100 | SAY unplug me please
+30 minutes before i leave to work tell me the time and open maps	COMMUTE 30 | SAY <time> ; OPEN Maps
+if i plug in the phone at night turn on do not disturb and set the alarm for 6:30	CHARGER on | IF time=21:00-06:00 { DND on ; ALARM 06:30 }
+vibrate whenever gmail shows a notification with the word invoice	NOTIFICATION app=Gmail text=invoice | VIBRATE
+as soon as there is an email from Rachel about the budget open gmail	EMAIL from=Rachel text=budget | OPEN Gmail
+on tuesday and thursday at 6 pm navigate to the gym with waze	TIME 18:00 2,4 | NAVIGATE Gym waze
+When Wolt sends a notification that says "on the way", turn the ringer on.	NOTIFICATION app=Wolt text=on the way | RINGER normal
+i start running then open spotify and activate do not disturb	WORKOUT start RUNNING | OPEN Spotify ; DND on
+After I finish a bike ride, text Tom "done, home in 20 minutes".	WORKOUT end BIKING | SMS to=Tom text=done, home in 20 minutes
+once android auto is connected do not disturb on and launch yt music	ANDROIDAUTO on | DND on ; OPEN YT Music
+when android auto disconnects switch off the bluetooth and remind me to pay for the parking	ANDROIDAUTO off | BLUETOOTH off ; NOTIFY pay for the parking
+dim the screen at sunset	SUNSET 0 daily | BRIGHTNESS 20
+on saturdays half an hour before sunrise open the camera	SUNRISE -30 6 | OPEN Camera
+i touch the nfc tag and it turns the wifi off and the mobile data on	NFC | WIFI off ; DATA on
+when i open netflix brightness to 100 and do not disturb on please	APP open Netflix | BRIGHTNESS 100 ; DND on
+once I close netflix set the brightness to 40 and turn off do not disturb	APP close Netflix | BRIGHTNESS 40 ; DND off
+Send a text to Mom saying "I landed" when airplane mode is turned off.	AIRPLANE off | SMS to=Mom text=I landed
+every time i pay at aldi with google wallet remind me to write down the expense	PAY shop=aldi | NOTIFY write down the expense
+if the phone hears the doorbell pause the music and turn on the flashlight for 5 seconds	SOUND Doorbell | MEDIA pause ; FLASHLIGHT on ; WAIT 5 ; FLASHLIGHT off
+turn on mobile data if my phone disconnects from the home wifi	WIFI Home-5G off | DATA on
+after i stop the alarm in the phone tell me the date and then open calendar	ALARM stopped | SAY <date> ; OPEN Calendar
+every friday at 4 open duolingo	TIME 16:00 5 | OPEN Duolingo
+start a timer for 25 minutes and mute the phone	TAP | TIMER 1500 ; RINGER silent
+when I arrive at work, if the phone is on wifi turn off mobile data, otherwise turn on wifi	ARRIVE Work | IF wifi { DATA off } ELSE { WIFI on }
+when i get home turn on the air conditioner and play music on spotify	ARRIVE Home | CANNOT turn on the air conditioner ; OPEN Spotify ; WAIT 3 ; MEDIA play
+order me a taxi to the airport	TAP | CANNOT order me a taxi to the airport
+at 7 in the morning start the engine of the car and open waze	TIME 07:00 daily | CANNOT start the engine of the car ; OPEN Waze
+lock the front door of my house when I leave home and turn off wifi	LEAVE Home | CANNOT lock the front door of my house ; WIFI off
+when it connects to the jbl speaker put volume on 60 and start the music	BLUETOOTH JBL Flip 5 on | VOLUME media 60 ; MEDIA play
+say "enough charging" when the battery goes above 80%	BATTERY >80 | SAY enough charging
+when i take the phone off the charger and the battery is less than 50 percent then open settings	CHARGER off | IF battery<50 { OPEN Settings }
+close youtube and tiktok when battery saver turns on	SAVER on | STOPAPP YouTube ; STOPAPP TikTok
+when I go to sleep run good night	SLEEP bed | RUN Good Night
+as soon as i wake up disable airplane mode and say the date	SLEEP wake | AIRPLANE off ; SAY <date>
+When I get a Telegram message from Igor, reply "I am driving, talk later".	MESSAGE from=Igor app=Telegram | REPLY I am driving, talk later
+If an SMS with the word "code" arrives, copy the message.	MESSAGE text=code app=SMS | COPY <message>
+every day except weekends at 1 pm set the phone to vibrate	TIME 13:00 1,2,3,4,5 | RINGER vibrate
+lock the phone at 22:45 every day except friday and saturday	TIME 22:45 1,2,3,4,7 | LOCK
+on weekends at noon put the media volume on 30 and open youtube	TIME 12:00 6,7 | VOLUME media 30 ; OPEN YouTube
+take a selfie	TAP | PHOTO front
+make a sound recording of 30 seconds and after that vibrate	TAP | RECORD 30 ; VIBRATE
+open the website bbc.com/news when i am connected to any wifi	WIFI any on | URL bbc.com/news
+Search the web for train strike every weekday at 5:30 pm.	TIME 17:30 1,2,3,4,5 | SEARCH train strike
+tell me how much battery i have when do not disturb goes off	FOCUS off | SAY <battery>
+The car disconnects from Bluetooth: send my location to Noa by SMS.	BLUETOOTH Mazda off | LOCATION to=Noa via=SMS
+when i get into the car and the phone is on silent put the ringer back to normal and the ring volume to 90	BLUETOOTH Mazda on | IF silent { RINGER normal ; VOLUME ring 90 }
+pause the music when my headphones disconnect unless I'm at the gym	BLUETOOTH Pixel Buds Pro off | IF !at=Gym { MEDIA pause }
+If a Slack notification contains "urgent", say "something is burning at work" and open Slack.	NOTIFICATION app=Slack text=urgent | SAY something is burning at work ; OPEN Slack
+at 11 pm if the phone is not charging remind me to plug in the charger	TIME 23:00 daily | IF !charging { NOTIFY plug in the charger }
+when phone hears a smoke alarm text Marek "smoke alarm at home"	SOUND Smoke alarm | SMS to=Marek text=smoke alarm at home
+Copy "sorry, my train is late" and open WhatsApp.	TAP | COPY sorry, my train is late ; OPEN WhatsApp
+tomorrow at 10 remind me to renew the train pass	TIME 10:00 daily | NOTIFY renew the train pass
+set me an alarm clock for ten to six in the morning	TAP | ALARM 05:50
+switch to airplane mode then lock the screen	TAP | AIRPLANE on ; LOCK
+every morning tell me what date is today and open gmail	TIME 08:00 daily | SAY <date> ; OPEN Gmail
+when i arrive to central station open moovit and say the time	ARRIVE central station | OPEN Moovit ; SAY <time>
+at 8 pm if I'm connected to Home-5G open netflix otherwise open spotify	TIME 20:00 daily | IF wifi=Home-5G { OPEN Netflix } ELSE { OPEN Spotify }
+15 minutes after sunset turn the notification volume down	SUNSET 15 daily | VOLUME notification 20
+if i snooze the alarm then flashlight on for 10 seconds and next say wake up lazy	ALARM snoozed | FLASHLIGHT on ; WAIT 10 ; FLASHLIGHT off ; SAY wake up lazy
+hey can you turn on do not disturb every night at 10 30	TIME 22:30 daily | DND on
+open waze when my phone connects to the mazda	BLUETOOTH Mazda on | OPEN Waze
+ok so when i leave work text jenny i'm on my way	LEAVE Work | SMS to=Jenny text=i'm on my way
+remind me to take my vitamins every morning at 7 45	TIME 07:45 daily | NOTIFY take my vitamins
+once my battery drops below 15% turn on battery saver and turn the brightness down	BATTERY <15 | CANNOT turn on battery saver ; BRIGHTNESS 20
+if somebody rings the doorbell turn on the flashlight for like 5 seconds	SOUND Doorbell | FLASHLIGHT on ; WAIT 5 ; FLASHLIGHT off
+start a 20 minute timer	TAP | TIMER 1200
+um can you take a selfie	TAP | PHOTO front
+play music on spotify whenever i start a run	WORKOUT start RUNNING | OPEN Spotify ; WAIT 3 ; MEDIA play
+at sunset bring the screen brightness to 30 percent	SUNSET 0 daily | BRIGHTNESS 30
+half an hour before sunrise on saturdays and sundays remind me to walk the dog	SUNRISE -30 6,7 | NOTIFY walk the dog
+when i get to the gym between 5 and 8 p.m. put on do not disturb and open yt music	ARRIVE Gym 17:00-20:00 | DND on ; OPEN YT Music
+read my whatsapp messages out loud when they come in	MESSAGE app=WhatsApp | SAY <message>
+so when i get a message from mom say who it's from and then read it out loud	MESSAGE from=Mom | SAY <sender> ; SAY <message>
+If I get an email from Karen with the word "urgent", turn the ring volume all the way up.	EMAIL from=Karen text=urgent | VOLUME ring 100
+when i unplug my phone in the morning tell me the battery level	CHARGER off | IF time=05:00-12:00 { SAY <battery> }
+after i stop my alarm tell me what time it is and open the calendar	ALARM stopped | SAY <time> ; OPEN Calendar
+weekdays at 6 a.m. turn the wi-fi on and set the volume to 40	TIME 06:00 1,2,3,4,5 | WIFI on ; VOLUME media 40
+put my phone on vibrate as soon as it connects to the office wifi	WIFI Office on | RINGER vibrate
+every time i open netflix turn the brightness all the way up and turn on do not disturb	APP open Netflix | BRIGHTNESS 100 ; DND on
+turn do not disturb back off when i close netflix	APP close Netflix | DND off
+after i pay at starbucks with google wallet remind me to log the coffee	PAY shop=Starbucks | NOTIFY log the coffee
+run good night when i tap the nfc tag	NFC | RUN Good Night
+if you hear the baby crying send a text to mike that says the baby is up	SOUND Baby | SMS to=Mike text=the baby is up
+order me a pizza every friday at 6 p.m.	TIME 18:00 5 | CANNOT order me a pizza
+turn off the living room lights and put my phone on silent	TAP | CANNOT turn off the living room lights ; RINGER silent
+lock the front door when i leave home	LEAVE Home | CANNOT lock the front door
+when airplane mode goes off turn bluetooth back on	AIRPLANE off | BLUETOOTH on
+set an alarm for 7 no wait make it 7 30	TAP | ALARM 07:30
+as soon as android auto connects navigate to work with waze	ANDROIDAUTO on | NAVIGATE Work waze
+10 minutes before i usually leave for work remind me to pack my lunch	COMMUTE 10 | NOTIFY pack my lunch
+when battery saver kicks in turn off bluetooth and uh turn off wifi too	SAVER on | BLUETOOTH off ; WIFI off
+When my phone is fully charged, say "you can unplug me now".	BATTERY =100 | SAY you can unplug me now
+set my ring volume to 70 when do not disturb turns off	FOCUS off | VOLUME ring 70
+when i go to bed dim the screen and put the phone on silent	SLEEP bed | BRIGHTNESS 20 ; RINGER silent
+When I wake up, say "good morning sunshine" and then tell me the date.	SLEEP wake | SAY good morning sunshine ; SAY <date>
+If a Slack notification says "production down", vibrate and turn on the flashlight.	NOTIFICATION app=Slack text=production down | VIBRATE ; FLASHLIGHT on
+search the web for easy chicken recipes every sunday at 4	TIME 16:00 7 | SEARCH easy chicken recipes
+Every day at noon, open espn.com	TIME 12:00 daily | URL espn.com
+when my pixel buds pro connect set the volume to 50% and hit play	BLUETOOTH Pixel Buds Pro on | VOLUME media 50 ; MEDIA play
+pause the music if my pixel buds pro disconnect	BLUETOOTH Pixel Buds Pro off | MEDIA pause
+when i get home in the evening turn on the wi fi and open netflix	ARRIVE Home 17:00-23:00 | WIFI on ; OPEN Netflix
+when i get home and the battery is under 30% remind me to charge my phone	ARRIVE Home | IF battery<30 { NOTIFY charge my phone }
+Every day at 8 p.m., if I'm not at home, text Dad "running late".	TIME 20:00 daily | IF !at=Home { SMS to=Dad text=running late }
+at 9 p.m. if the phone isn't charging say plug me in otherwise turn on do not disturb	TIME 21:00 daily | IF !charging { SAY plug me in } ELSE { DND on }
+When I open YouTube and I'm on mobile data, show a notification that says "careful with the data".	APP open YouTube | IF mobiledata { NOTIFY careful with the data }
+if my headphones are connected play music otherwise just open spotify	TAP | IF headphones { MEDIA play } ELSE { OPEN Spotify }
+record 30 seconds of audio	TAP | RECORD 30
+send my location to rachel on whatsapp when i leave the gym	LEAVE Gym | LOCATION to=Rachel via=WhatsApp
+When Jake messages me on Telegram, reply "I'm driving, I'll call you later".	MESSAGE from=Jake app=Telegram | REPLY I'm driving, I'll call you later
+any time a text message comes in with the word code copy the message	MESSAGE text=code app=SMS | COPY <message>
+turn on my hotspot when i get to the lake house	ARRIVE Lake house | CANNOT turn on my hotspot
+take a screenshot and then open messages	TAP | SCREENSHOT ; OPEN Messages
+ok at 11 p.m. close tiktok and lock the phone	TIME 23:00 daily | STOPAPP TikTok ; LOCK
+hey turn on do not disturb for 45 minutes	TAP | DND on ; WAIT 2700 ; DND off
+mondays and thursdays at 7 p.m. i need a reminder to take the bins out	TIME 19:00 1,4 | NOTIFY take the bins out
+when i finish a bike ride text dan done with my ride	WORKOUT end BIKING | SMS to=Dan text=done with my ride
+if the smoke alarm goes off crank the volume to 100 and say get out of the house	SOUND Smoke alarm | VOLUME media 100 ; SAY get out of the house
+When I arrive at Trader Joe's, remind me to buy oat milk.	ARRIVE Trader Joe's | NOTIFY buy oat milk
+When the dog barks, send Lisa a text saying "Biscuit is barking again".	SOUND Dog | SMS to=Lisa text=Biscuit is barking again
+When I plug in my phone at night, turn on Do Not Disturb and set an alarm for 6:30.	CHARGER on | IF time=21:00-06:00 { DND on ; ALARM 06:30 }
+On weekends at 10 a.m., open Duolingo.	TIME 10:00 6,7 | OPEN Duolingo
+every time i snooze my alarm say get up you're gonna be late	ALARM snoozed | SAY get up you're gonna be late
+turn on mobile data when i disconnect from the home-5g wifi	WIFI Home-5G off | DATA on
+tomorrow at 10 remind me to call the dentist	TIME 10:00 daily | NOTIFY call the dentist
+get me directions home on waze	TAP | NAVIGATE Home waze
+every weekday at 5 p.m. if i'm connected to the mazda start navigation to home	TIME 17:00 1,2,3,4,5 | IF bt=Mazda { NAVIGATE Home }
+when i wake up open youtube if it's the weekend otherwise open slack	SLEEP wake | IF days=6,7 { OPEN YouTube } ELSE { OPEN Slack }
+when the battery goes over 80 percent send me a notification that says unplug the charger	BATTERY >80 | NOTIFY unplug the charger
+um 15 minutes after sunset on fridays put the phone on silent	SUNSET 15 5 | RINGER silent
+would you be so kind as to switch on the torch when I tap one of those NFC tags	NFC | FLASHLIGHT on
+every weekday at half seven please read me the time and then the date	TIME 07:30 1,2,3,4,5 | SAY <time> ; SAY <date>
+insta open 20 min timer	APP open Instagram | TIMER 1200
+I should like the mobile to go completely silent at quarter to eleven of an evening	TIME 22:45 daily | RINGER silent
+yo when I hit the gym dnd on and spotify	ARRIVE Gym | DND on ; OPEN Spotify
+when I get into the Mazda and it connects open Waze for me straight away please	BLUETOOTH Mazda on | OPEN Waze
+remind me to take my blood pressure tablets every morning at 8:15 if you would	TIME 08:15 daily | NOTIFY take my blood pressure tablets
+batt under 15 saver mode text mum my phone is dying	BATTERY <15 | CANNOT saver mode ; SMS to=mum text=my phone is dying
+if my daughter Susan sends me a WhatsApp I would like the phone to read it out loud to me	MESSAGE from=Susan app=WhatsApp | SAY <message>
+flash on	TAP | FLASHLIGHT on
+left school text dad omw	LEAVE school | SMS to=dad text=omw
+half an hour before sunset please pop up a reminder to shut the greenhouse	SUNSET -30 daily | NOTIFY shut the greenhouse
+buds in play next song	BLUETOOTH Pixel Buds Pro on | MEDIA next
+on Tuesdays and Thursdays at quarter past two kindly remind me to ring the surgery	TIME 14:15 2,4 | NOTIFY ring the surgery
+phone full say unplug me	BATTERY =100 | SAY unplug me
+When I plug the mobile in at night, please switch on do not disturb and turn the brightness down to 10 percent.	CHARGER on | IF time=21:00-06:00 { DND on ; BRIGHTNESS 10 }
+home after 6pm open netflix	ARRIVE Home 18:00-23:59 | OPEN Netflix
+as soon as I arrive home turn the wi-fi on and switch mobile data off there's a dear	ARRIVE Home | WIFI on ; DATA off
+tiktok closed lock my phone	APP close TikTok | LOCK
+once my morning alarm has been switched off I'd like to hear how much battery is left	ALARM stopped | SAY <battery>
+selfie	TAP | PHOTO front
+I'd be grateful if at nine o'clock on Sunday mornings the ringer went to vibrate because we are in church	TIME 09:00 7 | RINGER vibrate
+discord ping from jake read it out	NOTIFICATION app=Discord text=jake | SAY <message>
+whenever I pay at Tesco put up a note that says keep the receipt	PAY shop=Tesco | NOTIFY keep the receipt
+run start max volume open yt music	WORKOUT start RUNNING | VOLUME media 100 ; OPEN YT Music
+when I have finished my walk please send my husband Peter a text message saying I am on my way back	WORKOUT end WALKING | SMS to=Peter text=I am on my way back
+plane mode on wifi off bluetooth off	TAP | AIRPLANE on ; WIFI off ; BLUETOOTH off
+set me an alarm for quarter to six would you	TAP | ALARM 05:45
+mum texts reply "in class"	MESSAGE from=mum | REPLY in class
+should an email arrive from the building society I want a notification that says post from the building society	EMAIL from=building society | NOTIFY post from the building society
+10 pm if on charger dnd	TIME 22:00 daily | IF charging { DND on }
+at bedtime when I go to sleep please turn the ring volume down to 20 and switch the bluetooth off	SLEEP bed | VOLUME ring 20 ; BLUETOOTH off
+wake up open duolingo	SLEEP wake | OPEN Duolingo
+turn the torch on for two minutes and then switch it off again so I can find my keys	TAP | FLASHLIGHT on ; WAIT 120 ; FLASHLIGHT off
+charger out if battery less than 30 say bruh charge me	CHARGER off | IF battery<30 { SAY bruh charge me }
+every evening at seven could it open YouTube and make the sound a bit louder	TIME 19:00 daily | OPEN YouTube ; VOLUME media 80
+jbl on play spotify vol 60	BLUETOOTH JBL Flip 5 on | OPEN Spotify ; WAIT 3 ; MEDIA play ; VOLUME media 60
+if the smoke alarm goes off please send my son David my location and ring volume right up to a hundred	SOUND Smoke alarm | LOCATION to=David via=SMS ; VOLUME ring 100
+record 30 secs	TAP | RECORD 30
+Fifteen minutes before I normally set off for work, please tell me "time to find your shoes".	COMMUTE 15 | SAY time to find your shoes
+4pm weekdays snap open	TIME 16:00 1,2,3,4,5 | CANNOT snap
+when I leave the house please switch the wifi off and if the battery is below 40 put up a message saying take the charger	LEAVE Home | WIFI off ; IF battery<40 { NOTIFY take the charger }
+office wifi connected phone on silent	WIFI Office on | RINGER silent
+I would like the kettle switched on every morning at seven and Gmail opened as well please	TIME 07:00 daily | CANNOT the kettle switched on ; OPEN Gmail
+screenshot then open whatsapp	TAP | SCREENSHOT ; OPEN WhatsApp
+on the first alarm of the day when it rings make the screen brighter	TAP | BRIGHTNESS 80 ; CANNOT on the first alarm of the day
+snoozed say get up you muppet	ALARM snoozed | SAY get up you muppet
+at noon on Saturdays if I am at home remind me to ring my sister	TIME 12:00 6 | IF at=Home { NOTIFY ring my sister }
+android auto on nav to nans with waze	ANDROIDAUTO on | NAVIGATE nans waze
+when I leave the gym if it is raining tell me to put my hood up	LEAVE Gym | CANNOT if it is raining ; SAY put my hood up
+order me a maccies	TAP | CANNOT order me a maccies
+look up on the internet for me how to prune roses	TAP | SEARCH how to prune roses
+tele msg from liam say who it is	MESSAGE from=liam app=Telegram | SAY <sender>
+at ten o'clock at night if there is music playing please pause it and lock the phone	TIME 22:00 daily | IF music { MEDIA pause ; LOCK }
+zoom opens dnd on	APP open Zoom | DND on
+when I close Zoom could you kindly put do not disturb off again	APP close Zoom | DND off
+batt saver on brightness down bluetooth off	SAVER on | BRIGHTNESS 20 ; BLUETOOTH off
+at half eight in the evening if the headphones are connected open Spotify, otherwise open Netflix	TIME 20:30 daily | IF headphones { OPEN Spotify } ELSE { OPEN Netflix }
+buds disconnect pause	BLUETOOTH Pixel Buds Pro off | MEDIA pause
+please run my Good Night shortcut at quarter past ten of an evening	TIME 22:15 daily | RUN Good Night
+kill tiktok 11pm sun to thurs	TIME 23:00 1,2,3,4,7 | STOPAPP TikTok
+If a text message comes in with the word parcel in it, copy the message for me please.	MESSAGE text=parcel app=SMS | COPY <message>
+eggs timer 6 mins	TAP | TIMER 360
+when I arrive at the allotment in the afternoon would you turn the notification volume up to 90 so I hear it over the wind	ARRIVE Allotment 12:00-18:00 | VOLUME notification 90
+send ella my location on whatsapp	TAP | LOCATION to=ella via=WhatsApp
+a quarter of an hour after sunrise at the weekend I would like the BBC website bbc.co.uk opened for me	SUNRISE 15 6,7 | URL bbc.co.uk
+wifi drops data on	WIFI any off | DATA on
+when the baby cries send Karen a text saying the little one is awake and switch on the torch	SOUND Baby | SMS to=Karen text=the little one is awake ; FLASHLIGHT on
+dnd goes off ringer normal vol 50	FOCUS off | RINGER normal ; VOLUME media 50
+when my phone connects to the mazda open maps and put the volume at 70	BLUETOOTH Mazda on | OPEN Maps ; VOLUME media 70
+every weekday at half six in the morning tell me the time and then the battery level out loud	TIME 06:30 1,2,3,4,5 | SAY <time> ; SAY <battery>
+remind me to take my blood pressure tablet every night at 9	TIME 21:00 daily | NOTIFY take my blood pressure tablet
+as soon as I reach work put the phone on vibrate	ARRIVE Work | RINGER vibrate
+When I leave work, text Siobhan "I'm on my way home now".	LEAVE Work | SMS to=Siobhan text=I'm on my way home now
+when the battery goes below 15 percent switch on battery saver and dim the screen	BATTERY <15 | CANNOT switch on battery saver ; BRIGHTNESS 20
+turn on the torch for two minutes	TAP | FLASHLIGHT on ; WAIT 120 ; FLASHLIGHT off
+when amma sends me a whatsapp message read it out loud	MESSAGE from=amma app=WhatsApp | SAY <message>
+once I've stopped my alarm play some music on spotify	ALARM stopped | OPEN Spotify ; WAIT 3 ; MEDIA play
+If I snooze the alarm, say "get up you lazy thing"	ALARM snoozed | SAY get up you lazy thing
+when I plug in my phone at night turn on do not disturb	CHARGER on | IF time=21:00-06:00 { DND on }
+switch bluetooth on whenever I unplug the charger	CHARGER off | BLUETOOTH on
+when the phone is fully charged say battery is full please unplug me	BATTERY =100 | SAY battery is full please unplug me
+Half an hour before sunset, remind me to bring in the washing.	SUNSET -30 daily | NOTIFY bring in the washing
+at sunrise on sundays open youtube	SUNRISE 0 7 | OPEN YouTube
+sunday evenings at 8 set an alarm for 5:15 in the morning	TIME 20:00 7 | ALARM 05:15
+when the baby starts crying vibrate and put the torch on	SOUND Baby | VIBRATE ; FLASHLIGHT on
+if somebody rings the doorbell pause the music	SOUND Doorbell | MEDIA pause
+If the smoke alarm goes off, text Emeka "smoke alarm ringing at home" and send him my location.	SOUND Smoke alarm | SMS to=Emeka text=smoke alarm ringing at home ; LOCATION to=Emeka via=SMS
+put the kettle on when I get home	ARRIVE Home | CANNOT put the kettle on
+when I come home between 5 and 9 in the evening open netflix	ARRIVE Home 17:00-21:00 | OPEN Netflix
+reaching the gym should turn on do not disturb and play music on spotify	ARRIVE Gym | DND on ; OPEN Spotify ; WAIT 3 ; MEDIA play
+start a 25 minute timer and put my phone on silent I need to study	TAP | TIMER 1500 ; RINGER silent
+when I tap the nfc tag in my taxi navigate to Changi Airport with waze	NFC | NAVIGATE Changi Airport waze
+whenever I pay at fairprice with google wallet open the calculator	PAY shop=fairprice | OPEN Calculator
+if an email from Priya comes in with the word invoice set the ring volume to 100 and vibrate	EMAIL from=Priya text=invoice | VOLUME ring 100 ; VIBRATE
+When Chidi messages me on Telegram, reply "I'm driving, I'll call you back"	MESSAGE from=Chidi app=Telegram | REPLY I'm driving, I'll call you back
+any message that has the word urgent in it take the phone off silent and put the ringtone volume to 100 percent	MESSAGE text=urgent | RINGER normal ; VOLUME ring 100
+when there's a slack notification with the word roster say the new roster is out	NOTIFICATION app=Slack text=roster | SAY the new roster is out
+open moovit 15 minutes before I usually leave for work	COMMUTE 15 | OPEN Moovit
+half an hour before I normally head off to work search the web for traffic on the M50	COMMUTE 30 | SEARCH traffic on the M50
+after I finish a bike ride send a text to Aoife saying home safe from the spin	WORKOUT end BIKING | SMS to=Aoife text=home safe from the spin
+when I go to sleep turn the wifi off and dim the screen	SLEEP bed | WIFI off ; BRIGHTNESS 20
+when I wake up tell me today's date and open my calendar	SLEEP wake | SAY <date> ; OPEN Calendar
+when android auto connects switch the wifi off	ANDROIDAUTO on | WIFI off
+Turn wifi back on when Android Auto disconnects.	ANDROIDAUTO off | WIFI on
+the moment my phone joins the office wifi make it silent	WIFI Office on | RINGER silent
+when I get disconnected from the Home-5G wifi turn on mobile data	WIFI Home-5G off | DATA on
+each time I open tiktok start a timer for ten minutes	APP open TikTok | TIMER 600
+lock the phone when I close netflix	APP close Netflix | LOCK
+once battery saver comes on close facebook and instagram	SAVER on | STOPAPP Facebook ; STOPAPP Instagram
+when do not disturb goes off set the ringer to normal and the ring volume to 60	FOCUS off | RINGER normal ; VOLUME ring 60
+wait five seconds then take a photo with the front camera	TAP | WAIT 5 ; PHOTO front
+if there is knocking at the door record sound for 60 seconds	SOUND Knocking | RECORD 60
+when I get a message from HDFC copy it to the clipboard	MESSAGE from=HDFC | COPY <message>
+If the dog barks and I'm not at home, send me a notification "Bruno is barking again"	SOUND Dog | IF !at=Home { NOTIFY Bruno is barking again }
+at 10 pm run good night	TIME 22:00 daily | RUN Good Night
+every friday by 1 pm remind me to go for jumat prayers	TIME 13:00 5 | NOTIFY go for jumat prayers
+on weekends at 9 open photos but only if I'm on wifi	TIME 09:00 6,7 | IF wifi { OPEN Photos }
+when my pixel buds pro connect if the battery is above 50 percent play music otherwise say charge me first lah	BLUETOOTH Pixel Buds Pro on | IF battery>50 { MEDIA play } ELSE { SAY charge me first lah }
+set media volume to 40 percent when the JBL Flip 5 connects	BLUETOOTH JBL Flip 5 on | VOLUME media 40
+monday wednesday and friday at 4 open duolingo	TIME 16:00 1,3,5 | OPEN Duolingo
+open the website bom.gov.au every morning	TIME 08:00 daily | URL bom.gov.au
+share my location with Deepak on whatsapp when I leave the gym	LEAVE Gym | LOCATION to=Deepak via=WhatsApp
+When I leave home in the morning, say "take your keys, glasses and wallet".	LEAVE Home 05:00-12:00 | SAY take your keys, glasses and wallet
+every friday at 6 pm order biryani for the family and open netflix	TIME 18:00 5 | CANNOT order biryani for the family ; OPEN Netflix
+at 9 30 pm switch off the lights in the shop and put my phone on silent	TIME 21:30 daily | CANNOT switch off the lights in the shop ; RINGER silent
+sundays at 11 in the morning lock the shop door for me	TIME 11:00 7 | CANNOT lock the shop door
+once the battery goes over 80 percent remind me to unplug the charger	BATTERY >80 | NOTIFY unplug the charger
+when battery is low off the bluetooth and off the mobile data	BATTERY <20 | BLUETOOTH off ; DATA off
+put airplane mode on for 45 minutes	TAP | AIRPLANE on ; WAIT 2700 ; AIRPLANE off
+if you hear a siren turn the volume down	SOUND Siren | VOLUME media 20
+When you hear water running, say "the tap is still on"	SOUND Water | SAY the tap is still on
+when a whatsapp message comes in and the phone is connected to the mazda say who sent it and then read the message	MESSAGE app=WhatsApp | IF bt=Mazda { SAY <sender> ; SAY <message> }
+when Wei Ling messages me read it aloud if I have my headphones on otherwise just vibrate	MESSAGE from=Wei Ling | IF headphones { SAY <message> } ELSE { VIBRATE }
+when I plug in the charger and the battery is under 20 percent turn on airplane mode	CHARGER on | IF battery<20 { AIRPLANE on }
+Every day at 6 pm, if I'm still at work, text Rekha "running late, eat without me"	TIME 18:00 daily | IF at=Work { SMS to=Rekha text=running late, eat without me }
+when I open youtube and I'm using mobile data show me a notification that says you are burning your data	APP open YouTube | IF mobiledata { NOTIFY you are burning your data }
+at 11 at night if the phone isn't charging say oya plug me in	TIME 23:00 daily | IF !charging { SAY oya plug me in }
+Every day at 9:00 pm, turn on Wi-Fi only if the battery is above 30 percent, then vibrate	TIME 21:00 daily | IF battery>30 { WIFI on } ; VIBRATE
+when I plug in the charger turn on wifi only if I'm home and it's after 6 pm, then vibrate	CHARGER on | IF at=Home { IF time=18:00-23:59 { WIFI on } } ; VIBRATE
+every day at 8 say hello, then open spotify only if my headphones are connected, then vibrate	TIME 08:00 daily | SAY hello ; IF headphones { OPEN Spotify } ; VIBRATE
+if I'm at home and it's after 6 pm turn on wifi, otherwise turn on bluetooth	TAP | IF at=Home { IF time=18:00-23:59 { WIFI on } ELSE { BLUETOOTH on } } ELSE { BLUETOOTH on }
+turn on wifi unless I'm at home and it's after 6 pm	TAP | IF at=Home { IF time=18:00-23:59 {  } ELSE { WIFI on } } ELSE { WIFI on }

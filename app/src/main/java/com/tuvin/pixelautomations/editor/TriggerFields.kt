@@ -301,7 +301,7 @@ fun currentNetwork(): String? {
 
 /** Its name, if location access lets us read it. */
 @Suppress("DEPRECATION")
-private fun currentSsid(ctx: Context): String? {
+fun currentSsid(ctx: Context): String? {
     if (!Permissions.granted(ctx, Permissions.FINE_LOCATION)) return null
     val info = ctx.getSystemService(WifiManager::class.java)?.connectionInfo ?: return null
     return WifiTrigger.normalize(info.ssid)

@@ -150,3 +150,13 @@ so it can be unit-tested. User-facing labels match iOS wording where Android has
    entered on the phone and never stored in the repo.
 4. Pixel: wireless debugging, paired with this PC. The phone runs the **Android 17 beta** (SDK 37); the app targets 36 and is tested on 17.
 
+## Decisions (2026-12-30)
+
+1. **Check for Updates** is the second network call of Cuelet's own (the first is Android's address service). It asks GitHub's
+   API for the latest release, only after a tap, and needs `REQUEST_INSTALL_PACKAGES`. No check in the background.
+2. **Shortcuts by Voice** is experimental and off by default. Fixed rules (`voice/`) turn a sentence into a draft that a person
+   checks and saves; nothing is saved or run by voice alone. No language model in the app: the phone's own ones exist only on
+   some phones, and those small enough to ship get most sentences wrong. The rules are held by the sentences in
+   `app/src/test/resources/voice/`; new triggers and actions need sentences there in both languages.
+3. An AI app gets the words only when the person shares them there. Its answer is read by the same rules, never run as it is.
+

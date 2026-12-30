@@ -35,8 +35,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -54,16 +56,29 @@ import com.tuvin.pixelautomations.editor.problemOf
 import com.tuvin.pixelautomations.engine.Notifications
 import com.tuvin.pixelautomations.setup.Connections
 import com.tuvin.pixelautomations.setup.I18n
+import com.tuvin.pixelautomations.setup.Updates
 import com.tuvin.pixelautomations.setup.t
+import com.tuvin.pixelautomations.ui.LateTaps
 import com.tuvin.pixelautomations.ui.ThemeMode
 import com.tuvin.pixelautomations.ui.ThemeSettings
 import com.tuvin.pixelautomations.ui.reachable
+import com.tuvin.pixelautomations.voice.Voice
+import com.tuvin.pixelautomations.voice.VoiceWords
 
 /** [refresh]: changes when permissions may have changed. [onUnblock]: asks Android not to hold the app back to save battery. */
 @Composable
 fun SettingsScreen(refresh: Int, onBack: () -> Unit, onConnections: () -> Unit, onCar: () -> Unit, onUnblock: () -> Unit) =
     CardPage(t("Settings"), start = { TextButton(onBack) { Text(t("Back")) } }) {
         val ctx = LocalContext.current
+        TitledCard(t("Updates")) {
+            val step = Updates.step
+            step.says()?.let { Small(it, Modifier.reachable().semantics { liveRegion = LiveRegionMode.Polite }) }
+            step.more()?.let { Small(it, Modifier.reachable(), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            OutlinedButton({
+                LateTaps.ignore() // the same button does something else next
+                Updates.tap(ctx)
+            }, Modifier.fillMaxWidth()) { Text(step.button()) }
+        }
         TitledCard(t("Language")) {
             Choices(languages(), I18n.setting) {
                 I18n.set(ctx, it)
@@ -77,6 +92,10 @@ fun SettingsScreen(refresh: Int, onBack: () -> Unit, onConnections: () -> Unit, 
         TitledCard(t("Design")) {
             Choices(listOf(t("New") to false, t("Classic") to true), ThemeSettings.classic) { ThemeSettings.setClassic(ctx, it) }
             Small(t("Classic is how Cuelet looked up to version 0.1.2."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        TitledCard(t("Experimental")) {
+            OnOff(t("Shortcuts by Voice"), Voice.on) { Voice.set(ctx, it) }
+            Small(VoiceWords.about, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         LinkCard(t("Connections"), t("Home Assistant and Shizuku"), onConnections)
         LinkCard(t("Android Auto"), t("Shortcuts on the car's screen"), onCar)

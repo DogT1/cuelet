@@ -6,8 +6,10 @@ import androidx.room.Room
 import com.tuvin.pixelautomations.engine.Notifications
 import com.tuvin.pixelautomations.setup.Clock
 import com.tuvin.pixelautomations.setup.I18n
+import com.tuvin.pixelautomations.setup.Updates
 import com.tuvin.pixelautomations.ui.TabSwipes
 import com.tuvin.pixelautomations.ui.ThemeSettings
+import com.tuvin.pixelautomations.voice.Voice
 import com.tuvin.pixelautomations.model.AppDb
 import com.tuvin.pixelautomations.model.AutomationRepository
 
@@ -24,6 +26,8 @@ class App : Application() {
         Clock.load(this)
         ThemeSettings.load(this)
         TabSwipes.load(this)
+        Voice.load(this)
+        Updates.clean(this)
         Notifications.createChannels(this)
     }
 }

@@ -22,6 +22,8 @@
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <!-- Actions. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Check for Updates in Settings: hands the new version to Android, which asks before it installs it. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Send Location / Capture Photo / Record Audio (anti-theft), run from a foreground service. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -203,6 +205,7 @@
         <receiver android:name=".engine.ConfirmReceiver" android:exported="false" />
         <receiver android:name=".engine.MenuReceiver" android:exported="false" />
         <receiver android:name=".engine.GeofenceReceiver" android:exported="false" />
+        <receiver android:name=".setup.UpdateResult" android:exported="false" />
         <receiver android:name=".engine.BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

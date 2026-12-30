@@ -6,7 +6,8 @@ phone: when you arrive home, when a charger is connected, at sunset, when an app
 Everything runs and stays on the phone. There is no account, no cloud, and no analytics. Shortcuts can be
 exported and imported as a JSON file. The only things that leave the phone are requests **you** configure (a
 webhook, a Home Assistant call, or a message you send), the places you look up, which Android's own address
-service answers, and, if you switch on Android Auto, what the car's screen shows of your shortcuts.
+service answers, the question for a newer version when you tap **Check for Updates**, and, if you switch on Android
+Auto, what the car's screen shows of your shortcuts.
 
 **[⬇️ Download the latest APK](https://github.com/DogT1/cuelet/releases/latest)**  ·  **[🌐 Website](https://dogt1.github.io/cuelet/)**  ·  Android 14+
 
@@ -33,6 +34,11 @@ service answers, and, if you switch on Android Auto, what the car's screen shows
   a step says, shows or sends, such as “**Sender** wrote: **Message**”.
 - **An editor like the iPhone's:** each step is a sentence, and you tap the blue words in it to change them. With a
   search for actions, Undo and Redo, and a Run button to try it out.
+- **Shortcuts by Voice** (experimental, off until you switch it on in Settings): say or type "When I plug in the charger, turn on
+  Do Not Disturb", in English or Hebrew, and check the shortcut that comes of it. Fixed rules on the phone do that, no AI
+  model, so it works on any phone and doesn't understand everything. For harder wishes, hand your words to an AI app of
+  your choice and paste its answer.
+- **Check for Updates** in Settings: finds, downloads and opens a new version from this page, only when you tap it.
 - **A tutorial** with pages to try out, which ends with a first shortcut of your own.
 - **Your shortcuts in Android Auto**, to run with a tap on the car's screen. Off until you switch it on in Settings, and
   not tried in a real car yet.
@@ -88,6 +94,13 @@ once and allow Physical activity.
   player.
 - To find an address, or the name of the place you are at, Cuelet asks Android's address service, which on most phones
   is Google's.
+- **Shortcuts by Voice** opens the phone's own speech window, usually Google's, and only gets the text of what you said. That
+  service may send your voice to its maker, by its own rules and settings. What you said is turned into a shortcut on the
+  phone, isn't kept, and leaves it only if you tap **Ask an AI App**: then the app you choose gets your words, and a list
+  of the sentences that Cuelet understands.
+- **Check for Updates** in Settings asks GitHub for the newest release, and only when you tap it. As with any website,
+  GitHub then sees your internet address, and also which version of Cuelet you have, but nothing about your shortcuts.
+  An update is downloaded only when you tap Download, and Android asks you before it is installed.
 - The accessibility service receives only "which app came to the front" events. It reads the screen only to press Send in
   WhatsApp or Telegram, if you choose Auto-send for Send Location. While it is on, the actions you choose can also open
   apps and links, lock the screen, take screenshots, and use the camera and microphone in the background.

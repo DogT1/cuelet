@@ -18,6 +18,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.tuvin.pixelautomations.BuildConfig
@@ -27,6 +30,7 @@ import com.tuvin.pixelautomations.setup.AppLanguage
 import com.tuvin.pixelautomations.setup.Connections
 import com.tuvin.pixelautomations.setup.I18n
 import com.tuvin.pixelautomations.setup.Permissions
+import com.tuvin.pixelautomations.setup.Updates
 import com.tuvin.pixelautomations.setup.t
 import com.tuvin.pixelautomations.ui.ActionRow
 import com.tuvin.pixelautomations.ui.BackButton
@@ -34,6 +38,7 @@ import com.tuvin.pixelautomations.ui.ChoiceRow
 import com.tuvin.pixelautomations.ui.Glyphs
 import com.tuvin.pixelautomations.ui.Group
 import com.tuvin.pixelautomations.ui.InputRow
+import com.tuvin.pixelautomations.ui.LateTaps
 import com.tuvin.pixelautomations.ui.LinkRow
 import com.tuvin.pixelautomations.ui.MenuRow
 import com.tuvin.pixelautomations.ui.Note
@@ -46,6 +51,8 @@ import com.tuvin.pixelautomations.ui.ThemeSettings
 import com.tuvin.pixelautomations.ui.reachable
 import com.tuvin.pixelautomations.ui.signals
 import com.tuvin.pixelautomations.ui.withText
+import com.tuvin.pixelautomations.voice.Voice
+import com.tuvin.pixelautomations.voice.VoiceWords
 
 /** [refresh]: changes when permissions may have changed. [onUnblock]: asks Android not to hold the app back to save battery. */
 @Composable
@@ -58,6 +65,17 @@ fun SettingsPage(
 
     Page(t("Settings"), start = { BackButton(t("All Shortcuts"), onBack) }) {
         item { Group(Modifier.padding(bottom = 22.dp)) { LinkRow(t("How to Use Cuelet"), onClick = onTutorial) } }
+        item {
+            val step = Updates.step
+            Group(Modifier.padding(bottom = 22.dp)) {
+                step.says()?.let { NoteRow(it, Modifier.fillMaxWidth().reachable().semantics { liveRegion = LiveRegionMode.Polite }) }
+                step.more()?.let { NoteRow(it, Modifier.fillMaxWidth().reachable()) }
+                ActionRow(step.button()) {
+                    LateTaps.ignore() // the same row does something else next
+                    Updates.tap(ctx)
+                }
+            }
+        }
         item {
             Group {
                 MenuRow(t("Language"), languages(), I18n.setting) {
@@ -85,6 +103,9 @@ fun SettingsPage(
             Group(Modifier.padding(top = 22.dp), note = t("While this is off, swiping an automation to the side deletes it.")) {
                 SwitchRow(t("Swipe Between Tabs"), TabSwipes.on) { TabSwipes.set(ctx, it) }
             }
+        }
+        item {
+            Group(title = t("Experimental"), note = VoiceWords.about) { SwitchRow(t("Shortcuts by Voice"), Voice.on) { Voice.set(ctx, it) } }
         }
         item {
             Group(Modifier.padding(top = 22.dp)) {

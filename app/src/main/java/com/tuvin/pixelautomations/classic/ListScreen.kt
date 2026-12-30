@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
@@ -77,6 +78,7 @@ import com.tuvin.pixelautomations.setup.t
 import com.tuvin.pixelautomations.ui.Capped
 import com.tuvin.pixelautomations.ui.LateTaps
 import com.tuvin.pixelautomations.ui.justOpened
+import com.tuvin.pixelautomations.voice.Voice
 import kotlinx.coroutines.launch
 
 /**
@@ -120,6 +122,7 @@ fun ListScreen(
                 LargeTopAppBar(
                     { Text("Cuelet", Modifier.semantics { heading() }) },
                     actions = {
+                        if (Voice.on) IconButton({ vm.open(Screen.VOICE) }) { Icon(Icons.Filled.Mic, t("New Shortcut by Voice")) }
                         IconButton({ vm.open(Screen.SETTINGS) }) { Icon(Icons.Filled.Settings, t("Settings")) }
                         IconButton({ vm.show(LOG) }) { Icon(Icons.Filled.History, t("Run Log")) }
                         IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, t("More")) }

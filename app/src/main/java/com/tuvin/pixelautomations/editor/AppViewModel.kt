@@ -26,9 +26,13 @@ import com.tuvin.pixelautomations.model.Toggle
 import com.tuvin.pixelautomations.model.Trigger
 import com.tuvin.pixelautomations.setup.Clock
 import com.tuvin.pixelautomations.setup.I18n
+import com.tuvin.pixelautomations.setup.Updates
 import com.tuvin.pixelautomations.setup.bare
 import com.tuvin.pixelautomations.setup.t
 import com.tuvin.pixelautomations.triggers.TimeOfDayTrigger
+import com.tuvin.pixelautomations.voice.Telling
+import com.tuvin.pixelautomations.voice.Understood
+import com.tuvin.pixelautomations.voice.lookAround
 import com.tuvin.pixelautomations.ui.Hue
 import com.tuvin.pixelautomations.ui.ThemeSettings
 import java.io.File
@@ -48,7 +52,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The pages that open over the three tabs. */
-enum class Screen { EDITOR, SETTINGS, CONNECTIONS, CAR, TUTORIAL }
+enum class Screen { EDITOR, SETTINGS, CONNECTIONS, CAR, TUTORIAL, VOICE }
 
 /** How an automation's run is going or, if it was started here, how it ended. */
 enum class RunState { RUNNING, DONE, FAILED }
@@ -115,6 +119,7 @@ class AppViewModel(application: Application, private val saved: SavedStateHandle
     private fun go(to: List<Screen>) {
         if (Screen.TUTORIAL in screens - to.toSet()) greeted()
         if (Screen.CONNECTIONS !in to) typed = null
+        if (Screen.SETTINGS in screens - to.toSet()) Updates.leave(getApplication())
         screens = to
         saved["screens"] = to.joinToString(",") { it.name }
     }
@@ -144,6 +149,22 @@ class AppViewModel(application: Application, private val saved: SavedStateHandle
         edit(Kept(Draft(name = if (name in names) nextName(name, names) else name, actions = steps, color = nextColor(all), symbol = "bulb")))
         practice = Practice(steps)
         greeted()
+    }
+
+    // ---- A shortcut that is said ----
+
+    /** What was said so far. What becomes of it opens in the editor, and nothing is kept before someone has seen it there. */
+    val telling = Telling(saved, viewModelScope, { lookAround(application, repo.all()) }, ::made)
+
+    /** What the draft in the editor was made of, if it was said. */
+    var heard by mutableStateOf<Understood?>(null)
+
+    private fun made(it: Understood) {
+        if (screens.lastOrNull() != Screen.VOICE) return // they went back meanwhile
+        val all = automations.value.orEmpty()
+        edit(Kept(it.draft.copy(color = nextColor(all))))
+        heard = it
+        editing?.run { draft.gaps(all).firstOrNull()?.let(::show) }
     }
 
     // ---- The editor ----
@@ -177,6 +198,7 @@ class AppViewModel(application: Application, private val saved: SavedStateHandle
         if (!again) saved["number"] = ++number
         if (ends[kept.draft.id] == RunState.FAILED) ends.remove(kept.draft.id)
         practice = null
+        heard = null
         editing = Editing(kept.base, kept.draft, kept.ids, onChange = ::keep)
         open(Screen.EDITOR)
         keep()
@@ -214,7 +236,8 @@ class AppViewModel(application: Application, private val saved: SavedStateHandle
     fun saveDraft() {
         val a = editing?.draft?.build() ?: return
         val lesson = practice
-        close {
+        if (Screen.VOICE in screens) telling.done()
+        close(screens.takeWhile { it != Screen.EDITOR && it != Screen.VOICE }) {
             val id = repo.save(a)
             if (a.id == 0L) numbered(id)
             lesson?.id = id
@@ -227,13 +250,12 @@ class AppViewModel(application: Application, private val saved: SavedStateHandle
     fun discardDraft() {
         if (editing?.base == null) stop(0)
         practice = null
-        close {}
+        close(screens.takeWhile { it != Screen.EDITOR }) {}
     }
 
-    private fun close(finish: suspend () -> Unit) {
+    private fun close(below: List<Screen>, finish: suspend () -> Unit) {
         val writing = keeping
         editing = null
-        val below = screens.takeWhile { it != Screen.EDITOR }
         go(if (Screen.TUTORIAL in below) emptyList() else below) // what was learned there is done now
         viewModelScope.launch {
             writing?.cancelAndJoin()

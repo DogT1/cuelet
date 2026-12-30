@@ -214,7 +214,10 @@ class NotifListener : NotificationListenerService() {
             val from = last?.getParcelable("sender_person", Person::class.java)
             val me = e.getParcelable(Notification.EXTRA_MESSAGING_PERSON, Person::class.java)
             // Android 15 hides messages with a code from other apps: it takes out all names, and says that they were sent just now.
-            val hidden = from != null && from.name.isNullOrEmpty() && me?.name.isNullOrEmpty()
+            // While an app is locked, Android 17 takes out everything. Only the name of the chat is left, for its shortcut.
+            val hidden = if (last == null) sbn.notification.run {
+                category == Notification.CATEGORY_MESSAGE && shortcutId != null && actions.isNullOrEmpty() && !e.containsKey(Notification.EXTRA_TEMPLATE)
+            } else from != null && from.name.isNullOrEmpty() && me?.name.isNullOrEmpty()
             // With a Google account. For others, it shows the time of the moment.
             val gmail = sbn.packageName == Apps.GMAIL && sbn.tag?.startsWith("gig:") == true
             // Not for a secret chat, "tgenc7_0": there it is the same for all that were only announced.

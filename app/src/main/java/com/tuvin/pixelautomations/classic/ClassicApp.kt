@@ -127,6 +127,10 @@ fun ClassicApp(vm: AppViewModel, refresh: Int, heldBack: Boolean, events: Classi
                             events.onUnblock,
                         )
                     }
+                    screen == Screen.VOICE -> {
+                        BackHandler { vm.close(Screen.VOICE) }
+                        VoiceScreen(vm.telling, onBack = { vm.close(Screen.VOICE) })
+                    }
                     screen == Screen.CAR -> {
                         BackHandler { vm.close(Screen.CAR) }
                         CarScreen(onBack = { vm.close(Screen.CAR) })

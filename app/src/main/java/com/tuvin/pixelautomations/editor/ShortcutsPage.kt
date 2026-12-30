@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.PriorityHigh
 import androidx.compose.material3.CircularProgressIndicator
@@ -91,6 +92,7 @@ import com.tuvin.pixelautomations.ui.margin
 import com.tuvin.pixelautomations.ui.shades
 import com.tuvin.pixelautomations.ui.signals
 import com.tuvin.pixelautomations.ui.withText
+import com.tuvin.pixelautomations.voice.Voice
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -145,6 +147,7 @@ fun ShortcutsPage(state: HomeState, cards: CardEvents, lift: Lift, picked: List<
                 title, scrolled, paper, start = { BarButton(t("Settings"), onClick = cards.home.onSettings) },
                 end = {
                     if (all.isNotEmpty()) BarButton(t("Select")) { onPicked(emptyList()) }
+                    if (Voice.on) BarSymbol(Icons.Rounded.Mic, t("New Shortcut by Voice"), onClick = cards.home.onVoice)
                     BarSymbol(Glyphs.Plus, t("New Shortcut")) { cards.home.onNew(null) }
                 },
             )

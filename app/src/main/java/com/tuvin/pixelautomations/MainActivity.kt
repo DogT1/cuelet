@@ -71,6 +71,7 @@ import com.tuvin.pixelautomations.model.sends
 import com.tuvin.pixelautomations.setup.Clock
 import com.tuvin.pixelautomations.setup.I18n
 import com.tuvin.pixelautomations.setup.Permissions
+import com.tuvin.pixelautomations.setup.Updates
 import com.tuvin.pixelautomations.setup.t
 import com.tuvin.pixelautomations.ui.Alert
 import com.tuvin.pixelautomations.ui.Answer
@@ -78,6 +79,7 @@ import com.tuvin.pixelautomations.ui.CueletTheme
 import com.tuvin.pixelautomations.ui.LateTaps
 import com.tuvin.pixelautomations.ui.ThemeSettings
 import com.tuvin.pixelautomations.ui.numb
+import com.tuvin.pixelautomations.voice.VoicePage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -165,6 +167,7 @@ class MainActivity : ComponentActivity() {
                 setTheme(style)
                 splashScreen.setSplashScreenTheme(style) // from the next start on
             }
+            LaunchedEffect(Updates.question) { Updates.ask(this@MainActivity) }
             // Right-to-left in Hebrew, left-to-right in English, whatever the phone's own language is.
             CompositionLocalProvider(LocalLayoutDirection provides if (I18n.hebrew) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 if (ThemeSettings.classic) {
@@ -234,7 +237,7 @@ class MainActivity : ComponentActivity() {
                                     onEdit = { if (!again(it)) vm.edit(it) }, onRun = ::run, onStop = { if (!again(it)) vm.stop(it.id) }, onSave = { vm.save(it) },
                                     onDuplicate = { vm.duplicate(it) }, onShare = ::share,
                                     onDelete = { vm.delete(it) }, onUndoDelete = vm::undoDelete, onUndoGone = { vm.deleted = emptyList() },
-                                    onFreshShown = { vm.fresh = null }, onHintClosed = { vm.practice = null },
+                                    onFreshShown = { vm.fresh = null }, onHintClosed = { vm.practice = null }, onVoice = { vm.open(Screen.VOICE) },
                                 )
                             },
                         )
@@ -251,9 +254,9 @@ class MainActivity : ComponentActivity() {
                                     onShare = { share(listOf(editing.draft.build())) },
                                     onDuplicate = { vm.duplicate(listOf(editing.draft.build())); toast(t("The copy is in All Shortcuts.")) },
                                     onRun = { run(editing.draft.build()) }, onStop = { if (!again(editing.draft.build())) vm.stop(editing.draft.id) },
-                                    onHintClosed = { vm.practice = null },
+                                    onHintClosed = { vm.practice = null; vm.heard = null },
                                 ),
-                                vm.practice?.takeIf { it.id == null },
+                                vm.practice?.takeIf { it.id == null }, vm.heard,
                             )
                         }
                         Screen.SETTINGS -> {
@@ -273,6 +276,10 @@ class MainActivity : ComponentActivity() {
                         Screen.CAR -> {
                             BackHandler { vm.close(Screen.CAR) }
                             CarPage(onBack = { vm.close(Screen.CAR) })
+                        }
+                        Screen.VOICE -> {
+                            BackHandler { vm.close(Screen.VOICE) }
+                            VoicePage(vm.telling, onBack = { vm.close(Screen.VOICE) })
                         }
                         Screen.TUTORIAL -> TutorialPage(first = all.orEmpty().isEmpty(), onClose = { vm.close(Screen.TUTORIAL) }, onPractise = vm::practise)
                     }

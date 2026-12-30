@@ -105,6 +105,8 @@ import com.tuvin.pixelautomations.ui.fades
 import com.tuvin.pixelautomations.ui.focusWhen
 import com.tuvin.pixelautomations.ui.margins
 import com.tuvin.pixelautomations.ui.signals
+import com.tuvin.pixelautomations.voice.HeardCard
+import com.tuvin.pixelautomations.voice.Understood
 import kotlinx.coroutines.delay
 
 /** What the editor hands on to the rest of the app. */
@@ -129,11 +131,11 @@ private enum class Asking { GAPS, SETUP, RUN }
  * An automation as a page of sentences: when it runs, then what it does, one card for each step. Everything can be changed
  * in place. The page keeps its changes when it closes and only asks if something is still missing. [others]: the saved
  * automations besides this one. [refresh]: changes when permissions may have changed. [run]: how a run from here is going.
- * [practice]: it is a first shortcut, and a hint above the panel says what to do next.
+ * [practice]: it is a first shortcut, and a hint above the panel says what to do next. [heard]: what it was made of, if it was said.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun EditScreen(editing: Editing, others: List<Automation>, refresh: Int, run: RunState?, events: EditorEvents, practice: Practice? = null) {
+fun EditScreen(editing: Editing, others: List<Automation>, refresh: Int, run: RunState?, events: EditorEvents, practice: Practice? = null, heard: Understood? = null) {
     val ctx = LocalContext.current
     val draft = editing.draft
     val catalog = remember(I18n.setting) { actionCatalog() }
@@ -157,7 +159,7 @@ fun EditScreen(editing: Editing, others: List<Automation>, refresh: Int, run: Ru
     SearchForSun(editing)
 
     // The rows above the trigger. A list stays where it is when one appears above its first row, so it has to be taken there.
-    val above = listOf(setup.isNotEmpty(), draft.trigger != null && !draft.enabled).count { it }
+    val above = listOf(heard != null, setup.isNotEmpty(), draft.trigger != null && !draft.enabled).count { it }
     LaunchedEffect(above) { if (list.firstVisibleItemIndex <= above && list.firstVisibleItemScrollOffset == 0) list.animateScrollToItem(0) }
 
     // A step that was just added, or the first card that still lacks something, comes into sight with room below it for its settings.
@@ -220,6 +222,7 @@ fun EditScreen(editing: Editing, others: List<Automation>, refresh: Int, run: Ru
         val beside = margins()
         val details = remember(draft, others) { draft.details(others) }
         CompositionLocalProvider(LocalDetails provides details) { LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, contentPadding = PaddingValues(beside, 10.dp, beside, 28.dp)) {
+            if (heard != null) item(key = "heard") { HeardCard(heard, events.onHintClosed, Modifier.padding(bottom = 16.dp)) }
             if (setup.isNotEmpty()) {
                 item(key = "setup") { Box(Modifier.padding(bottom = 16.dp)) { SetupCard(setup, events.onConnections) { answers++ } } }
             }
