@@ -89,7 +89,7 @@ enum class Kind(val label: String) {
     TIME("Time of Day"), CHARGER("Charger"), BATTERY("Battery Level"), LOW_POWER("Battery Saver"),
     AIRPLANE("Airplane Mode"), BLUETOOTH("Bluetooth"), WIFI("Wi-Fi"), AUTO("Android Auto"),
     ARRIVE("Arrive"), LEAVE("Leave"), COMMUTE("Before I Commute"),
-    EMAIL("Email"), MESSAGE("Message"), ALARM("Alarm"), SLEEP("Sleep"), FOCUS("Do Not Disturb"),
+    EMAIL("Email"), MESSAGE("Message"), NOTIFICATION("Notification"), ALARM("Alarm"), SLEEP("Sleep"), FOCUS("Do Not Disturb"),
     TRANSACTION("Transaction"), SOUND("Sound Recognition"), APP("App"), NFC("NFC"), WORKOUT("Workout");
 
     companion object {
@@ -109,6 +109,7 @@ enum class Kind(val label: String) {
             is Trigger.BeforeCommute -> COMMUTE
             is Trigger.Email -> EMAIL
             is Trigger.Message -> MESSAGE
+            is Trigger.Notification -> NOTIFICATION
             is Trigger.Alarm -> ALARM
             is Trigger.Sleep -> SLEEP
             is Trigger.Focus -> FOCUS
@@ -132,6 +133,7 @@ fun hint(k: Kind): String = when (k) {
     Kind.AUTO -> "When Android Auto connects or disconnects"
     Kind.EMAIL -> "When you get an email"
     Kind.MESSAGE -> "When you get a message"
+    Kind.NOTIFICATION -> "When an app shows a notification"
     Kind.TRANSACTION -> "When you pay with Google Wallet"
     Kind.AIRPLANE -> "When Airplane Mode turns on or off"
     Kind.WIFI -> "When the phone joins or leaves Wi-Fi"
@@ -156,6 +158,7 @@ private fun Kind.example(): Trigger = when (this) {
     Kind.COMMUTE -> Trigger.BeforeCommute(Place(t("Home"), 1.0, 1.0), Place(t("Work"), 1.0, 1.0), 8, 0, 15)
     Kind.EMAIL -> Trigger.Email(senders = listOf(t("Dana")))
     Kind.MESSAGE -> Trigger.Message(senders = listOf(t("Mum")))
+    Kind.NOTIFICATION -> Trigger.Notification(listOf(AppRef("", "DHL")), contains = t("delivered"))
     Kind.WIFI -> Trigger.WiFi(listOf("Home-5G"))
     Kind.BLUETOOTH -> Trigger.Bluetooth(listOf(BtDevice("", t("My car"))))
     Kind.NFC -> Trigger.Nfc("1", t("Bedside"))
@@ -175,6 +178,7 @@ val Kind.icon: ImageVector
         Kind.AUTO -> Icons.Rounded.DirectionsCar
         Kind.EMAIL -> Icons.Rounded.Email
         Kind.MESSAGE -> Icons.AutoMirrored.Rounded.Chat
+        Kind.NOTIFICATION -> Icons.Rounded.Notifications
         Kind.TRANSACTION -> Icons.Rounded.Payment
         Kind.AIRPLANE -> Icons.Rounded.AirplanemodeActive
         Kind.WIFI -> Icons.Rounded.Wifi
@@ -192,7 +196,7 @@ val Kind.icon: ImageVector
 private val triggerGroups: List<Pair<String, List<Kind>>> = listOf(
     "Time & routine" to listOf(Kind.TIME, Kind.ALARM, Kind.SLEEP, Kind.WORKOUT),
     "Places & travel" to listOf(Kind.ARRIVE, Kind.LEAVE, Kind.COMMUTE, Kind.AUTO),
-    "Messages & payments" to listOf(Kind.EMAIL, Kind.MESSAGE, Kind.TRANSACTION),
+    "Messages & payments" to listOf(Kind.EMAIL, Kind.MESSAGE, Kind.NOTIFICATION, Kind.TRANSACTION),
     "Connections" to listOf(Kind.WIFI, Kind.BLUETOOTH, Kind.AIRPLANE, Kind.NFC),
     "Battery & power" to listOf(Kind.CHARGER, Kind.BATTERY, Kind.LOW_POWER),
     "Apps & sound" to listOf(Kind.APP, Kind.SOUND, Kind.FOCUS),
@@ -209,6 +213,7 @@ val Kind.hue: Hue
         Kind.FOCUS -> Hue.INDIGO
         Kind.APP -> Hue.PURPLE
         Kind.SOUND -> Hue.PINK
+        Kind.NOTIFICATION -> Hue.RED
         Kind.TRANSACTION -> Hue.GREY
     }
 
@@ -244,6 +249,7 @@ fun Kind.make(textApp: String): Trigger = when (this) {
     Kind.COMMUTE -> Trigger.BeforeCommute(Place.NONE, Place.NONE, 8, 0)
     Kind.EMAIL -> Trigger.Email()
     Kind.MESSAGE -> Trigger.Message(apps = listOf(textApp, Apps.WHATSAPP).distinct())
+    Kind.NOTIFICATION -> Trigger.Notification()
     Kind.ALARM -> Trigger.Alarm()
     Kind.SLEEP -> Trigger.Sleep()
     Kind.FOCUS -> Trigger.Focus()
@@ -405,6 +411,7 @@ fun suggestions(draft: Draft, all: List<EntryGroup<Action>>): List<Entry<Action>
         is Trigger.WiFi, is Trigger.AirplaneMode -> listOf("Set Ringer", "Set Bluetooth", "Show Notification")
         is Trigger.Charger, is Trigger.BatteryLevel, is Trigger.LowPowerMode -> listOf("Show Notification", "Brightness", "Speak Text")
         is Trigger.Message -> listOf("Speak Text", "Reply", "Show Notification")
+        is Trigger.Notification -> listOf("Speak Text", "Vibrate", "Flashlight")
         is Trigger.Email, is Trigger.Transaction -> listOf("Speak Text", "Show Notification", "Vibrate")
         is Trigger.App -> listOf("Brightness", "Do Not Disturb", "Set Volume")
         is Trigger.Workout -> listOf("Media", "Do Not Disturb", "Set Volume")

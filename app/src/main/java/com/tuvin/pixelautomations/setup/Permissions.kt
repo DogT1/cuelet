@@ -177,7 +177,7 @@ object Permissions {
         // Sunrise/sunset store the place when the automation is made; location is only needed then.
         is Trigger.TimeOfDay -> if (t.solar != null && t.lat == null) listOf(FINE_LOCATION) else emptyList()
         // Sleep works from Do Not Disturb/Mode changes, which need no special access.
-        is Trigger.Email, is Trigger.Message, is Trigger.Alarm,
+        is Trigger.Email, is Trigger.Message, is Trigger.Notification, is Trigger.Alarm,
         is Trigger.Transaction, is Trigger.SoundRecognition -> listOf(NOTIFICATION_ACCESS)
         is Trigger.App -> listOf(ACCESSIBILITY)
         else -> emptyList()

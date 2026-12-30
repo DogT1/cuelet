@@ -258,11 +258,11 @@ class CarTest {
     @Test fun aTextHasNoSecretsInIt() {
         val address = "https://me:word@example.com:8123/hook?key=secret"
         val list = list(
-            shortcut("", Action.CopyToClipboard("https://[2001:db8::1]:80/on my way?key=secret")), shortcut("", Action.Speak("See $address\nnow")),
+            shortcut("", Action.CopyToClipboard("https://[2001:db8::1]:80/on my way?key=secret")), shortcut("", Action.Speak("See $address\nnow")), shortcut("", Action.Reply(address)),
             shortcut("", Action.ShowNotification(address)), shortcut("Open $address", harmless),
             shortcut("", harmless, trigger = Trigger.Message(contains = address)), shortcut("Mail", harmless, trigger = Trigger.Email(subjectContains = address)),
         )
-        val names = listOf("Open example.com", "Show notification “example.com”", "Speak “See example.com”", "Copy “[2001:db8::1]”")
+        val names = listOf("Open example.com", "Show notification “example.com”", "Reply “example.com”", "Speak “See example.com”", "Copy “[2001:db8::1]”")
         assertEquals(names, list.titles("shortcuts"))
         assertEquals(
             listOf("Mail: When I get an email subject has “example.com”", "When I get a message containing “example.com”: Copy “a”"),

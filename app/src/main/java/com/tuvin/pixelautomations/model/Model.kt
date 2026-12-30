@@ -156,6 +156,15 @@ sealed interface Trigger {
         val closed: Boolean = false,
     ) : Trigger
 
+    /** A notification of the chosen app(s), or of [any] app. With [any] it needs a word, or everything the phone shows would start it. */
+    @Serializable
+    @SerialName("notification")
+    data class Notification(
+        val apps: List<AppRef> = emptyList(),
+        val any: Boolean = false,
+        val contains: String = "",
+    ) : Trigger
+
     /**
      * iOS "Apple Watch Workout" → Galaxy Watch (Wear OS): a workout Starts / Ends. [types] are Health Services
      * exercise type names (e.g. "RUNNING"); empty = any workout. Reported by the companion watch app.
@@ -707,6 +716,14 @@ fun Trigger.sentence(): Sentence = when (this) {
         val which = if (apps.isEmpty()) Piece(t("an app"), Slot.APPS, blank = true) else Piece(apps.joinToString { it.name }, Slot.APPS)
         val event = if (opened && closed) 2 else if (closed) 1 else 0
         vary(Slot.EVENT, event, listOf("When %s is opened", "When %s is closed", "When %s is opened or closed"), which)
+    }
+    is Trigger.Notification -> {
+        val which = when {
+            any -> Piece(t("any app"), Slot.APPS)
+            apps.isEmpty() -> Piece(t("an app"), Slot.APPS, blank = true)
+            else -> Piece(apps.joinToString { it.name }, Slot.APPS)
+        }
+        say("When I get a notification") + say(" from %s", which) + holding(" containing “%s”", contains)
     }
     is Trigger.Nfc -> say("When I tap %s", Piece(name.ifBlank { t("NFC tag") }, Slot.TAG, blank = tagId.isBlank()))
     is Trigger.Workout -> {

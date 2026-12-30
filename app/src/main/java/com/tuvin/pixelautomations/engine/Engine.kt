@@ -19,6 +19,7 @@ import com.tuvin.pixelautomations.model.Automation
 import com.tuvin.pixelautomations.model.Detail
 import com.tuvin.pixelautomations.model.RunLogRow
 import com.tuvin.pixelautomations.model.RunMode
+import com.tuvin.pixelautomations.model.everyStep
 import com.tuvin.pixelautomations.model.known
 import com.tuvin.pixelautomations.setup.Permissions
 import com.tuvin.pixelautomations.triggers.ArriveLeaveTrigger
@@ -71,16 +72,27 @@ object Engine {
         ctx.app.repo.all().filter { it.enabled && matches(it) }.forEach { fire(ctx, it, why, details) }
     }
 
-    /** What the automations were started by that now ask whether to run, by their ids: that of the notification that is there. */
-    val asked = ConcurrentHashMap<Long, Details>()
+    /** A question that is there, and what started the automation that asks. A tap on another one has another [number]. */
+    class Asked(val number: Long, val details: Details)
+
+    /** By the ids of the automations. */
+    val asked = ConcurrentHashMap<Long, Asked>()
+    private var questions = 0L
+
+    /** Who would get the reply, if a step of [a] may send one there. */
+    private suspend fun replyTo(ctx: Context, a: Automation, details: Details) =
+        details.replyTo?.takeIf { everyStep(a.actions, ctx.app.repo.all()).any { it is Action.Reply && (it.groups || details.reply?.group == false) } }
 
     private suspend fun fire(ctx: Context, a: Automation, why: String, details: Details) {
         Log.i(TAG, "trigger: ${a.title} ($why)")
         when (val d = RunRules.decide(a)) {
             RunRules.Decision.AskFirst -> {
                 val result = try {
-                    asked[a.id] = details.orElse(mapOf(Detail.REASON to why))
-                    Notifications.askToRun(ctx, a, why)
+                    val replyTo = replyTo(ctx, a, details)
+                    synchronized(asked) { // of two messages at once, the question must name the one that gets the reply
+                        asked[a.id] = Asked(++questions, details.orElse(mapOf(Detail.REASON to why)))
+                        Notifications.askToRun(ctx, a, why, replyTo, questions)
+                    }
                     t("Asked to run")
                 } catch (e: Exception) {
                     asked -= a.id
@@ -160,8 +172,8 @@ object Engine {
      * Runs [a]'s top-level actions from [start]. A Choose from Menu pauses the run: its notification's buttons
      * resume it through [MenuReceiver] with the chosen option's actions, then the actions after the menu.
      * [tapped]: someone just tapped Run, which opens the camera and microphone to the run. A failure shows a notification
-     * even without [notify], unless the app is [seen] to be on the screen, which then tells about it itself. [details]: what
-     * the steps may use of what started it.
+     * even without [notify], and so does a reply that was left out after a tap, unless the app is [seen] to be on the screen,
+     * which then tells about it itself. [details]: what the steps may use of what started it.
      */
     suspend fun runFrom(
         ctx: Context, a: Automation, start: Int, why: String, notify: Boolean,
@@ -182,7 +194,7 @@ object Engine {
                     if (action is Action.ChooseFromMenu) {
                         // The draft that this is may have been saved meanwhile.
                         val token = synchronized(this@Engine) { PendingMenus.put(a.copy(id = going[job] ?: a.id), i, known) }
-                        Notifications.menu(ctx, a, i, action, token)
+                        Notifications.menu(ctx, a, i, action, token, replyTo(ctx, a, known))
                         waiting = t("Waiting for a choice in “%s”", action.prompt.ifBlank { t("Choose") })
                         break
                     }
@@ -205,7 +217,7 @@ object Engine {
         val result = if (failed) t("Failed: %s", details) else details
         log(ctx, a, why, result)
         Log.i(TAG, "ran ${a.title}: $result")
-        if (notify || failed && !seen()) Notifications.ran(ctx, a, details, failed)
+        if (notify || (failed || tapped && report.leftOut) && !seen()) Notifications.ran(ctx, a, details, failed)
         return RunResult(details.takeIf { failed }, waits = waiting != null, notes = report.notes)
     }
 
@@ -238,11 +250,17 @@ object Engine {
 
 /**
  * Menus waiting for a tap: token → (automation snapshot, index of the menu action, what started it). In memory only; the snapshot
- * also covers unsaved drafts run with Run Now. If Android kills the app meanwhile, the tap is logged as expired.
+ * also covers unsaved drafts run with Run Now. If Android kills the app meanwhile, a tap says so.
  */
 object PendingMenus {
     private val pending = ConcurrentHashMap<Int, Triple<Automation, Int, Details>>()
-    private val next = java.util.concurrent.atomic.AtomicInteger(1)
+
+    /** Not from 1 on: a menu from before the app was closed may still be there, and a tap on it must not answer someone else. */
+    private val first = kotlin.random.Random.nextInt(1_000_000, 200_000_000) // times 10 it's a request code
+    private val next = java.util.concurrent.atomic.AtomicInteger(first)
+
+    /** Whether [token] was given out since the app was started. */
+    fun knows(token: Int) = token in first until next.get()
 
     fun put(a: Automation, index: Int, details: Details = Details()): Int = next.getAndIncrement().also { pending[it] = Triple(a, index, details) }
     fun take(token: Int): Triple<Automation, Int, Details>? = pending.remove(token)

@@ -30,6 +30,7 @@ fun Automation.forTheCar(): Automation = copy(
     trigger = when (val it = trigger) {
         is Trigger.Email -> it.copy(subjectContains = sites(it.subjectContains))
         is Trigger.Message -> it.copy(contains = sites(it.contains))
+        is Trigger.Notification -> it.copy(contains = sites(it.contains))
         else -> it
     },
     actions = actions.map {
@@ -39,6 +40,7 @@ fun Automation.forTheCar(): Automation = copy(
             is Action.ShowNotification -> it.copy(title = sites(it.title))
             is Action.Speak -> it.copy(text = sites(it.text))
             is Action.CopyToClipboard -> it.copy(text = sites(it.text))
+            is Action.Reply -> it.copy(text = sites(it.text))
             else -> it
         }
     },

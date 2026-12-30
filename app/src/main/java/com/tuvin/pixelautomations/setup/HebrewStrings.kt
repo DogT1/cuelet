@@ -1119,8 +1119,8 @@ object HebrewStrings {
         "Reply “%s”" to "תשובה: “%s”",
         "Answers the message that started it" to "תשובה להודעה שהפעילה את הקיצור",
         "Also in groups" to "גם בקבוצות",
-        "Answers in the same chat, through the message's own notification. It only works with the trigger “Message”, and a chat gets at most one reply in 5 minutes." to
-            "עונה באותו צ׳אט, דרך ההתראה של ההודעה עצמה. זה פועל רק עם הטריגר “הודעה”, וכל צ׳אט מקבל לכל היותר תשובה אחת ב-5 דקות.",
+        "Answers in the same chat, through the message's own notification. It only works with the triggers “Message” and “Notification”, and a chat gets at most one reply in 5 minutes." to
+            "עונה באותו צ׳אט, דרך ההתראה של ההודעה עצמה. זה פועל רק עם הטריגרים “הודעה” ו“התראות”, וכל צ׳אט מקבל לכל היותר תשובה אחת ב-5 דקות.",
         "Details can only be in the part after the site's name" to "אפשר להוסיף פרטים רק בחלק שאחרי שם האתר",
         "This step didn't work with the inserted details" to "השלב הזה לא פעל עם הפרטים שנוספו",
         "Nothing to reply to: no message started this" to "אין על מה לענות: לא הודעה הפעילה את זה",
@@ -1130,5 +1130,20 @@ object HebrewStrings {
         "Not replied: the message's notification is gone" to "לא נשלחה תשובה: ההתראה של ההודעה כבר לא קיימת",
         "Reply handed to %s" to "התשובה הועברה אל %s",
         "Not run: what started it was forgotten, because Android closed Cuelet meanwhile" to "לא הופעל: Android סגר בינתיים את Cuelet, ומה שהפעיל את הקיצור נשכח",
+
+        // Notifications of any app
+        "When an app shows a notification" to "כשאפליקציה מציגה התראה",
+        "When I get a notification" to "כשמגיעה התראה",
+        "Notification (%s)" to "התראה (%s)",
+        "Notification contains" to "ההתראה מכילה",
+        "Any app" to "כל אפליקציה",
+        "Required" to "חובה",
+        "any app" to "כל אפליקציה",
+        "delivered" to "נמסרה",
+        "Type a word, or every notification would start it" to "יש להקליד מילה, אחרת כל התראה תפעיל את הקיצור",
+        "Looks at the title and the text. Leaves out what stays there, such as music, navigation and running downloads. The same notification counts again only with a new text, and at most once a minute." to
+            "בודק את הכותרת ואת הטקסט. מתעלם ממה שנשאר מוצג, כמו מוזיקה, ניווט והורדות שעדיין פועלות. אותה התראה נחשבת שוב רק אם הטקסט שלה חדש, ולכל היותר פעם בדקה.",
+        "Not run: it already started %d times within a minute" to "לא הופעל: הקיצור כבר הופעל %d פעמים בתוך דקה",
+        "Not replied: the app doesn't say whether it came from a group" to "לא נשלחה תשובה: האפליקציה לא מציינת אם ההודעה הגיעה מקבוצה",
     )
 }

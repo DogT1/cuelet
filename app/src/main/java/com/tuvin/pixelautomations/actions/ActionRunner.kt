@@ -60,6 +60,15 @@ class RunReport {
 
     /** The texts of the step that runs hold details of what started it. */
     var inserted = false
+
+    /** A reply was left out on purpose. Whoever tapped Run for it would believe that it is on its way. */
+    var leftOut = false
+        private set
+
+    fun leaveOut(why: String) {
+        notes += why
+        leftOut = true
+    }
 }
 
 /** Why something failed, for the log. */
@@ -85,8 +94,8 @@ object ActionRunner {
     }
 
     /** Android quotes what it couldn't open or read. What someone wrote may not get into the run log that way. */
-    private fun RunReport.safe(e: Exception): Exception =
-        if (!inserted || e is IllegalStateException || e is IOException && e !is MalformedURLException) e
+    internal fun RunReport.safe(e: Exception): Exception =
+        if (!inserted || e is IllegalStateException || e is IOException && e !is MalformedURLException && "://" !in e.message.orEmpty()) e
         else IllegalStateException(t("This step didn't work with the inserted details"))
 
     /** [written]: the [action] as it stands in the editor, for what is said about it. */
@@ -260,10 +269,10 @@ object ActionRunner {
         }
         is Action.Reply -> attempt(report) {
             check(action.text.isNotBlank()) { t("The message is empty") }
-            report.notes += when {
-                details.reply != null -> Replies.send(ctx, details.reply, action.text, action.groups)
-                Detail.MESSAGE in details -> error(t("Not replied: this message's notification has no reply button"))
-                else -> t("Nothing to reply to: no message started this")
+            when {
+                details.reply != null -> Replies.send(ctx, details.reply, action.text, action.groups, report)
+                Detail.MESSAGE in details || Detail.TEXT in details -> error(t("Not replied: this message's notification has no reply button"))
+                else -> report.notes += t("Nothing to reply to: no message started this")
             }
         }
         is Action.If -> {

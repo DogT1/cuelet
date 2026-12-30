@@ -22,8 +22,10 @@ import com.tuvin.pixelautomations.editor.move
 import com.tuvin.pixelautomations.editor.step
 import com.tuvin.pixelautomations.editor.withStep
 import com.tuvin.pixelautomations.editor.without
+import com.tuvin.pixelautomations.editor.missing
 import com.tuvin.pixelautomations.model.Action
 import com.tuvin.pixelautomations.model.Apps
+import com.tuvin.pixelautomations.model.AppRef
 import com.tuvin.pixelautomations.model.Automation
 import com.tuvin.pixelautomations.model.AutomationJson
 import com.tuvin.pixelautomations.model.Condition
@@ -58,6 +60,14 @@ class DraftTest {
 
     private fun trip(d: Draft): Draft =
         AutomationJson.json.decodeFromString(Kept.serializer(), AutomationJson.json.encodeToString(Kept.serializer(), Kept(d))).draft
+
+    @Test fun anyAppNeedsAWord() {
+        val apps = listOf(AppRef("a.b", "Parcels"))
+        assertEquals(listOf(Slot.APPS), Trigger.Notification().missing().map { it.first })
+        assertEquals(listOf(Slot.WORDS), Trigger.Notification(apps, any = true).missing().map { it.first })
+        assertEquals(emptyList(), Trigger.Notification(apps).missing())
+        assertEquals(emptyList(), Trigger.Notification(any = true, contains = "delivered").missing())
+    }
 
     @Test fun nothingIsLostBetweenListEditorAndFile() {
         val steps = actionCatalog().flatMap { g -> g.entries.map { it.make() } } +

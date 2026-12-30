@@ -50,7 +50,10 @@ fun outcomeOf(result: String): Outcome {
     return when {
         says("Failed: %s") -> Outcome.FAILED
         says("Asked to run", "Waiting for a choice in “%s”") -> Outcome.ASKED
-        says("Skipped: not at %s", "Stopped after 1 action", "Stopped after %d actions") -> Outcome.SKIPPED
+        says(
+            "Skipped: not at %s", "Stopped after 1 action", "Stopped after %d actions", "Not run: it already started %d times within a minute",
+            "Not run: what started it was forgotten, because Android closed Cuelet meanwhile",
+        ) -> Outcome.SKIPPED
         else -> Outcome.RAN
     }
 }

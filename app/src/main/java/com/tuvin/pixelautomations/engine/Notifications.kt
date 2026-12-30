@@ -1,5 +1,6 @@
 package com.tuvin.pixelautomations.engine
 
+import com.tuvin.pixelautomations.setup.apart
 import com.tuvin.pixelautomations.setup.t
 
 import android.app.Notification
@@ -51,27 +52,33 @@ object Notifications {
             .setOngoing(true)
             .build()
 
-    /** iOS "Run After Confirmation": tap the notification (or Run) to run. */
-    fun askToRun(ctx: Context, a: Automation, why: String) {
+    /**
+     * iOS "Run After Confirmation": tap the notification (or Run) to run. [replyTo]: who would get a reply. That changes with the
+     * next message, so the question says it, and has a [number].
+     */
+    fun askToRun(ctx: Context, a: Automation, why: String, replyTo: String?, number: Long) {
         val run = PendingIntent.getBroadcast(
             ctx, a.id.toInt(),
-            Intent(ctx, ConfirmReceiver::class.java).putExtra(ConfirmReceiver.EXTRA_ID, a.id).putExtra(ConfirmReceiver.EXTRA_WHY, why),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            Intent(ctx, ConfirmReceiver::class.java).putExtra(ConfirmReceiver.EXTRA_ID, a.id).putExtra(ConfirmReceiver.EXTRA_NUMBER, number)
+                .putExtra(ConfirmReceiver.EXTRA_WHY, why),
+            // A second tap does nothing, and neither does one on the question before, which names someone else.
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_ONE_SHOT,
         )
         val n = builder(ctx, CONFIRM)
             .setContentTitle(t("Run “%s”?", a.title))
-            .setContentText(why)
+            .setContentText(listOfNotNull(why, replyTo).joinToString(" · ") { apart(it) })
             .setContentIntent(run)
             .setDeleteIntent(
                 PendingIntent.getBroadcast(
                     ctx, a.id.toInt(),
                     // An action of its own tells it from the one that runs.
-                    Intent(ctx, ConfirmReceiver::class.java).setAction("dismissed").putExtra(ConfirmReceiver.EXTRA_ID, a.id).putExtra(ConfirmReceiver.EXTRA_DISMISSED, true),
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                    Intent(ctx, ConfirmReceiver::class.java).setAction("dismissed").putExtra(ConfirmReceiver.EXTRA_ID, a.id)
+                        .putExtra(ConfirmReceiver.EXTRA_NUMBER, number).putExtra(ConfirmReceiver.EXTRA_DISMISSED, true),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_CANCEL_CURRENT,
                 ),
             )
             .addAction(Notification.Action.Builder(null, t("Run"), run).build())
-            .setAutoCancel(true)
+            // ConfirmReceiver takes it away. Android would take away what is there by then, and that may be the next question.
             .build()
         show(ctx, confirmId(a.id), n)
     }
@@ -87,11 +94,11 @@ object Notifications {
 
     fun cancelAsk(ctx: Context, id: Long) = nm(ctx).cancel(confirmId(id))
 
-    /** iOS "Choose from Menu": one button per option (Android shows up to 3). */
-    fun menu(ctx: Context, a: Automation, index: Int, menu: Action.ChooseFromMenu, token: Int) {
+    /** iOS "Choose from Menu": one button per option (Android shows up to 3). [replyTo]: who would get a reply. */
+    fun menu(ctx: Context, a: Automation, index: Int, menu: Action.ChooseFromMenu, token: Int, replyTo: String?) {
         val b = builder(ctx, CONFIRM)
             .setContentTitle(menu.prompt.ifBlank { a.title })
-            .setContentText(a.title)
+            .setContentText(listOfNotNull(a.title, replyTo).joinToString(" · ") { apart(it) })
             .setAutoCancel(true)
             // Swiped away, nothing is chosen, and what started the run is forgotten.
             .setDeleteIntent(
@@ -105,7 +112,9 @@ object Notifications {
                 ctx, token * 10 + option,
                 Intent(ctx, MenuReceiver::class.java)
                     .putExtra(MenuReceiver.EXTRA_TOKEN, token)
-                    .putExtra(MenuReceiver.EXTRA_OPTION, option),
+                    .putExtra(MenuReceiver.EXTRA_OPTION, option)
+                    .putExtra(ConfirmReceiver.EXTRA_ID, a.id)
+                    .putExtra(ConfirmReceiver.EXTRA_WHY, t("Chose “%s”", o.label)),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             b.addAction(Notification.Action.Builder(null, o.label, pi).build())

@@ -17,6 +17,8 @@ service answers, and, if you switch on Android Auto, what the car's screen shows
   Email, Message, Transaction (Wallet), Wi-Fi, Bluetooth, NFC, App opened/closed, Airplane Mode, Do Not Disturb
   (iOS Focus), Battery Saver (iOS Low Power), Battery Level, Charger, Sound Recognition, and **Galaxy Watch /
   Wear OS workout** (iOS Apple Watch Workout, via the companion app in `wear/`).
+- **Notification**, a trigger that iOS doesn't have: starts on a notification from the apps you choose, or from any app if
+  it contains a word you typed.
 - **Shortcuts that run with a tap**, shown as cards with their own icon and colour, next to the automations that wait for
   a trigger. Search them, copy them, or share one as a file. Delete has an Undo.
 - **Run After Confirmation** or **Run Immediately**, with **Notify When Run**, like iOS.
@@ -70,10 +72,12 @@ once and allow Physical activity.
   exported or shared file holds your automations as they are, with the phone numbers, places and web requests in them.
   What you enter in Connections is never in it.
 - The notification listener only looks at the apps its triggers support: mail, messages, clock, bedtime, Google Wallet
-  and sound recognition. It compares their notifications with your automations in memory, and drops the text at once if
-  none of them runs. If one runs, its steps can use what you inserted, such as the sender or the message. The text is kept
-  in memory until that run is over, or until you answer or swipe away the question that comes first. Cuelet never saves it,
-  and the run log only has a generic reason ("Message (WhatsApp)"). It leaves the phone only if a step of yours sends it.
+  and sound recognition. The **Notification** trigger adds the apps that you choose in it, or all apps if you switch on
+  "Any app", but only while such an automation is switched on. The listener compares their notifications with your
+  automations in memory, and drops the text at once if none of them runs. If one runs, its steps can use what you
+  inserted, such as the sender or the message. The text is kept in memory until that run is over, or until you answer or
+  swipe away the question that comes first. Cuelet never saves it, and the run log only has a generic reason ("Message
+  (WhatsApp)"). It leaves the phone only if a step of yours sends it.
 - With **Reply**, the chat app itself sends the answer, through the message's own notification. It doesn't answer your own
   messages, answers groups only if you allow it, and each chat at most once in 5 minutes.
 - If you switch on shortcuts in Android Auto, then Android Auto and the Google app on your phone get what the car shows of

@@ -83,6 +83,7 @@ class AppViewModelTest {
         model.runNow(morning.copy(id = 5, actions = listOf(Action.CapturePhoto())))
         until("it failed again") { model.runs[5] == RunState.FAILED }
         Engine.launchRun(app, 5) {}.join() // over before the page could look
+        until("it is over") { 5L !in Engine.runs }
         assertEquals(null, model.runs[5])
     }
 

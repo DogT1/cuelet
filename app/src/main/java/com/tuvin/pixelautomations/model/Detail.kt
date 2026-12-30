@@ -4,7 +4,7 @@ import com.tuvin.pixelautomations.setup.t
 
 /** What the texts of a step can hold: something about what started the run, or about the phone at that moment. */
 enum class Detail(val label: String) {
-    SENDER("Sender"), MESSAGE("Message"), SUBJECT("Subject"), NOTICE("Notification text"), APP("App"), PLACE("Place"), NETWORK("Network"),
+    SENDER("Sender"), MESSAGE("Message"), SUBJECT("Subject"), NOTICE("Notification text"), TITLE("Title"), TEXT("Text"), APP("App"), PLACE("Place"), NETWORK("Network"),
     DEVICE("Device"), TAG("NFC tag"), WORKOUT("Workout type"),
 
     // Known in every run
@@ -32,6 +32,7 @@ fun Trigger.tells(): List<Detail> = when (this) {
     is Trigger.Message -> listOf(Detail.SENDER, Detail.MESSAGE, Detail.APP)
     is Trigger.Email -> listOf(Detail.SENDER, Detail.SUBJECT, Detail.APP)
     is Trigger.Transaction, is Trigger.SoundRecognition -> listOf(Detail.NOTICE)
+    is Trigger.Notification -> listOf(Detail.TITLE, Detail.TEXT, Detail.APP)
     is Trigger.App -> listOf(Detail.APP)
     is Trigger.Arrive, is Trigger.Leave, is Trigger.BeforeCommute -> listOf(Detail.PLACE)
     is Trigger.WiFi -> listOf(Detail.NETWORK)

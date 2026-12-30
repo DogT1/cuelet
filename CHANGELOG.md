@@ -3,6 +3,50 @@
 Notable changes per release. **Before tagging a new version, add a `## vX.Y.Z` section here** — the release
 workflow pulls the matching section into the GitHub Release notes, so every version ships with its fixes listed.
 
+## v0.5.0
+
+### Added
+- **Notification**, a new trigger: "When I get a notification from DHL containing “delivered”". Choose one or more apps. The
+  word is optional, and Cuelet looks for it in the title and the text. With **Any app** it works for every app on the
+  phone, and then it needs a word.
+- With **Insert**, the steps can use the notification's title and text and the name of the app.
+- **Reply** works with this trigger too, for chat apps whose notifications have a reply button. The same limits apply: one
+  reply per chat in 5 minutes, and groups only if you allow them. If an app doesn't say whether a chat is a group, Cuelet
+  treats it as one. It does the same with a chat that isn't called by the name of whoever wrote. It is tested with
+  stand-ins, not with real chat apps yet.
+- It is in the new design and in Classic, in English and Hebrew.
+
+### Fixed
+- If Cuelet asks before a Reply, the question now says who gets it. It names nobody if no reply may go there, as to a group
+  that you didn't allow. When someone else writes meanwhile, a question about them takes its place, and a tap on the one
+  before does nothing. A menu that comes before a Reply says who gets it, too.
+- If you tap Run, or choose from a menu, and the reply doesn't go out, a notification tells you why. When it was held back,
+  for example because the chat already got one in the last 5 minutes, only the run log said so. After a tap on a menu that was
+  still there when Android had closed Cuelet, nothing said so.
+- A quick second tap on Run does nothing any more. It could run the automation twice.
+- The words you look for, also in the Message and Email triggers, are now found if the notification has invisible marks for
+  the direction of writing between them, as on a phone in Hebrew.
+- The run log no longer shows "Not run" with the green check of a run that worked.
+- In Android Auto, a link in the text of a Reply step is now shortened to its site's name, as in other steps.
+- An inserted text can no longer get into the run log when the site's name in a web address has a space in it.
+
+### Good to know
+- It leaves out what stays there, such as music, navigation and running downloads, and Cuelet's own notifications. That a
+  download is done counts.
+- A notification that is shown again only counts if its text is new, and starts the same automation at most once a minute.
+  If it is a list, only its new lines count, unless you swiped it away in between. An automation starts at most 10 times a
+  minute this way. After that, the run log says that it was held back.
+- In a chat, only the newest message counts, and it starts the same automation only once, however often its app shows it,
+  even if it is corrected or deleted later. Messages that were sent before the automation was set up or switched on, or
+  before the phone was started, don't count. What other apps show again after a restart does.
+- It needs no new permission, only the notification access that the Message trigger uses. Besides the mail, chat, clock,
+  bedtime, Wallet and sound recognition apps that it always looks at, Cuelet reads the notifications of the apps you chose,
+  or of all apps with "Any app", only while such an automation is switched on. What they say is never saved, and never in
+  the run log.
+- Only notifications that Android shows can start it. Android 15 and newer may hide the text of those with login codes. If
+  such a code comes as a chat or text message, it starts nothing.
+- Older versions of Cuelet can't open an exported file that has an automation with this trigger in it.
+
 ## v0.4.0
 
 ### Added

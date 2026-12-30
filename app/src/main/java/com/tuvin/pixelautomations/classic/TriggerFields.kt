@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.tuvin.pixelautomations.editor.SunSearch
+import com.tuvin.pixelautomations.editor.aboutNotifications
 import com.tuvin.pixelautomations.editor.appLabel
 import com.tuvin.pixelautomations.editor.currentNetwork
 import com.tuvin.pixelautomations.editor.options
@@ -119,6 +120,12 @@ fun TriggerFields(trigger: Trigger, before: List<Trigger>, sun: SunSearch, onCha
             Check(t("Is Closed"), trigger.closed) { if (it || trigger.opened) onChange(trigger.copy(closed = it)) }
             Small(t("Opened includes switching to the app; closed includes switching away, as on iPhone."))
             AppPicker(trigger.apps, many = true) { onChange(trigger.copy(apps = it)) }
+        }
+        is Trigger.Notification -> {
+            Field(t("Notification contains"), trigger.contains, hint = t(if (trigger.any) "Required" else "Anything")) { onChange(trigger.copy(contains = it)) }
+            Small(aboutNotifications())
+            Check(t("Any app"), trigger.any) { onChange(trigger.copy(any = it)) }
+            if (!trigger.any) AppPicker(trigger.apps, many = true) { onChange(trigger.copy(apps = it)) }
         }
         is Trigger.Nfc -> NfcPicker(trigger, onChange)
         is Trigger.Workout -> {

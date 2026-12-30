@@ -56,7 +56,7 @@ private val percents = (0..100).toList()
 internal val seconds = (1..60) + (65..300 step 5)
 internal val timerLengths = ((10..60 step 5) + (90..570 step 60) + (1..20).map { it * 60 } + (25..60 step 5).map { it * 60 }).distinct().sorted()
 
-internal fun aboutReply() = t("Answers in the same chat, through the message's own notification. It only works with the trigger “Message”, and a chat gets at most one reply in 5 minutes.")
+internal fun aboutReply() = t("Answers in the same chat, through the message's own notification. It only works with the triggers “Message” and “Notification”, and a chat gets at most one reply in 5 minutes.")
 
 /** What was typed as an address. Pasted behind the “https://” that already stands in the field, it would have that twice. */
 internal fun address(typed: String) = typed.trim().replace(Regex("^https?://(?=\\w+://)"), "")

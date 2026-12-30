@@ -434,7 +434,7 @@ html:not(.js) .cat-body{grid-template-columns:1fr}
 
     <div class="block">
       <h3 class="rv">Pick what sets it off.</h3>
-      <p class="rv" style="--d:1">Twenty-one triggers: a time, a place, a message, a charger, an app that opens, an NFC tag you tap. Or none at all, and it runs when you tap its card.</p>
+      <p class="rv" style="--d:1">Twenty-two triggers: a time, a place, a message, a notification, a charger, an app that opens, an NFC tag you tap. Or none at all, and it runs when you tap its card.</p>
       <div class="js-only ctl chips rv" style="--d:2" role="radiogroup" aria-label="Trigger" id="pick-trigger">
         <label><input type="radio" name="trigger" value="time" checked><span class="tile" style="--h:#007AFF"><svg class="i" aria-hidden="true"><use href="#i-Rounded-WatchLater"/></svg></span>Time of Day</label>
         <label><input type="radio" name="trigger" value="arrive"><span class="tile" style="--h:#007AFF"><svg class="i" aria-hidden="true"><use href="#i-Rounded-Place"/></svg></span>Arrive</label>
@@ -589,6 +589,7 @@ html:not(.js) .cat-body{grid-template-columns:1fr}
       <section id="triggers-2" data-kind="triggers" data-title="Messages &amp; payments"><h3>Triggers: Messages &amp; payments</h3><ul>
         <li><span class="tile" style="--h:#007AFF"><svg class="i" aria-hidden="true"><use href="#i-Rounded-Email"/></svg></span><span><b>Email</b><small>When you get an email</small></span><em>When I get an email from Dana</em></li>
         <li><span class="tile" style="--h:#24A544"><svg class="i" aria-hidden="true"><use href="#i-AutoMirrored-Rounded-Chat"/></svg></span><span><b>Message</b><small>When you get a message</small></span><em>When I get a message from Mum</em></li>
+        <li><span class="tile" style="--h:#F53B30"><svg class="i" aria-hidden="true"><use href="#i-Rounded-Notifications"/></svg></span><span><b>Notification</b><small>When an app shows a notification</small></span><em>When I get a notification from DHL containing “delivered”</em></li>
         <li><span class="tile" style="--h:#85858B"><svg class="i" aria-hidden="true"><use href="#i-Rounded-Payment"/></svg></span><span><b>Transaction</b><small>When you pay with Google Wallet</small></span><em>When I pay with Wallet</em></li>
       </ul></section>
       <section id="triggers-3" data-kind="triggers" data-title="Connections"><h3>Triggers: Connections</h3><ul>
@@ -705,7 +706,7 @@ html:not(.js) .cat-body{grid-template-columns:1fr}
     <ul class="rv">
       <li class="cap">No root. It uses Android’s public ways:</li>
       <li><span>Foreground service</span><span>triggers that wait</span></li>
-      <li><span>Notification listener</span><span>mail, messages, alarms, bedtime, payments, sound recognition; what they say is never saved</span></li>
+      <li><span>Notification listener</span><span>mail, messages, alarms, bedtime, payments, sound recognition, and the apps you choose for the Notification trigger, or all apps with Any app; what they say is never saved</span></li>
       <li><span>Accessibility service</span><span>the App trigger, acting from the background; reads the screen only to press Send for Auto-send</span></li>
       <li><span>Geofences</span><span>Arrive and Leave</span></li>
       <li><span>Shizuku</span><span>optional, for a few system switches</span></li>

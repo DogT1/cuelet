@@ -134,6 +134,7 @@ fun symbolOf(kind: Kind?): ImageVector = when (kind) {
     Kind.AUTO -> Icons.Filled.DirectionsCar
     Kind.EMAIL -> Icons.Filled.Email
     Kind.MESSAGE -> Icons.AutoMirrored.Filled.Chat
+    Kind.NOTIFICATION -> Icons.Filled.Notifications
     Kind.TRANSACTION -> Icons.Filled.Payment
     Kind.AIRPLANE -> Icons.Filled.AirplanemodeActive
     Kind.WIFI -> Icons.Filled.Wifi
@@ -157,7 +158,7 @@ fun symbolOf(trigger: Trigger): ImageVector = when ((trigger as? Trigger.TimeOfD
 fun colorOf(kind: Kind?): Color = when (kind) {
     Kind.TIME, Kind.ALARM, Kind.SLEEP, Kind.WORKOUT, null -> Tint.Teal
     Kind.ARRIVE, Kind.LEAVE, Kind.COMMUTE, Kind.AUTO -> Tint.Orange
-    Kind.EMAIL, Kind.MESSAGE -> Tint.Indigo
+    Kind.EMAIL, Kind.MESSAGE, Kind.NOTIFICATION -> Tint.Indigo
     Kind.AIRPLANE, Kind.WIFI, Kind.BLUETOOTH, Kind.FOCUS, Kind.LOW_POWER, Kind.BATTERY, Kind.CHARGER -> Tint.Cyan
     Kind.TRANSACTION, Kind.NFC, Kind.APP, Kind.SOUND -> Tint.Violet
 }
@@ -168,7 +169,7 @@ fun TriggerPage(onCancel: () -> Unit, onPick: (Kind?) -> Unit) {
     val groups = listOf(
         t("Event") to listOf(Kind.TIME, Kind.ALARM, Kind.SLEEP, Kind.WORKOUT),
         t("Travel") to listOf(Kind.ARRIVE, Kind.LEAVE, Kind.COMMUTE, Kind.AUTO),
-        t("Communication") to listOf(Kind.EMAIL, Kind.MESSAGE),
+        t("Communication") to listOf(Kind.EMAIL, Kind.MESSAGE, Kind.NOTIFICATION),
         t("Transaction") to listOf(Kind.TRANSACTION),
         t("Setting") to listOf(
             Kind.AIRPLANE, Kind.WIFI, Kind.BLUETOOTH, Kind.FOCUS, Kind.LOW_POWER, Kind.BATTERY, Kind.CHARGER, Kind.NFC, Kind.APP, Kind.SOUND,

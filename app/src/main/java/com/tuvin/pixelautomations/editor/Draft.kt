@@ -207,6 +207,10 @@ fun Trigger.missing(): List<Pair<Slot, String>> = buildList {
         is Trigger.Email -> need(trigger.apps.isNotEmpty(), Slot.APPS, t("Choose an app"))
         is Trigger.Message -> need(trigger.apps.isNotEmpty(), Slot.APPS, t("Choose an app"))
         is Trigger.App -> need(trigger.apps.isNotEmpty(), Slot.APPS, t("Choose an app"))
+        is Trigger.Notification -> {
+            need(trigger.any || trigger.apps.isNotEmpty(), Slot.APPS, t("Choose an app"))
+            need(!trigger.any || trigger.contains.isNotBlank(), Slot.WORDS, t("Type a word, or every notification would start it"))
+        }
         is Trigger.Nfc -> need(trigger.tagId.isNotBlank(), Slot.TAG, t("Scan a tag"))
         else -> {}
     }

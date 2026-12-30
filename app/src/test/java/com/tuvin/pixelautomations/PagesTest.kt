@@ -53,6 +53,8 @@ class PagesTest {
         check("Skipped: not at %s", "Home", outcome = Outcome.SKIPPED)
         check("Stopped after 1 action", outcome = Outcome.SKIPPED)
         check("Stopped after %d actions", 2, outcome = Outcome.SKIPPED)
+        check("Not run: it already started %d times within a minute", 10, outcome = Outcome.SKIPPED)
+        check("Not run: what started it was forgotten, because Android closed Cuelet meanwhile", outcome = Outcome.SKIPPED)
         I18n.useForTest(true)
         check("Failed: %s", "x", outcome = Outcome.FAILED)
         assertEquals(Outcome.SKIPPED, outcomeOf(t("Skipped: not at %s", "בית")), "without the hyphen")

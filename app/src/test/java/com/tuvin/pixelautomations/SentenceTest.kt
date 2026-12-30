@@ -85,6 +85,8 @@ class SentenceTest {
         Trigger.Email().has { t("When I get an email") },
         Trigger.Email(listOf("Dana"), "invoice").has(SENDER, WORDS) { t("When I get an email") + t(" from %s", "Dana") + t(" subject has “%s”", "invoice") },
         Trigger.Message(listOf("Dana", "Mum"), "100%").has(SENDER, WORDS) { t("When I get a message") + t(" from %s", "Dana, Mum") + t(" containing “%s”", "100%") },
+        Trigger.Notification(listOf(netflix), contains = "new").has(APPS, WORDS) { t("When I get a notification") + t(" from %s", "Netflix") + t(" containing “%s”", "new") },
+        Trigger.Notification(listOf(netflix), any = true, contains = "new").has(APPS, WORDS) { t("When I get a notification") + t(" from %s", t("any app")) + t(" containing “%s”", "new") },
         Trigger.Alarm(AlarmEvent.GOES_OFF).has(EVENT) { t("When an alarm goes off") },
         Trigger.Alarm(AlarmEvent.SNOOZED).has(EVENT) { t("When an alarm is snoozed") },
         Trigger.Alarm(AlarmEvent.STOPPED).has(EVENT) { t("When an alarm is stopped") },

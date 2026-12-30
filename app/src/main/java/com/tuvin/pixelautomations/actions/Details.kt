@@ -16,6 +16,8 @@ import com.tuvin.pixelautomations.model.endOfHost
 import com.tuvin.pixelautomations.setup.Clock
 import com.tuvin.pixelautomations.setup.I18n
 import com.tuvin.pixelautomations.setup.t
+import com.tuvin.pixelautomations.triggers.NotifInfo
+import com.tuvin.pixelautomations.triggers.plain
 import kotlinx.serialization.json.JsonPrimitive
 import java.time.LocalDate
 import java.time.LocalTime
@@ -31,6 +33,9 @@ class Details(private val values: Map<Detail, String> = emptyMap(), val reply: R
     fun orElse(others: Map<Detail, String>) = Details(others + values, reply)
 
     operator fun contains(detail: Detail) = detail in values
+
+    /** Who gets the reply, if there is a way to send one. In a group that's all of it, and the title has its name. */
+    val replyTo: String? get() = reply?.let { values[if (it.group == false) Detail.SENDER else Detail.TITLE] }?.ifBlank { null }
 
     /** [text] with its details filled in. One that isn't known, as after a tap on Run, stays as its name. */
     fun fill(ctx: Context, text: String, into: Into): String {
@@ -62,35 +67,51 @@ class Details(private val values: Map<Detail, String> = emptyMap(), val reply: R
     }
 }
 
-/** The reply button in a message's notification. [chat] tells one conversation from another. */
-class ReplyTo(val app: String, val chat: String, val group: Boolean, val button: PendingIntent, val fields: Array<RemoteInput>)
+/** The reply button in a message's notification. [chat]: hash codes of what the conversation can be told by. [group]: null if the app doesn't say. */
+class ReplyTo(val app: String, val chat: Set<Int>, val group: Boolean?, val button: PendingIntent, val fields: Array<RemoteInput>)
 
 /** For the Reply step: the chat app sends the answer itself, as if it was typed in its notification. */
 object Replies {
     /** Two phones that answer each other by themselves would never stop. */
     private const val PAUSE = 5 * 60_000L
-    private val answered = HashMap<String, Long>()
+    private val answered = HashMap<Int, Long>()
 
-    fun of(sbn: StatusBarNotification, app: String): ReplyTo? {
+    /** Some apps count a chat's messages behind its name. In Hebrew, two of them may be a word. */
+    private val count = Regex("\\s*\\([^()]*(\\d|הודעות)[^()]*\\)$")
+
+    /** [info]: what the notification [sbn] says. */
+    fun of(sbn: StatusBarNotification, app: String, info: NotifInfo): ReplyTo? {
         val n = sbn.notification
         val e = n.extras
-        val action = (n.actions.orEmpty().toList() + Notification.WearableExtender(n).actions).firstOrNull { a ->
-            // One that opens a page, or that nothing can be added to, can't take a text.
-            a.remoteInputs.orEmpty().any { it.allowFreeFormInput } && a.actionIntent?.let { !it.isActivity && !it.isImmutable } == true
-        } ?: return null
-        val group = if (e.containsKey(Notification.EXTRA_IS_GROUP_CONVERSATION)) e.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION)
-        else !e.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE).isNullOrBlank()
-        return ReplyTo(app, "${sbn.packageName} ${n.shortcutId ?: sbn.key}", group, action.actionIntent, action.remoteInputs)
+        val action = runCatching { // an app can put something unreadable there
+            (n.actions.orEmpty().toList() + Notification.WearableExtender(n).actions).firstOrNull { a ->
+                // One that opens a page, or that nothing can be added to, can't take a text.
+                a.remoteInputs.orEmpty().any { it.allowFreeFormInput } && a.actionIntent?.let { !it.isActivity && !it.isImmutable } == true
+            }
+        }.getOrNull() ?: return null
+        val title = e.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString().orEmpty().plain()
+        val name = title.replace(count, "")
+        val group = when {
+            // Not every app says so of a channel. In a chat with one person nobody else writes, and its name, if it has one, is that person's.
+            e.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION) || info.writers > 1 -> true
+            title.isNotEmpty() -> info.sender?.plain() !in listOf(title, name)
+            else -> if (e.containsKey(Notification.EXTRA_MESSAGES)) false else null
+        }
+        // Some apps post every message as a new notification. If they don't number the chat either, it goes by its name, too, or by who wrote.
+        val chat = n.shortcutId?.let { listOf(it) } ?: listOf(sbn.key, name.ifEmpty { (info.sender ?: info.title).plain() }).filter { it.isNotEmpty() }
+        return ReplyTo(app, chat.map { "${sbn.packageName} $it".hashCode() }.toSet(), group, action.actionIntent, action.remoteInputs)
     }
 
-    /** Hands [text] to the chat app and says what became of it. Whether it is delivered, only that app knows. */
-    fun send(ctx: Context, to: ReplyTo, text: String, groups: Boolean): String {
-        if (to.group && !groups) return t("Not replied: it came from a group")
+    /** Hands [text] to the chat app and tells the [report] what became of it. Whether it is delivered, only that app knows. */
+    fun send(ctx: Context, to: ReplyTo, text: String, groups: Boolean, report: RunReport) {
+        if (!groups && to.group != false) {
+            return report.leaveOut(t(if (to.group == true) "Not replied: it came from a group" else "Not replied: the app doesn't say whether it came from a group"))
+        }
         val now = SystemClock.elapsedRealtime()
         synchronized(answered) {
             answered.values.removeAll { now - it >= PAUSE }
-            if (to.chat in answered) return t("Not replied: this chat got a reply less than 5 minutes ago")
-            answered[to.chat] = now
+            if (to.chat.any { it in answered }) return report.leaveOut(t("Not replied: this chat got a reply less than 5 minutes ago"))
+            to.chat.forEach { answered[it] = now }
         }
         val answer = Intent()
         RemoteInput.addResultsToIntent(to.fields, answer, Bundle().apply { to.fields.forEach { putCharSequence(it.resultKey, text) } })
@@ -101,6 +122,6 @@ object Replies {
             synchronized(answered) { answered -= to.chat }
             error(t("Not replied: the message's notification is gone"))
         }
-        return t("Reply handed to %s", to.app)
+        report.notes += t("Reply handed to %s", to.app)
     }
 }

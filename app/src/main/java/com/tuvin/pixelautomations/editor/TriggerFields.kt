@@ -35,6 +35,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
+import com.tuvin.pixelautomations.model.AppRef
 import com.tuvin.pixelautomations.model.Apps
 import com.tuvin.pixelautomations.model.BtDevice
 import com.tuvin.pixelautomations.model.Place
@@ -63,6 +64,7 @@ import com.tuvin.pixelautomations.ui.MenuRow
 import com.tuvin.pixelautomations.ui.NoteRow
 import com.tuvin.pixelautomations.ui.Sheet
 import com.tuvin.pixelautomations.ui.SliderRow
+import com.tuvin.pixelautomations.ui.SwitchRow
 import com.tuvin.pixelautomations.ui.TickRow
 import com.tuvin.pixelautomations.ui.ValueRow
 import java.util.Locale
@@ -83,6 +85,7 @@ fun Trigger.picker(slot: Slot, onChange: (Trigger) -> Unit): Picker? = when {
     this is Trigger.BeforeCommute && slot == Slot.DESTINATION ->
         { close -> PlaceSheet(t("To (usually Work)"), destination, close) { onChange(copy(destination = it)) } }
     this is Trigger.App && slot == Slot.APPS -> { close -> AppSheet(apps, many = true, close) { onChange(copy(apps = it)) } }
+    this is Trigger.Notification && slot == Slot.APPS -> { close -> AppSheet(apps, many = true, close) { onChange(copy(apps = it, any = false)) } }
     this is Trigger.Workout && slot == Slot.WORKOUT -> { close -> WorkoutSheet(types, close) { onChange(copy(types = it)) } }
     else -> null
 }
@@ -146,12 +149,16 @@ fun TriggerFields(trigger: Trigger, missing: Map<Slot, String>, ready: Ready?, s
             t("Uses Android's Sound Notifications app (turn it on in Accessibility). Type the word as its alerts show it in your phone's language, e.g. “doorbell” or “פעמון”."),
         ) { onChange(trigger.copy(sounds = it)) }
         is Trigger.App -> {
-            trigger.apps.forEach { app ->
-                EntryRow(app.name, t("Remove %s", app.name), icon = { AppIcon(app.pkg) }) { onChange(trigger.copy(apps = trigger.apps - app)) }
-            }
-            ActionRow(t("Choose Apps"), Icons.Rounded.Add) { onOpen(Slot.APPS) }
-            Missing(missing[Slot.APPS])
+            Chosen(trigger.apps, missing[Slot.APPS], { onOpen(Slot.APPS) }) { onChange(trigger.copy(apps = it)) }
             NoteRow(t("Opened includes switching to the app; closed includes switching away, as on iPhone."))
+        }
+        is Trigger.Notification -> {
+            SwitchRow(t("Any app"), trigger.any) { onChange(trigger.copy(any = it)) }
+            if (!trigger.any) Chosen(trigger.apps, missing[Slot.APPS], { onOpen(Slot.APPS) }) { onChange(trigger.copy(apps = it)) }
+            InputRow(
+                t("Notification contains"), trigger.contains, hint = t(if (trigger.any) "Required" else "Anything"), problem = missing[Slot.WORDS], ready = ready.at(Slot.WORDS),
+            ) { onChange(trigger.copy(contains = it)) }
+            NoteRow(aboutNotifications())
         }
         is Trigger.Nfc -> NfcFields(trigger, missing[Slot.TAG], ready.at(Slot.TAG), onChange)
         is Trigger.Workout -> {
@@ -164,6 +171,16 @@ fun TriggerFields(trigger: Trigger, missing: Map<Slot, String>, ready: Ready?, s
         is Trigger.Charger, is Trigger.LowPowerMode, is Trigger.AirplaneMode, is Trigger.AndroidAuto, is Trigger.Manual -> {}
     }
 }
+
+/** The chosen apps, each with a button to take it away, and one to choose others. */
+@Composable
+private fun Chosen(apps: List<AppRef>, missing: String?, onOpen: () -> Unit, onChange: (List<AppRef>) -> Unit) {
+    apps.forEach { app -> EntryRow(app.name, t("Remove %s", app.name), icon = { AppIcon(app.pkg) }) { onChange(apps - app) } }
+    ActionRow(t("Choose Apps"), Icons.Rounded.Add, onClick = onOpen)
+    Missing(missing)
+}
+
+fun aboutNotifications() = t("Looks at the title and the text. Leaves out what stays there, such as music, navigation and running downloads. The same notification counts again only with a new text, and at most once a minute.")
 
 /** The phone's own app for texts: Samsung Messages on a Galaxy, Google Messages on a Pixel. */
 fun textApp(ctx: Context): String = Telephony.Sms.getDefaultSmsPackage(ctx) ?: Apps.MESSAGES

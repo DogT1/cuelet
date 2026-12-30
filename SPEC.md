@@ -39,6 +39,8 @@ from knowledge of iOS 17/18. Check them against an iPhone if you have one.
 | 20 | Charger | Is Connected / Is Disconnected |
 | 21 | Sound Recognition | Sound type (smoke/fire alarm, siren, doorbell, knock, baby crying, dog, cat, water running, appliance…) |
 
+22, not from iOS: **Notification**. App(s) or Any app; Contains (required for Any app). Leaves out lasting ones and Cuelet's own.
+
 Automation-wide options: **Run After Confirmation** (default, a notification you tap to run) or **Run Immediately**;
 **Notify When Run** (only with Run Immediately). Each automation can be switched on or off in the list.
 How the Android triggers work: see the mapping table in `CAPABILITY-MAP.md`.
