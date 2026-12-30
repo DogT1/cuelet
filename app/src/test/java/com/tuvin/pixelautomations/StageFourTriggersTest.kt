@@ -23,7 +23,7 @@ import kotlin.test.assertTrue
 class StageFourTriggersTest {
 
     private fun gmail(from: String, subject: String, summary: Boolean = false) =
-        NotifInfo("k", Apps.GMAIL, title = from, text = subject, groupSummary = summary)
+        NotifInfo("k", Apps.GMAIL, category = "email", title = from, text = subject, groupSummary = summary)
 
     @Test fun emailMatchesSenderAndSubject() {
         val t = Trigger.Email(senders = listOf("Dana", "bank@"), subjectContains = "invoice")
@@ -165,7 +165,7 @@ class StageFourTriggersTest {
         val w = NoticeWatcher()
         var posted = 0L
         fun starts(minute: Int, text: String, sentAt: Long, above: String? = null, a: Automation = Automation(1, trigger = parcels)) = w.posted(
-            parcel(text, sentAt = sentAt).copy(postedAt = ++posted, older = setOfNotNull(above?.let { NotifInfo.hashOf("k", it, sentAt) })),
+            parcel(text, sentAt = sentAt).copy(postedAt = ++posted, older = setOfNotNull(above?.let { NotifInfo.hashOf("k", it, sentAt, null) })),
             listOf(a), minute * 60_000L,
         ).start.isNotEmpty()
         assertTrue(starts(1, "See you at 7", sentAt = 60_000))
@@ -187,8 +187,29 @@ class StageFourTriggersTest {
         assertFalse(starts(95, "Urgent: hello, hello?", sentAt = 5_430_000, a = urgent), "corrected")
     }
 
-    @Test fun eachAutomationWaitsSinceItWasSwitchedOn() {
+    /**
+     * Of a message with a code Android leaves only the time, and it may change its mind. Telegram first shows the time of the push, and
+     * WhatsApp may leave out the milliseconds.
+     */
+    @Test fun aMessageThatAndroidHidesOrShowsLaterIsNoNewOne() {
         val w = NoticeWatcher()
+        var minute = 0L
+        fun starts(n: NotifInfo) = w.posted(n.copy(postedAt = ++minute), listOf(Automation(1, trigger = parcels)), minute * 60_000).start.isNotEmpty()
+        fun shown(id: Int, sentAt: Long) = parcel("Code $id", sentAt = sentAt).copy(sender = "Dana", id = "tg$id")
+        fun hidden(sentAt: Long) = parcel("Hidden", sentAt = sentAt).copy(vague = true)
+        assertTrue(starts(hidden(3_000)))
+        assertFalse(starts(shown(1, 1_000)))
+        assertFalse(starts(hidden(1_000)))
+        assertTrue(starts(shown(2, 9_000)))
+        assertFalse(starts(hidden(7_000)))
+        assertTrue(starts(hidden(12_000)))
+        assertFalse(starts(parcel("Code 3", sentAt = 12_345)))
+        assertTrue(starts(parcel("Thanks", sentAt = 13_000)))
+        assertTrue(starts(parcel("Bye", sentAt = 12_900)), "nothing is hidden any more, so it is another one")
+    }
+
+    @Test fun eachAutomationWaitsSinceItWasSwitchedOn() {
+        val w = NoticeWatcher().apply { begins(emptyList(), 0) }
         val hour = 3_600_000L
         val first = Automation(1, trigger = parcels)
         val second = Automation(2, trigger = parcels.copy(contains = "parcel"))
@@ -203,6 +224,23 @@ class StageFourTriggersTest {
         assertEquals(setOf(2L), late(4, first.copy(trigger = parcels.copy(contains = "your")), second), "it waits for something else now")
         assertEquals(setOf(1L), late(5, first.copy(trigger = parcels.copy(contains = "your"))))
         assertEquals(setOf(1L), late(6, first.copy(trigger = parcels.copy(contains = "your")), second), "switched off and on")
+    }
+
+    /** Apps show again what is unread. Only the time of the newest one is left then. */
+    @Test fun afterARestartOnlyLaterMessagesAreNew() {
+        val waiting = listOf(Automation(1, trigger = parcels))
+        val w = NoticeWatcher(knownBefore = 5_000_000).apply { begins(waiting, 4_100_000, 5_100_000) }
+        fun starts(sentAt: Long) = w.posted(parcel("hi", key = "$sentAt", sentAt = sentAt), waiting, now = 4_100_000, clock = 5_100_000).start.isNotEmpty()
+        assertFalse(starts(4_999_999))
+        assertFalse(starts(5_000_000))
+        assertEquals(5_000_000, w.known, "nothing new so far")
+        assertTrue(starts(5_060_000), "sent while the phone was off")
+        assertTrue(starts(5_000_001), "another app was slower")
+        assertEquals(5_060_000, w.known)
+        assertTrue(starts(9_000_000), "somebody else's clock is wrong")
+        assertEquals(5_100_000 + NoticeWatcher.CLOCKS_DIFFER, w.known, "it hides no others")
+        w.begins(waiting + Automation(2, trigger = parcels.copy(contains = "hi")), 4_500_000, 5_500_000)
+        assertEquals(5_500_000 - NoticeWatcher.CLOCKS_DIFFER, w.known, "the new one doesn't wait for what came before it")
     }
 
     @Test fun anAutomationStartsAtMostTenTimesAMinute() {

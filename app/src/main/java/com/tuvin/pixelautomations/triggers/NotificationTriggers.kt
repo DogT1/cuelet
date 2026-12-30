@@ -32,8 +32,12 @@ data class NotifInfo(
     val groupSummary: Boolean = false,
     /** It shows that something goes on, such as music, a route or a download, and doesn't tell anything new. */
     val lasting: Boolean = false,
-    /** When the newest message was sent. 0 if this isn't a chat. */
+    /** When the newest message was sent, or a mail that Gmail shows. 0 if it doesn't say. */
     val sentAt: Long = 0,
+    /** What Telegram calls the newest message. It corrects its time and text later, but not this. */
+    val id: String? = null,
+    /** Nothing but a time tells which message is the newest, and that may change: Android hides it, or it is from a secret chat in Telegram. */
+    val vague: Boolean = false,
     /** The messages above it, as [hashOf] tells them. */
     val older: Set<Int> = emptySet(),
     /** When the app posted it. */
@@ -52,7 +56,7 @@ data class NotifInfo(
 
     companion object {
         /** Tells a message in a chat from all others, without keeping it. */
-        fun hashOf(key: String, text: String, sentAt: Long) = listOf(key, text, sentAt).hashCode()
+        fun hashOf(key: String, text: String, sentAt: Long, sender: String?) = listOf(key, text, sentAt, sender).hashCode()
     }
 }
 
@@ -88,13 +92,30 @@ object PixelSignals {
 }
 
 object NotificationMatch {
+    /** Whether [t] waits for what this app shows. */
+    fun waits(t: Trigger, pkg: String) = when (t) {
+        is Trigger.Email -> pkg in t.apps
+        is Trigger.Message -> pkg in t.apps
+        is Trigger.Notification -> t.any || t.apps.any { it.pkg == pkg }
+        else -> false
+    }
+
+    fun matches(t: Trigger, n: NotifInfo) = when (t) {
+        is Trigger.Email -> email(t, n)
+        is Trigger.Message -> message(t, n)
+        is Trigger.Notification -> notification(t, n)
+        else -> false
+    }
+
     private fun containsAny(haystack: String, needles: List<String>): Boolean {
         val text = haystack.plain()
         return needles.map { it.plain() }.any { it.isNotEmpty() && text.contains(it, ignoreCase = true) }
     }
 
     fun email(t: Trigger.Email, n: NotifInfo): Boolean {
-        if (n.pkg !in t.apps || n.groupSummary) return false
+        if (n.pkg !in t.apps || n.lasting || n.groupSummary) return false
+        // Gmail marks every mail as one, not that something was sent. Outlook shows dates in the calendar, too.
+        if (n.category == "event" || n.pkg == Apps.GMAIL && n.category != "email") return false
         // Mail apps put the sender in the title and the subject in the first text line.
         val senderOk = t.senders.isEmpty() || containsAny(n.title, t.senders)
         val subjectOk = t.subjectContains.isBlank() || containsAny(n.text + "\n" + n.bigText, listOf(t.subjectContains))
@@ -102,7 +123,8 @@ object NotificationMatch {
     }
 
     fun message(t: Trigger.Message, n: NotifInfo): Boolean {
-        if (n.pkg !in t.apps || n.groupSummary || n.own) return false
+        // WhatsApp shows a download anew several times a second, and doesn't say that it goes on.
+        if (n.pkg !in t.apps || n.lasting || n.groupSummary || n.own || n.category == "progress" || n.category == "service") return false
         val from = n.sender ?: n.title
         val senderOk = t.senders.isEmpty() || containsAny(from, t.senders)
         val textOk = t.contains.isBlank() || containsAny(n.text + "\n" + n.bigText, listOf(t.contains))
@@ -123,40 +145,51 @@ object NotificationMatch {
 }
 
 /**
- * Which automations a notification starts. Apps show the same one again and again, some with a text that keeps changing: it only
- * counts with a new text, and starts the same automation at most once a minute. Remembers no texts, only their hash codes.
+ * Which automations a notification, a message or a mail starts. Apps show the same one again and again, some with a text that
+ * keeps changing: it only counts with a new text, and starts the same automation at most once a minute. One that waits for
+ * messages or mails starts with each of them. Remembers no texts, only their hash codes. [knownBefore]: until when, by the clock,
+ * messages were known before a restart. After that, apps show again what is still unread.
  */
-class NoticeWatcher {
+class NoticeWatcher(private val knownBefore: Long = 0) {
     /** The ids of the automations to start, and those that start too often. The latter are told once. */
     class Found(val start: Set<Long> = emptySet(), val tooMany: List<Automation> = emptyList())
 
-    /** What a notification said last: its text, and each line of its list. */
-    private class Said(val what: Int, val lines: List<Int>, val postedAt: Long, val lasting: Boolean)
+    /** Until when they are known now, for the next start. */
+    var known = knownBefore
+        private set
+
+    /** What a notification said last: its text, each line of its list, and which message was its newest. */
+    private class Said(val what: Int, val lines: List<Int>, val postedAt: Long, val lasting: Boolean, val sentAt: Long, val vague: Boolean, val moment: Int)
 
     private val said = HashMap<String, Said>()
 
-    /** All messages in chats. The newest may be deleted, and an unread one that was swiped away is shown again with the next one. */
+    /** All messages that say when they were sent. The newest may be deleted, and an unread one that was swiped away is shown again with the next one. */
     private val messages = HashSet<Int>()
 
     /** Which message of a moment in a chat was one for which automation. Another one of that moment is the same, corrected or deleted. */
     private val moments = HashMap<Pair<Long, Int>, Int>()
 
     /** Since when each automation waits for what it waits for now. */
-    private var since = emptyMap<Pair<Long, Trigger>, Long>()
+    private var since: Map<Pair<Long, Trigger>, Long>? = null
     private val started = HashMap<Pair<Long, String>, Long>()
     private val starts = HashMap<Long, ArrayDeque<Long>>()
     private val told = HashSet<Long>()
 
-    /** These wait, those that didn't before from [now] on. Messages from before that may be shown again, but aren't what they wait for. */
-    fun begins(waiting: List<Automation>, now: Long) {
-        since = waiting.map { it.id to it.trigger }.associateWith { since[it] ?: now }
+    /**
+     * These wait, those that didn't before from [now] on. Messages from before that may be shown again, but aren't what they wait
+     * for. The first ones already waited before Cuelet started, also for what came while the phone was off.
+     */
+    fun begins(waiting: List<Automation>, now: Long, clock: Long = now) {
+        val old = since
+        since = waiting.map { it.id to it.trigger }.associateWith { if (old == null) Long.MIN_VALUE else old[it] ?: now }
+        if (old != null) known = maxOf(known, clock - CLOCKS_DIFFER)
     }
 
     /** Remembers it, and gives what is new in it: of a list only the new lines. Null if nothing is. */
     fun there(n: NotifInfo): NotifInfo? {
         val lines = n.entries
-        val before = said.put(n.key, Said(n.hash, lines.map { it.hashCode() }, n.postedAt, n.lasting))
-        val again = n.sentAt != 0L && !messages.add(n.hash)
+        val before = said.put(n.key, Said(n.hash, lines.map { it.hashCode() }, n.postedAt, n.lasting, n.sentAt, n.vague, n.moment))
+        val again = n.sentAt != 0L && isKnown(n) || n.sentAt in 1..knownBefore
         messages += n.older
         val gone = before?.lines.orEmpty().toMutableList()
         val fresh = lines.filterNot { gone.remove(it.hashCode()) }
@@ -173,23 +206,34 @@ class NoticeWatcher {
         return if (!isNew) null else if (before?.lasting == true) n else n.copy(lines = fresh.joinToString("\n")) // what was lasting never counted
     }
 
-    /** The next one like it is a new one, unless it is a message. */
-    fun removed(key: String) { said -= key }
+    /** Two messages can read the same and show the same second. Telegram tells them apart. In other apps it may be one picture that is listed twice. */
+    private fun isKnown(n: NotifInfo): Boolean {
+        if (n.id == null) return !messages.add(n.hash)
+        return !messages.add(listOf(n.key, n.id, n.text).hashCode()) || n.hash in messages && n.hash !in n.older
+    }
+
+    /** The next one like it is a new one, unless it is a message. If only its time tells a message apart, that time is still needed. */
+    fun removed(key: String) { if (said[key]?.run { vague && sentAt != 0L } != true) said -= key }
 
     /** [n] isn't the one from before, so it is new even if it says the same. If not, its app may only have changed it: then what is new in it counts. */
-    fun another(n: NotifInfo) { if (said[n.key]?.lines == n.entries.map { it.hashCode() }) said -= n.key }
+    fun another(n: NotifInfo) { if (said[n.key]?.lines == n.entries.map { it.hashCode() }) removed(n.key) }
 
     /** [clock] is what the phone's shows. After Lockdown that is long after it was posted. */
     fun posted(n: NotifInfo, waiting: List<Automation>, now: Long, clock: Long = n.postedAt): Found {
-        val new = there(n) ?: return Found()
-        val age = if (n.sentAt == 0L) 0 else clock - n.sentAt
-        val moment = listOf(n.key, n.sentAt).hashCode()
+        val before = said[n.key]
+        val new = there(n)
+        if (n.sentAt != 0L) known = maxOf(known, minOf(n.sentAt, clock + CLOCKS_DIFFER))
+        if (new == null) return Found()
+        // Telegram sets the time back later, others may leave out the milliseconds, and Android may show after all what it hid.
+        val shown = setOfNotNull(n.moment, before?.takeIf { (n.vague || it.vague) && n.sentAt < it.sentAt + 1_000 }?.moment)
         started.values.removeAll { now - it >= MINUTE }
-        val (start, tooMany) = waiting
-            .filter { a -> age <= now - (since[a.id to a.trigger] ?: 0) + CLOCKS_DIFFER }
-            .filter { a -> (a.trigger as? Trigger.Notification)?.let { NotificationMatch.notification(it, new) } == true }
+        val (every, some) = waiting
+            .filter { a -> n.sentAt == 0L || now - (clock - n.sentAt) + CLOCKS_DIFFER >= (since?.get(a.id to a.trigger) ?: Long.MIN_VALUE) }
+            .filter { a -> NotificationMatch.matches(a.trigger, new) }
             // Two may be from the same second: then the first one is still there, above this one.
-            .filter { a -> n.sentAt == 0L || moments.put(a.id to moment, n.hash).let { it == null || it in n.older } }
+            .filter { a -> n.sentAt == 0L || shown.map { moments.put(a.id to it, n.hash) }.all { it == null || n.id == null && it in n.older } }
+            .partition { a -> a.trigger !is Trigger.Notification }
+        val (start, tooMany) = some
             .filter { a -> a.id to n.key !in started }
             .partition { a ->
                 val times = starts.getOrPut(a.id) { ArrayDeque() }
@@ -198,20 +242,22 @@ class NoticeWatcher {
                 times.size < MOST
             }
         start.forEach { started[it.id to n.key] = now; starts.getValue(it.id) += now }
-        return Found(start.map { it.id }.toSet(), tooMany.filter { told.add(it.id) })
+        return Found((every + start).map { it.id }.toSet(), tooMany.filter { told.add(it.id) })
     }
 
     /** Many apps show the first one as plain text, and a list only from the second one on. */
     private val NotifInfo.entries get() = if (lines.isBlank()) listOf(text) else lines.lines()
 
     /** The title of a chat may only count its messages. */
-    private val NotifInfo.hash get() = if (sentAt == 0L) listOf(allText, bigTitle).hashCode() else NotifInfo.hashOf(key, text, sentAt)
+    private val NotifInfo.hash get() = if (sentAt == 0L) listOf(allText, bigTitle).hashCode() else NotifInfo.hashOf(key, text, sentAt, sender)
+
+    private val NotifInfo.moment get() = listOf(key, id ?: sentAt).hashCode()
 
     companion object {
         private const val MINUTE = 60_000L
 
-        /** By how much at most. Longer than that, and a message from just before a quick restart would count twice. */
-        private const val CLOCKS_DIFFER = 10_000L
+        /** By how much at most. */
+        const val CLOCKS_DIFFER = 10_000L
 
         /** How often an automation may start in a minute. Its own steps can lead to a notification that starts it again. */
         const val MOST = 10

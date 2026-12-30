@@ -95,7 +95,7 @@ object Replies {
             // Not every app says so of a channel. In a chat with one person nobody else writes, and its name, if it has one, is that person's.
             e.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION) || info.writers > 1 -> true
             title.isNotEmpty() -> info.sender?.plain() !in listOf(title, name)
-            else -> if (e.containsKey(Notification.EXTRA_MESSAGES)) false else null
+            else -> if (info.sender != null) false else null
         }
         // Some apps post every message as a new notification. If they don't number the chat either, it goes by its name, too, or by who wrote.
         val chat = n.shortcutId?.let { listOf(it) } ?: listOf(sbn.key, name.ifEmpty { (info.sender ?: info.title).plain() }).filter { it.isNotEmpty() }

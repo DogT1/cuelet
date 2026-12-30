@@ -3,6 +3,29 @@
 Notable changes per release. **Before tagging a new version, add a `## vX.Y.Z` section here** — the release
 workflow pulls the matching section into the GitHub Release notes, so every version ships with its fixes listed.
 
+## v0.5.1
+
+### Fixed
+- **Message** and **Email** start once for each message and each mail. Apps show the same one again when the next one comes,
+  after your answer, after a snooze or when they start, and the automation ran again each time. With Google Messages it could
+  run twice for one text, because of the short notice "Messages is doing work in the background".
+- "When I get a message" starts again when a text has a one-time code in it. In 0.4.0 and 0.5.0 such a text started nothing on
+  Android 15 and newer. Android hides from Cuelet who sent it and what it says, and also hides the next ones in that chat until
+  you have read it. So an automation that waits for a sender or a word doesn't start for them, and Reply treats the chat as a
+  group. Your own answer in such a chat can count as a message.
+- A running backup, download or call in WhatsApp doesn't start them any more, nor does a reminder from the calendar in Outlook.
+- Messages that were sent while the phone was off count now, also for the Notification trigger. What was there before the
+  restart doesn't count again. The same goes for the mails of a Google account in Gmail.
+
+### Good to know
+- If several messages come in one chat at once, only the newest counts.
+- A missed call in WhatsApp still counts as a message, and so does its notice "You may have new messages".
+- What was sent before you made, changed or switched on an automation doesn't start it, even if it arrives later.
+- Outlook doesn't say when a mail came, nor does Gmail for accounts that aren't from Google. So unread mails that they show
+  again can start a new automation, and after a restart of the phone or of Cuelet they count again.
+- For this, Cuelet saves the time of the newest message, but never what a message says or who sent it.
+- It is tested with Google Messages, and with stand-ins for the other apps.
+
 ## v0.5.0
 
 ### Added

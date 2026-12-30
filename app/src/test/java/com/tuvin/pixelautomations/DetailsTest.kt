@@ -164,13 +164,16 @@ class DetailsTest {
         )
         if (button) n.addAction(Notification.Action.Builder(null as Icon?, "Reply", answer).addRemoteInput(RemoteInput.Builder("answer").build()).build())
         listener.onNotificationPosted(
-            StatusBarNotification(Apps.WHATSAPP, Apps.WHATSAPP, 1, chat, Process.myUid(), 0, 0, n.build(), Process.myUserHandle(), System.currentTimeMillis()),
+            StatusBarNotification(Apps.WHATSAPP, Apps.WHATSAPP, 1, chat, Process.myUid(), 0, 0, n.build(), Process.myUserHandle(), ++clock),
         )
         return answer
     }
 
-    private fun save(vararg steps: Action, mode: RunMode = RunMode.IMMEDIATELY, id: Long = 0, trigger: Trigger = Trigger.Message(apps = listOf(Apps.WHATSAPP))) =
-        runBlocking { app.repo.save(Automation(id, "Test", trigger = trigger, actions = steps.toList(), runMode = mode)) }
+    private fun save(vararg steps: Action, mode: RunMode = RunMode.IMMEDIATELY, id: Long = 0, trigger: Trigger = Trigger.Message(apps = listOf(Apps.WHATSAPP))): Long {
+        val saved = runBlocking { app.repo.save(Automation(id, "Test", trigger = trigger, actions = steps.toList(), runMode = mode)) }
+        if (trigger != Trigger.Manual) soon("the listener knows it") { listener.waiting.any { it.id == saved && it.trigger == trigger } }
+        return saved
+    }
 
     private fun log() = runBlocking { app.repo.log.first() }
     private fun clipboard() = app.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString()
@@ -346,18 +349,16 @@ class DetailsTest {
     private val began = System.currentTimeMillis()
     private var clock = began
 
-    private fun posts(text: String, pkg: String = "a.b", id: Int = 1, set: Notification.Builder.() -> Unit = {}) = StatusBarNotification(
-        pkg, pkg, id, null, Process.myUid(), 0, 0,
+    private fun posts(text: String, pkg: String = "a.b", id: Int = 1, tag: String? = null, set: Notification.Builder.() -> Unit = {}) = StatusBarNotification(
+        pkg, pkg, id, tag, Process.myUid(), 0, 0,
         Notification.Builder(app, "c").setSmallIcon(android.R.drawable.ic_dialog_email).setContentTitle("Parcel").setContentText(text).apply(set).build(),
         Process.myUserHandle(), ++clock,
     )
 
     private fun shows(text: String, pkg: String = "a.b", id: Int = 1, set: Notification.Builder.() -> Unit = {}) =
-        posts(text, pkg, id, set).also(listener::onNotificationPosted)
+        posts(text, pkg, id, set = set).also(listener::onNotificationPosted)
 
-    private fun waitFor(trigger: Trigger, vararg steps: Action) = save(*steps, trigger = trigger).also {
-        soon("the listener knows it") { listener.waitsFor("a.b") }
-    }
+    private fun waitFor(trigger: Trigger, vararg steps: Action) = save(*steps, trigger = trigger)
 
     @Test fun aNotificationReachesTheStepsButNotTheLog() {
         waitFor(Trigger.Notification(listOf(AppRef("a.b", "Parcels")), contains = "secret"), Action.CopyToClipboard("${Detail.TITLE.mark}: ${Detail.TEXT.mark} (${Detail.APP.mark})"))
@@ -477,8 +478,13 @@ class DetailsTest {
         assertEquals(2, runs())
     }
 
+    /** Cuelet knows all messages until then, as after a restart. */
+    private fun knowsUntil(hoursAgo: Int) = app.getSharedPreferences("notices", Context.MODE_PRIVATE).edit().putLong("known", began - hoursAgo * 3_600_000).apply()
+
     /** Android then hands out everything from the meantime, with the time at which it was posted. */
     @Test fun lockdownMakesNoMessageYounger() {
+        knowsUntil(hoursAgo = 2)
+        save(Action.CopyToClipboard("x"), trigger = Trigger.Email()) // the next one is made while Cuelet runs
         waitFor(Trigger.Notification(listOf(AppRef("a.b", "Chat"))), Action.CopyToClipboard("x"))
         ShadowSystemClock.advanceBy(Duration.ofHours(1))
         clock -= 1_800_000
@@ -489,6 +495,7 @@ class DetailsTest {
     }
 
     @Test fun afterARestartOnlyNewMessagesCount() {
+        knowsUntil(hoursAgo = 1)
         waitFor(Trigger.Notification(listOf(AppRef("a.b", "Chat"))), Action.CopyToClipboard("x"))
         ShadowSystemClock.advanceBy(Duration.ofHours(1))
         chat("Dana" to -180_000)
@@ -549,16 +556,21 @@ class DetailsTest {
     /** A chat app that nobody knows. Each message is by whom and when, in milliseconds from [began], and null is oneself. */
     private fun chat(
         vararg messages: Pair<String?, Int>, id: Int = 1, title: String? = null, group: Boolean = false, began: Long = this.began, on: NotifListener = listener,
-    ) = on.onNotificationPosted(
-        posts("", id = id) {
-            button(id)
-            setStyle(
-                Notification.MessagingStyle(Person.Builder().setName("Me").build()).setConversationTitle(title).setGroupConversation(group).also { style ->
-                    messages.forEach { (from, at) -> style.addMessage("hello $at", began + at, from?.let { Person.Builder().setName(it).build() }) }
-                },
-            )
-        },
-    )
+    ) = on.onNotificationPosted(chatOf(*messages, id = id, title = title, group = group, began = began))
+
+    private fun chatOf(
+        vararg messages: Pair<String?, Int>, id: Int, title: String? = null, group: Boolean = false, began: Long = this.began, pkg: String = "a.b", newest: String? = null,
+    ) = posts("", pkg, id) {
+        button(id)
+        setStyle(
+            Notification.MessagingStyle(Person.Builder().setName("Me").build()).setConversationTitle(title).setGroupConversation(group).also { style ->
+                messages.forEachIndexed { i, (from, at) ->
+                    val text = newest?.takeIf { i == messages.lastIndex } ?: "hello $at"
+                    style.addMessage(text, began + at, from?.let { Person.Builder().setName(it).build() })
+                }
+            },
+        )
+    }
 
     private fun Notification.Builder.button(id: Int) {
         val answer = PendingIntent.getBroadcast(app, 100 + id, Intent("answer").setPackage(app.packageName), PendingIntent.FLAG_MUTABLE)
@@ -645,6 +657,360 @@ class DetailsTest {
         assertEquals(emptyList(), failed)
     }
 
+    // ---- Messages and mails that are shown again ----
+
+    private fun whatsApp(vararg messages: Pair<String?, Int>, id: Int = 1, newest: String? = null, on: NotifListener = listener) =
+        on.onNotificationPosted(chatOf(*messages, id = id, pkg = Apps.WHATSAPP, newest = newest))
+
+    private fun mail(from: String, subject: String, text: String, id: Int = 1, pkg: String = Apps.GMAIL, tag: String? = null, at: Int? = null, on: NotifListener = listener) =
+        on.onNotificationPosted(
+            posts(subject, pkg, id, tag) {
+                setContentTitle(from).setStyle(Notification.BigTextStyle().bigText("$subject\n$text")).setCategory(Notification.CATEGORY_EMAIL)
+                if (at != null) setWhen(began + at)
+            },
+        )
+
+    private fun goesAway(pkg: String, reason: Int, tag: String? = null) =
+        listener.onNotificationRemoved(posts("", pkg, tag = tag) { if (pkg == Apps.OUTLOOK) setCategory(Notification.CATEGORY_EMAIL) }, null, reason)
+
+    /** Chat apps show what is unread again when the next message comes, after one's own answer, or when a picture has loaded. */
+    @Test fun aMessageStartsItsAutomationOnce() {
+        save(Action.CopyToClipboard("x"))
+        whatsApp("Dana" to 1)
+        whatsApp("Dana" to 1)
+        whatsApp("Tom" to 2, id = 2)
+        whatsApp("Dana" to 1)
+        assertEquals(2, runs())
+        whatsApp("Dana" to 1, "Dana" to 3)
+        whatsApp("Dana" to 1, "Dana" to 3, null to 4)
+        whatsApp("Dana" to 1, "Dana" to 3)
+        assertEquals(3, runs(), "one's own answer in between")
+        listOf(NotificationListenerService.REASON_CANCEL, NotificationListenerService.REASON_LOCKDOWN, NotificationListenerService.REASON_SNOOZED).forEach {
+            goesAway(Apps.WHATSAPP, it)
+            whatsApp("Dana" to 1, "Dana" to 3)
+        }
+        assertEquals(3, runs(), "it was gone, and is shown again")
+        repeat(12) { whatsApp("Dana" to 10 + it) }
+        assertEquals(15, runs(), "every new one counts, however fast they come")
+        whatsApp("Dana" to 30)
+        whatsApp("Dana" to 30, "Dana" to 30)
+        assertEquals(16, runs(), "a picture can be listed twice")
+    }
+
+    @Test fun twoInAGroupMayWriteTheSameAtOnce() {
+        save(Action.CopyToClipboard("any"))
+        save(Action.CopyToClipboard("Tom"), trigger = Trigger.Message(apps = listOf(Apps.WHATSAPP), senders = listOf("Tom")))
+        whatsApp("Dana" to 1)
+        assertEquals(1, runs())
+        whatsApp("Dana" to 1, "Tom" to 1)
+        assertEquals(3, runs())
+        whatsApp("Dana" to 1, "Tom" to 1)
+        whatsApp("Dana" to 1)
+        assertEquals(3, runs(), "shown again, and one deleted")
+    }
+
+    @Test fun aCorrectedMessageCountsOnlyWhereItBringsTheWord() {
+        save(Action.CopyToClipboard("any"))
+        save(Action.CopyToClipboard("home"), trigger = Trigger.Message(apps = listOf(Apps.WHATSAPP), contains = "home"))
+        whatsApp("Dana" to 1, newest = "I'm hoem")
+        assertEquals(1, runs())
+        whatsApp("Dana" to 1, newest = "I'm home")
+        assertEquals(2, runs())
+        soon("the word") { clipboard() == "home" }
+        whatsApp("Dana" to 1, newest = "This message was deleted")
+        whatsApp("Dana" to 1, newest = "I'm at home")
+        assertEquals(2, runs())
+    }
+
+    /** Telegram first shows what the push said of a message. Later it corrects its time and text, and shows the words of a picture below it, too. */
+    @Test fun whatTelegramCorrectsCountsOnce() {
+        save(Action.CopyToClipboard("any"), trigger = Trigger.Message(apps = listOf(Apps.TELEGRAM)))
+        save(Action.CopyToClipboard("sea"), trigger = Trigger.Message(apps = listOf(Apps.TELEGRAM), contains = "sea"))
+        fun telegram(newest: Int, vararg messages: Pair<String, Int>, name: String = "tguser7_$newest") = shows("", Apps.TELEGRAM) {
+            addExtras(Bundle().apply { putBundle("android.wearable.EXTENSIONS", Bundle().apply { putString("dismissalId", name) }) })
+            setStyle(Notification.MessagingStyle(Person.Builder().setName("Me").build()).also { style ->
+                messages.forEach { (text, at) -> style.addMessage(text, began + at, Person.Builder().setName("Dana").build()) }
+            })
+        }
+        telegram(1, "Hello" to 3_000)
+        telegram(1, "Hello" to 1_000)
+        assertEquals(1, runs())
+        telegram(2, "Hello" to 1_000, "Photo" to 9_000)
+        assertEquals(2, runs())
+        telegram(2, "Hello" to 1_000, "🖼 By the sea" to 7_000, "By the sea" to 7_000)
+        assertEquals(3, runs(), "once more only where it brings the word")
+        telegram(3, "Hello" to 1_000, "🖼 By the sea" to 7_000, "By the sea" to 7_000, "Hello" to 7_000)
+        assertEquals(4, runs(), "in the same second")
+        telegram(2, "Hello" to 1_000, "🖼 By the sea" to 7_000)
+        telegram(1, "Hello" to 1_000)
+        assertEquals(4, runs(), "the newest is deleted")
+        telegram(4, "🖼 At home" to 12_000)
+        telegram(4, "🖼 At home" to 12_000, "At home" to 12_000)
+        assertEquals(5, runs(), "the picture has loaded")
+        for (at in 20_000..21_000 step 1_000) telegram(0, "Hi" to at, name = "chat7")
+        assertEquals(7, runs(), "an app that gives all messages of a chat the same name")
+        telegram(0, "You have a new message" to 31_000, name = "tgenc7_0")
+        telegram(0, "You have a new message" to 30_000, name = "tgenc7_-21")
+        assertEquals(8, runs())
+        telegram(0, "You have a new message" to 41_000, name = "tgenc7_0")
+        assertEquals(9, runs(), "two in a secret chat, where a push doesn't say which one it is")
+        telegram(5, "Photo" to 52_000)
+        telegram(6, "Photo" to 51_000, "Photo" to 52_000)
+        assertEquals(11, runs(), "the second one reads as the first one did before its time was corrected")
+        telegram(6, "Photo" to 51_000, "Photo" to 51_000)
+        telegram(7, "Photo" to 51_000, "Photo" to 51_000, "Photo" to 51_000)
+        telegram(5, "Photo" to 51_000)
+        assertEquals(12, runs(), "a third one in the same second")
+        telegram(9, "One" to 60_000, "Two" to 61_000)
+        telegram(8, "One" to 60_000)
+        assertEquals(13, runs(), "only the newest of several counts, also when it is deleted")
+        telegram(0, "Hi" to 73_000, name = "tgchat8_1")
+        telegram(0, "Hi" to 71_000, "Ho" to 72_000, name = "tgchat8_2")
+        assertEquals(15, runs(), "in a group")
+    }
+
+    /** Android 15 hides messages with a code from other apps. It takes out who wrote, and says that they were sent just now. */
+    @Test fun aHiddenMessageCountsOnceAndGetsNoReply() {
+        save(Action.CopyToClipboard("$sender: $message"), Action.Reply("Hi"))
+        fun code(at: Int?, read: Int) = shows("", Apps.WHATSAPP) {
+            val nobody = Person.Builder().setName("").build()
+            button(1)
+            setWhen(if (at == null) 0 else began + at).setStyle(Notification.MessagingStyle(nobody).addMessage("Hidden", began + read, nobody))
+        }
+        code(1, read = 2)
+        assertTrue("doesn't say whether it came from a group" in lines(1).first())
+        assertEquals(": Hidden", clipboard())
+        code(1, read = 60_000)
+        assertEquals(1, runs(), "shown again")
+        code(70_000, read = 70_001)
+        assertEquals(2, runs())
+        var shown = code(69_000, read = 70_002)
+        assertEquals(2, runs(), "Telegram first shows the time of the push")
+        listOf(NotificationListenerService.REASON_GROUP_SUMMARY_CANCELED, NotificationListenerService.REASON_SNOOZED).forEachIndexed { i, reason ->
+            listener.onNotificationRemoved(shown, null, reason)
+            shown = code(68_000 - i * 1_000, read = 70_003)
+            assertEquals(2, runs(), "also when it was away in between, $reason")
+        }
+        save(Action.CopyToClipboard("Dana"), trigger = Trigger.Message(senders = listOf("Dana")))
+        whatsApp("Dana" to 69_000)
+        assertEquals(3, runs(), "Android shows it after all: that is new only where the name matters")
+        whatsApp("Dana" to 69_000, "Dana" to 80_000)
+        assertEquals(5, runs())
+        code(80_000, read = 80_001)
+        assertEquals(5, runs(), "and hides it again")
+        assertEquals(1, replies.size, "to the one that says who wrote")
+        repeat(2) { listener.onNotificationRemoved(code(null, read = 90_000), null, NotificationListenerService.REASON_CANCEL) }
+        assertEquals(7, runs(), "an app that gives no time")
+    }
+
+    /** Mail apps show every unread mail again when the next one comes. */
+    @Test fun aMailStartsItsAutomationOnce() {
+        save(Action.CopyToClipboard("$sender: ${Detail.SUBJECT.mark} (${Detail.APP.mark})"), trigger = Trigger.Email())
+        fun unread() {
+            mail("Dana", "Lunch?", "At one")
+            mail("Tom", "Keys", "Where are they?", id = 2)
+        }
+        unread()
+        assertEquals(2, runs())
+        unread()
+        mail("Ron", "Hello", "How are you?", id = 3)
+        assertEquals(3, runs())
+        assertEquals("Ron: Hello (Gmail)", clipboard())
+        assertEquals("Email (Gmail)", log().first().trigger)
+        mail("Dana", "Lunch?", "Or at two")
+        assertEquals(4, runs(), "the next one in the same conversation")
+        listOf(NotificationListenerService.REASON_LOCKDOWN, NotificationListenerService.REASON_SNOOZED).forEach {
+            goesAway(Apps.GMAIL, it)
+            mail("Dana", "Lunch?", "Or at two")
+        }
+        assertEquals(4, runs())
+        goesAway(Apps.GMAIL, NotificationListenerService.REASON_CANCEL)
+        mail("Dana", "Lunch?", "Or at two")
+        assertEquals(5, runs(), "swiped away, and then one that says the same")
+    }
+
+    /** Gmail may take all of them away and show them again, or one that was swiped away together with the next one. It keeps the time of the mail. */
+    @Test fun aMailThatGmailShowsAgainIsKnownByItsTime() {
+        save(Action.CopyToClipboard("x"), trigger = Trigger.Email())
+        fun gmail(at: Int, id: Int = 1, on: NotifListener = listener) = mail("Dana", "Lunch?", "At one", id, tag = "gig:-2:^sq_ig_i_personal", at = at, on = on)
+        gmail(1)
+        gmail(2, id = 2)
+        assertEquals(2, runs())
+        goesAway(Apps.GMAIL, NotificationListenerService.REASON_APP_CANCEL, "gig:-2:^sq_ig_i_personal")
+        gmail(1)
+        gmail(2, id = 2)
+        gmail(3, id = 3)
+        assertEquals(3, runs())
+        gmail(4)
+        gmail(1)
+        assertEquals(4, runs(), "the next one in the same conversation says the same, and is deleted")
+        val restarted = Robolectric.setupService(NotifListener::class.java)
+        soon("it knows it, too") { restarted.waitsFor(Apps.GMAIL) }
+        gmail(3, id = 3, on = restarted)
+        gmail(4, on = restarted)
+        assertEquals(4, runs(), "still unread")
+        gmail(5, id = 5, on = restarted)
+        assertEquals(5, runs())
+        for (at in 6..7) mail("Tom", "Hi", "Hello", id = 6, at = at, on = restarted)
+        assertEquals(6, runs(), "with another account it shows the time of the moment")
+    }
+
+    /** Outlook shows a mail that was swiped away again until it is read, always with the time of the moment. */
+    @Test fun aMailThatOutlookShowsAgainCountsOnce() {
+        save(Action.CopyToClipboard("x"), trigger = Trigger.Email(apps = listOf(Apps.OUTLOOK)))
+        fun outlook(name: String, at: Int = 0) = mail("Dana", "Lunch?", "At one", id = 1, pkg = Apps.OUTLOOK, tag = name, at = at)
+        outlook("7:[1, 2]")
+        goesAway(Apps.OUTLOOK, NotificationListenerService.REASON_CANCEL, "7:[1, 2]")
+        outlook("7:[1, 2]")
+        assertEquals(1, runs())
+        outlook("7:[1, 3]")
+        assertEquals(2, runs(), "another one that says the same")
+        goesAway(Apps.OUTLOOK, NotificationListenerService.REASON_SNOOZED, "7:[1, 3]")
+        outlook("7:[1, 3]", at = 60_000)
+        assertEquals(2, runs(), "the next mail came during its snooze")
+        val standUp = Trigger.Notification(listOf(AppRef(Apps.OUTLOOK, "Outlook")), contains = "Stand-up")
+        waitFor(standUp, Action.CopyToClipboard("x"))
+        repeat(2) {
+            val date = shows("Stand-up at 9", Apps.OUTLOOK, 3) { setCategory(Notification.CATEGORY_EVENT) }
+            listener.onNotificationRemoved(date, null, NotificationListenerService.REASON_CANCEL)
+            ShadowSystemClock.advanceBy(Duration.ofHours(24))
+        }
+        assertEquals(4, runs(), "a date in the calendar, every day")
+    }
+
+    @Test fun aBackupOrACallIsNoMessage() {
+        save(Action.CopyToClipboard("x"))
+        save(Action.CopyToClipboard("x"), trigger = Trigger.Email(apps = listOf(Apps.GMAIL, Apps.OUTLOOK)))
+        repeat(3) { shows("Backup: $it %", Apps.WHATSAPP, 7) { setProgress(100, it, false) } }
+        shows("Ongoing voice call", Apps.WHATSAPP, 8) { setOngoing(true) }
+        shows("Synchronizing", Apps.OUTLOOK, 9) { setProgress(0, 0, true) }
+        repeat(3) { shows("Downloading, from Dana $it", Apps.WHATSAPP, 11) { setCategory(Notification.CATEGORY_PROGRESS) } }
+        shows("Checking for new messages", Apps.WHATSAPP, 15) { setCategory(Notification.CATEGORY_SERVICE) }
+        shows("2 messages from 2 chats", Apps.WHATSAPP, 16) { setGroup("chats").setGroupSummary(true) }
+        shows("Sent", Apps.GMAIL, 12)
+        shows("Meeting in 15 minutes", Apps.OUTLOOK, 13) { setCategory(Notification.CATEGORY_EVENT) }
+        assertEquals(0, runs())
+        shows("You may have new messages", Apps.WHATSAPP, 10)
+        assertEquals(1, runs(), "as before")
+        shows("Lunch?", Apps.OUTLOOK, 14)
+        assertEquals(2, runs(), "a mail that isn't marked as one")
+    }
+
+    /** Chat apps show what is unread again then, and what came while the phone was off for the first time. */
+    @Test fun afterARestartAnUnreadMessageStartsNothing() {
+        save(Action.CopyToClipboard("x"))
+        whatsApp("Dana" to 1)
+        whatsApp("Tom" to 2, id = 2)
+        assertEquals(2, runs())
+        val restarted = Robolectric.setupService(NotifListener::class.java)
+        soon("it knows it, too") { restarted.waitsFor(Apps.WHATSAPP) }
+        whatsApp("Dana" to 1, on = restarted)
+        whatsApp("Tom" to 2, id = 2, on = restarted)
+        assertEquals(2, runs())
+        whatsApp("Dana" to 1, "Dana" to 3, on = restarted)
+        whatsApp("Ron" to 3, id = 3, on = restarted)
+        assertEquals(4, runs(), "sent in the meantime")
+    }
+
+    /** Nobody looks while Cuelet has no access. What came in the meantime is none that it missed. */
+    @Test fun whatCameWithoutAccessDoesNotCount() {
+        save(Action.CopyToClipboard("x"))
+        whatsApp("Dana" to -1_000)
+        assertEquals(1, runs())
+        val prefs = app.getSharedPreferences("notices", Context.MODE_PRIVATE)
+        assertTrue(prefs.getLong("known", 0) >= began - 1_000, "kept for the next start")
+        listener.onDestroy()
+        assertFalse(prefs.contains("known"))
+        val again = Robolectric.setupService(NotifListener::class.java)
+        soon("it knows it, too") { again.waitsFor(Apps.WHATSAPP) }
+        whatsApp("Tom" to -60_000, id = 2, on = again)
+        assertEquals(1, runs())
+        whatsApp("Tom" to -60_000, "Tom" to 1, id = 2, on = again)
+        assertEquals(2, runs())
+    }
+
+    /** The clock was wrong when Cuelet last ran, or somebody set it back since. */
+    @Test fun aTimeThatIsYetToComeHidesNoMessage() {
+        save(Action.CopyToClipboard("x"))
+        app.getSharedPreferences("notices", Context.MODE_PRIVATE).edit().putLong("known", began + 3_600_000).apply()
+        val restarted = Robolectric.setupService(NotifListener::class.java)
+        soon("it knows it, too") { restarted.waitsFor(Apps.WHATSAPP) }
+        whatsApp("Dana" to 1, on = restarted)
+        assertEquals(1, runs())
+    }
+
+    /** Android starts Cuelet together with the chat apps. What comes in that moment is already there when Cuelet looks around. */
+    @Test fun aMessageThatComesWhileCueletStartsCounts() {
+        save(Action.CopyToClipboard("x"))
+        save(Action.CopyToClipboard("x"), trigger = Trigger.Email(apps = listOf(Apps.OUTLOOK)))
+        clock = began - 60_000
+        val before = chatOf("Dana" to -60_000, id = 1, pkg = Apps.WHATSAPP)
+        val mail = posts("Lunch?", Apps.OUTLOOK, 3)
+        val starting = Robolectric.setupService(NotifListener::class.java)
+        clock = System.currentTimeMillis()
+        val now = listOf(chatOf("Tom" to 1, id = 2, pkg = Apps.WHATSAPP), posts("Dinner?", Apps.OUTLOOK, 5))
+        (now + before + mail).forEach(shadowOf(starting)::addActiveNotification)
+        starting.onListenerConnected()
+        now.forEach(starting::onNotificationPosted)
+        lines(2)
+        whatsApp("Dana" to -60_000, on = starting)
+        whatsApp("Tom" to 1, id = 2, on = starting)
+        assertEquals(2, runs(), "those from before are known")
+        val next = chatOf("Ron" to 2, id = 4, pkg = Apps.WHATSAPP)
+        shadowOf(starting).addActiveNotification(next)
+        starting.onListenerConnected()
+        starting.onNotificationPosted(next)
+        assertEquals(3, runs(), "Android lost Cuelet for a moment, and connects it again")
+    }
+
+    /** The chat app can be ready before Cuelet is. A message tells when it was sent, a mail in Outlook doesn't. */
+    @Test fun aMessageFromWhileThePhoneWasOffCounts() {
+        save(Action.CopyToClipboard("x"))
+        save(Action.CopyToClipboard("x"), trigger = Trigger.Email(apps = listOf(Apps.OUTLOOK)))
+        knowsUntil(hoursAgo = 2)
+        clock = began - 60_000
+        val shown = listOf(chatOf("Dana" to -10_800_000, id = 1, pkg = Apps.WHATSAPP), chatOf("Tom" to -3_600_000, id = 2, pkg = Apps.WHATSAPP), posts("Lunch?", Apps.OUTLOOK, 3))
+        val starting = Robolectric.setupService(NotifListener::class.java)
+        shown.forEach(shadowOf(starting)::addActiveNotification)
+        starting.onListenerConnected()
+        lines(1)
+        assertEquals(1, runs())
+    }
+
+    /** An automation for any app reads what Wallet shows, too. */
+    @Test fun aPaymentStillStartsItsOwnTrigger() {
+        waitFor(Trigger.Notification(any = true, contains = "door"), Action.CopyToClipboard("x"))
+        runBlocking { app.repo.save(Automation(0, "Test", trigger = Trigger.Transaction(), actions = listOf(Action.CopyToClipboard("x")), runMode = RunMode.IMMEDIATELY)) }
+        shows("5.00", Apps.WALLET)
+        assertEquals(1, runs())
+    }
+
+    /** Whoever makes an automation waits for what comes next, also if Cuelet starts again soon after. */
+    @Test fun whatIsShownAlreadyStartsNoNewAutomation() {
+        knowsUntil(hoursAgo = 1)
+        save(Action.CopyToClipboard("x"), trigger = Trigger.Email())
+        clock = System.currentTimeMillis()
+        val parcel = posts("Your parcel is here")
+        shadowOf(listener).addActiveNotification(parcel)
+        waitFor(Trigger.Notification(listOf(AppRef("a.b", "Parcels"), AppRef(Apps.WHATSAPP, "WhatsApp"))), Action.CopyToClipboard("x"))
+        listener.onNotificationPosted(parcel)
+        assertEquals(0, runs())
+        val restarted = Robolectric.setupService(NotifListener::class.java)
+        soon("it knows it, too") { restarted.waitsFor(Apps.WHATSAPP) }
+        whatsApp("Dana" to -600_000, on = restarted)
+        assertEquals(0, runs())
+    }
+
+    /** Android shows it already, but Cuelet is only told in a moment. */
+    @Test fun aMessageThatComesWhileAnAutomationIsSavedCounts() {
+        save(Action.CopyToClipboard("x"))
+        val now = chatOf("Dana" to 1, id = 1, pkg = Apps.WHATSAPP)
+        shadowOf(listener).addActiveNotification(now)
+        save(Action.CopyToClipboard("y"), trigger = Trigger.Message(senders = listOf("Tom")))
+        listener.onNotificationPosted(now)
+        assertEquals(1, runs())
+    }
+
     // ---- Reply ----
 
     @Test fun aReplyGoesThroughTheMessagesOwnButtonOnceIn5Minutes() {
@@ -677,7 +1043,7 @@ class DetailsTest {
         assertTrue("it came from a group" in lines(1).first())
         assertEquals(emptyList(), replies)
         save(Action.Reply("Hi", groups = true), id = id)
-        arrives("hello", group = true)
+        arrives("hello again", group = true)
         lines(2)
         soon("the reply") { replies == listOf("Hi") }
     }

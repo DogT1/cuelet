@@ -4,6 +4,7 @@ import com.tuvin.pixelautomations.setup.t
 
 import android.app.Notification
 import android.app.Person
+import android.content.Context
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -33,48 +34,69 @@ import kotlinx.coroutines.flow.map
 
 /**
  * Reads notifications for the notification-based iOS triggers (Email, Message, Alarm, Sleep, Transaction,
- * Sound Recognition) and for Notification. Only the apps those triggers use are looked at, for Notification only while an
- * automation that waits for them is on; text stays in memory and is never stored.
+ * Sound Recognition) and for Notification. Only the apps those triggers use are looked at, for Email, Message and Notification
+ * only while an automation that waits for them is on; text stays in memory and is never stored.
  */
 class NotifListener : NotificationListenerService() {
 
     private val alarms = AlarmWatcher()
     private val sleep = SleepWatcher()
-    private val notices = NoticeWatcher()
+    private val created = System.currentTimeMillis()
+    private val prefs by lazy { getSharedPreferences("notices", Context.MODE_PRIVATE) }
+    private val notices by lazy {
+        NoticeWatcher(prefs.getLong(KNOWN, 0).takeIf { it in 1..created + NoticeWatcher.CLOCKS_DIFFER } ?: (created - NoticeWatcher.CLOCKS_DIFFER))
+    }
 
     /** What is snoozed, and the time it shows. */
     private val snoozed = HashMap<String, Long>()
     private val handler = Handler(Looper.getMainLooper())
     private val main = MainScope()
 
-    /** The automations that wait for a notification. Kept at hand, so that the text of any other app's isn't even read. */
-    private var waiting = emptyList<Automation>()
+    /** The automations that wait for a notification, a message or a mail. Kept at hand, so that the text of any other app's isn't even read. */
+    internal var waiting = emptyList<Automation>()
+        private set
 
     override fun onCreate() {
         super.onCreate()
         main.launchCatching {
-            app.repo.automations.map { all -> all.filter { it.enabled && it.trigger is Trigger.Notification } }.distinctUntilChanged().collect {
-                waiting = it
-                notices.begins(it, SystemClock.elapsedRealtime())
-                knowWhatIsThere()
-            }
+            var starts = true
+            app.repo.automations.map { all -> all.filter { it.enabled && it.trigger.run { this is Trigger.Email || this is Trigger.Message || this is Trigger.Notification } } }
+                .distinctUntilChanged().collect {
+                    val before = waiting
+                    waiting = it
+                    notices.begins(it, SystemClock.elapsedRealtime(), System.currentTimeMillis())
+                    keep()
+                    lookAround(starts, before)
+                    starts = false
+                }
         }
     }
 
     override fun onDestroy() {
         main.cancel()
+        prefs.edit().remove(KNOWN).apply() // without access nobody looks, so what comes until it is back is none that Cuelet missed
         super.onDestroy()
     }
 
     /** Whether an automation waits for this app's notifications. Never for Cuelet's own, or it could start itself. */
-    internal fun waitsFor(pkg: String) = pkg != packageName && waiting.any { a -> (a.trigger as Trigger.Notification).run { any || apps.any { it.pkg == pkg } } }
+    internal fun waitsFor(pkg: String, by: List<Automation> = waiting) = pkg != packageName && by.any { NotificationMatch.waits(it.trigger, pkg) }
 
-    private fun knowWhatIsThere() {
-        runCatching { activeNotifications }.getOrNull()?.filter { waitsFor(it.packageName) }?.mapNotNull(::info)?.forEach { notices.there(it) }
+    /**
+     * Remembers what is shown already, unless an automation waited for it [before]: then Cuelet knows it, or is told in a moment.
+     * What came while Cuelet [starts] counts: a message tells when it was sent.
+     */
+    private fun lookAround(starts: Boolean, before: List<Automation> = emptyList()) {
+        runCatching { activeNotifications }.getOrNull()?.filter { waitsFor(it.packageName) && !waitsFor(it.packageName, before) }?.forEach { sbn ->
+            val n = info(sbn) ?: return@forEach
+            if (starts && (n.sentAt != 0L || sbn.postTime >= created)) notice(sbn, n) else notices.there(n)
+        }
     }
 
+    /** Only the time, for the next start. */
+    private fun keep() = prefs.edit().putLong(KNOWN, notices.known).apply()
+
     override fun onListenerConnected() {
-        knowWhatIsThere()
+        lookAround(starts = true)
         // Prime with what's already showing so a restart doesn't re-fire "goes off" or "bedtime".
         runCatching { activeNotifications }.getOrNull()?.filter { it.packageName in watched }?.mapNotNull(::info)?.forEach { n ->
             alarms.posted(n, System.currentTimeMillis())
@@ -94,36 +116,40 @@ class NotifListener : NotificationListenerService() {
 
         alarms.posted(n, now)?.let(::fireAlarm)
         sleep.posted(n)?.let(::fireSleep)
-        val app = Apps.names[n.pkg] ?: n.pkg
-        if (n.pkg in mailApps) {
-            fire(t("Email (%s)", app), Details(n.asEmail(app))) { t -> t is Trigger.Email && NotificationMatch.email(t, n) }
-        }
-        if (n.pkg in chatApps) {
-            fire(t("Message (%s)", app), Details(n.asMessage(app), Replies.of(sbn, app, n))) { t -> t is Trigger.Message && NotificationMatch.message(t, n) }
-        }
         if (n.pkg == Apps.WALLET) fire(t("Wallet payment"), Details(n.asNotice())) { t -> t is Trigger.Transaction && NotificationMatch.transaction(t, n) }
         if (n.pkg == Apps.SOUND_NOTIFICATIONS) fire(t("Sound recognised"), Details(n.asNotice())) { t -> t is Trigger.SoundRecognition && NotificationMatch.sound(t, n) }
     }
 
+    /** Starts what waits for it, unless it is only shown again. */
     private fun notice(sbn: StatusBarNotification, n: NotifInfo) {
         // An app can take away what is snoozed, and nobody is told. Its next one shows another time.
         if (snoozed.remove(sbn.key)?.let { it != sbn.notification.`when` } == true) notices.another(n)
         val found = notices.posted(n, waiting, SystemClock.elapsedRealtime(), System.currentTimeMillis())
+        if (n.sentAt != 0L) keep()
         if (found.start.isEmpty() && found.tooMany.isEmpty()) return
         val ctx = applicationContext
         val app = Apps.names[n.pkg] ?: AppWatchService.appName(ctx, n.pkg)
         val why = t("Notification (%s)", app)
-        val details = Details(n.asMessage(app), Replies.of(sbn, app, n))
+        val message = Details(n.asMessage(app), Replies.of(sbn, app, n))
+        val start = waiting.filter { it.id in found.start }
         Engine.scope.launchCatching {
-            Engine.onEvent(ctx, why, details) { it.id in found.start }
+            start.forEach { a ->
+                when (a.trigger) {
+                    is Trigger.Email -> Engine.onTriggered(ctx, a.id, t("Email (%s)", app), Details(n.asEmail(app)))
+                    is Trigger.Message -> Engine.onTriggered(ctx, a.id, t("Message (%s)", app), message)
+                    else -> Engine.onTriggered(ctx, a.id, why, message)
+                }
+            }
             found.tooMany.forEach { Engine.logSkip(ctx, it, why, t("Not run: it already started %d times within a minute", NoticeWatcher.MOST)) }
         }
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification, rankingMap: RankingMap?, reason: Int) {
-        // These come back as they were: after Lockdown, a snooze, or an update of the app.
-        if (reason != REASON_LOCKDOWN && reason != REASON_SNOOZED && reason != REASON_PACKAGE_CHANGED) notices.removed(sbn.key)
-        if (reason == REASON_SNOOZED) snoozed[sbn.key] = sbn.notification.`when`
+        // Outlook shows every mail again until it is read, and the key is the mail's own.
+        val mail = sbn.packageName == Apps.OUTLOOK && sbn.notification.category == Notification.CATEGORY_EMAIL
+        // These come back as they were, too: after Lockdown, a snooze, or an update of the app.
+        if (!mail && reason != REASON_LOCKDOWN && reason != REASON_SNOOZED && reason != REASON_PACKAGE_CHANGED) notices.removed(sbn.key)
+        if (!mail && reason == REASON_SNOOZED) snoozed[sbn.key] = sbn.notification.`when`
         super.onNotificationRemoved(sbn, rankingMap, reason)
     }
 
@@ -162,10 +188,9 @@ class NotifListener : NotificationListenerService() {
     }
 
     companion object {
-        private val mailApps = setOf(Apps.GMAIL, Apps.OUTLOOK, Apps.SAMSUNG_EMAIL)
-        private val chatApps = setOf(Apps.MESSAGES, Apps.SAMSUNG_MESSAGES, Apps.WHATSAPP, Apps.TELEGRAM)
-        private val watched = mailApps + chatApps + Apps.clockApps + Apps.wellbeingApps + setOf(Apps.WALLET, Apps.SOUND_NOTIFICATIONS)
+        private val watched = Apps.clockApps + Apps.wellbeingApps + setOf(Apps.WALLET, Apps.SOUND_NOTIFICATIONS)
 
+        private const val KNOWN = "known"
         private const val YEAR_2001 = 1_000_000_000_000L
 
         /** Not only the flags: paused music and many downloads can be swiped away. */
@@ -179,6 +204,8 @@ class NotifListener : NotificationListenerService() {
                     )
         }
 
+        private fun Bundle.sender() = getCharSequence("sender")?.toString()?.ifEmpty { null }
+
         /** Null if it can't be read: an app can put something into its notification that no other app knows. */
         fun info(sbn: StatusBarNotification): NotifInfo? = runCatching {
             val e = sbn.notification.extras
@@ -186,6 +213,12 @@ class NotifListener : NotificationListenerService() {
             val last = messages.lastOrNull()
             val from = last?.getParcelable("sender_person", Person::class.java)
             val me = e.getParcelable(Notification.EXTRA_MESSAGING_PERSON, Person::class.java)
+            // Android 15 hides messages with a code from other apps: it takes out all names, and says that they were sent just now.
+            val hidden = from != null && from.name.isNullOrEmpty() && me?.name.isNullOrEmpty()
+            // With a Google account. For others, it shows the time of the moment.
+            val gmail = sbn.packageName == Apps.GMAIL && sbn.tag?.startsWith("gig:") == true
+            // Not for a secret chat, "tgenc7_0": there it is the same for all that were only announced.
+            val id = e.getBundle("android.wearable.EXTENSIONS")?.getString("dismissalId")?.takeIf { it.startsWith("tguser") || it.startsWith("tgchat") }
             NotifInfo(
                 key = sbn.key,
                 pkg = sbn.packageName,
@@ -196,16 +229,18 @@ class NotifListener : NotificationListenerService() {
                 bigText = e.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty(),
                 bigTitle = e.getCharSequence(Notification.EXTRA_TITLE_BIG)?.toString().orEmpty(),
                 lines = e.getCharSequenceArray(Notification.EXTRA_TEXT_LINES).orEmpty().joinToString("\n"),
-                sender = last?.getCharSequence("sender")?.toString(),
+                sender = last?.sender(),
                 writers = (messages.mapNotNull { it.getCharSequence("sender")?.toString()?.plain() }.toSet() - me?.name?.toString()?.plain()).size,
                 // Android's rule for these notifications: no sender means the user.
                 own = last != null && if (from == null) last.getCharSequence("sender") == null
-                else me != null && from.key == me.key && from.name?.toString() == me.name?.toString(),
+                else !hidden && me != null && from.key == me.key && from.name?.toString() == me.name?.toString(),
                 ongoing = sbn.isOngoing,
                 groupSummary = sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0,
                 lasting = lasts(sbn),
-                sentAt = last?.getLong("time")?.takeIf { it > YEAR_2001 } ?: 0, // an app may put something else there
-                older = messages.dropLast(1).map { NotifInfo.hashOf(sbn.key, it.getCharSequence("text")?.toString().orEmpty(), it.getLong("time")) }.toSet(),
+                sentAt = (if (hidden || gmail) sbn.notification.`when` else last?.getLong("time"))?.takeIf { it > YEAR_2001 } ?: 0, // an app may put something else there
+                id = id,
+                vague = hidden || sbn.packageName == Apps.TELEGRAM && id == null,
+                older = messages.dropLast(1).map { NotifInfo.hashOf(sbn.key, it.getCharSequence("text")?.toString().orEmpty(), it.getLong("time"), it.sender()) }.toSet(),
                 postedAt = sbn.postTime,
             )
         }.getOrNull()

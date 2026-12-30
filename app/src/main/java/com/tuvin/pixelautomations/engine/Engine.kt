@@ -61,10 +61,10 @@ class RunResult(val failure: String?, val waits: Boolean, val notes: List<String
 object Engine {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    /** A trigger fired for one known automation (e.g. its alarm). */
-    suspend fun onTriggered(ctx: Context, id: Long, why: String) {
+    /** A trigger fired for one known automation (e.g. its alarm). [details]: what its steps may use of it. */
+    suspend fun onTriggered(ctx: Context, id: Long, why: String, details: Details = Details()) {
         val a = ctx.app.repo.get(id) ?: return
-        if (a.enabled) fire(ctx, a, why, Details())
+        if (a.enabled) fire(ctx, a, why, details)
     }
 
     /** A system event happened; fire every enabled automation whose trigger [matches] it. [details]: what its steps may use of it. */
