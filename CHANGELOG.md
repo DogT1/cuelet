@@ -3,6 +3,62 @@
 Notable changes per release. **Before tagging a new version, add a `## vX.Y.Z` section here** — the release
 workflow pulls the matching section into the GitHub Release notes, so every version ships with its fixes listed.
 
+## v0.7.0
+
+### Added
+- **Gallery**, a new tab, has 22 ready-made shortcuts and automations, such as "Find My Phone", "Louder After a Missed Call"
+  and "Tell Me Later". Tap one to see what it does, change what you like, and add it. In Classic you find it in the menu.
+- **Phone Call**, a new trigger, starts when a call comes in, when you miss one, or when a call begins or ends. The first two
+  can wait for certain people, and the steps can use who it is, such as "Dana is calling". It also hears calls in WhatsApp and
+  other apps that show them the way Android asks them to.
+- **Put It Back Afterwards**, a new option for automations, brings the settings back when the reason is over. "When I arrive at
+  work, set the ringer to vibrate": when you leave, the phone rings again. It works for the volumes, the ringer, Do Not Disturb,
+  brightness, the flashlight, the screen's rotation and timeout, and with Shizuku for Wi-Fi, Bluetooth and the like. For a time
+  of day you choose until when. What you change yourself meanwhile stays, and the run log says what went back.
+- **Only Once**, another new option, turns an automation off after it has run. So "At 08:00" can be for tomorrow only.
+- **Add to Home Screen** and **Add to Quick Settings** let you start a shortcut without opening Cuelet. Hold a card for them, or
+  open More in the editor. In Classic, the buttons are at the bottom of the editor. The icon has the colour and symbol of the
+  card and changes with it. There is one tile, for a shortcut of your choice. A long press on Cuelet's own icon lists your
+  newest shortcuts.
+- **Keep Cuelet Running**, a new page in Settings, shows what could stop your automations on this phone, and a tap leads to the
+  place where you change it. On phones by Samsung, Xiaomi, Oppo, OnePlus, vivo, Huawei, Honor, Motorola and others it also says
+  which of the maker's own settings to change.
+- **Regular Interval**, a new trigger, starts every few minutes or hours, all day or between two times, on the days you choose.
+- **Headphones**, a new trigger, starts when headphones connect or disconnect, with a cable or over Bluetooth. An If for
+  headphones no longer counts a Bluetooth speaker or a car. For that it needs "Nearby devices", so a shortcut with it may show
+  "Needs setup" after the update.
+- **Ring Until Stopped**, a new step, plays your alarm sound as loud as it gets until you tap Stop, also on silent. Unlocking the
+  phone with a PIN, a fingerprint or the like stops it too.
+- **Hide Notification** takes away the notification that started the automation, for good or for some time.
+- **Screen Rotation**, **Screen Timeout**, **Set Dark Mode** and **Set Battery Saver** are new steps. The last two flip the
+  switch with Shizuku, and otherwise open the page with it.
+- **Shortcuts by Voice** understands all of these, and much more: "every hour between 9 and 5", "only once", "until 7 in the
+  morning", "on weekdays except Friday", "and put it back when I leave". Of two shortcuts in one sentence it makes the first, and
+  names the other.
+
+### Fixed
+- **Allow** in the note about the battery no longer closes Cuelet on a phone that lacks Android's question for it.
+- Stopping a run that has turned on the flashlight turns it off, if a later step would have done so.
+- In Hebrew, the step for Do Not Disturb shows both of its quotation marks.
+
+### Good to know
+- For calls that come in or are missed, Cuelet reads the notification of the phone app, so it needs notification access. Who
+  called is kept in memory until the run is over, and never saved. On a Galaxy, a call counts about two seconds after it began
+  to ring, and one that you answer sooner doesn't. This is built from other developers' reports, not tried on one yet.
+- Put It Back Afterwards is offered where something ends the trigger, such as the charger, an app, a place or a time of day. A
+  message or an NFC tag is over as soon as it comes, so there it isn't. A tap on Run begins the time of one that lasts until a
+  time of day, too.
+- Android ties a silent ringer to Do Not Disturb. If one of your schedules begins while an automation keeps the ringer silent,
+  putting the ringer back ends that schedule too. On Android 14, which has one Do Not Disturb for all apps, the Do Not Disturb
+  step does the same.
+- A shortcut that sends a message asks first with a notification when you start it from an icon or the tile. Your home screen
+  app gets the names and symbols of your newest shortcuts for the list over Cuelet's icon.
+- When a hidden notification comes back after a time, new messages in the same chat have stayed hidden too, and they started no
+  automation before that. Android does it that way.
+- Total silence in Do Not Disturb also silences Ring Until Stopped.
+- The buttons that open the makers' own settings haven't been tried on real phones of all of them. If such a page doesn't open,
+  Cuelet's page in Android's settings opens instead.
+
 ## v0.6.0
 
 ### Added

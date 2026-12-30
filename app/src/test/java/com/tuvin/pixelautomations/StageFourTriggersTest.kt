@@ -5,10 +5,13 @@ import com.tuvin.pixelautomations.model.Apps
 import com.tuvin.pixelautomations.model.AppRef
 import com.tuvin.pixelautomations.model.Automation
 import com.tuvin.pixelautomations.model.AutomationJson
+import com.tuvin.pixelautomations.model.CallEvent
+import com.tuvin.pixelautomations.model.Detail
 import com.tuvin.pixelautomations.model.SleepPhase
 import com.tuvin.pixelautomations.model.Trigger
 import com.tuvin.pixelautomations.model.label
 import com.tuvin.pixelautomations.triggers.AlarmWatcher
+import com.tuvin.pixelautomations.triggers.CallWatcher
 import com.tuvin.pixelautomations.triggers.NoticeWatcher
 import com.tuvin.pixelautomations.triggers.NotifInfo
 import com.tuvin.pixelautomations.triggers.NotificationMatch
@@ -51,6 +54,55 @@ class StageFourTriggersTest {
         val bell = NotifInfo("k", Apps.SOUND_NOTIFICATIONS, title = "Doorbell", text = "Possible doorbell sound")
         assertTrue(NotificationMatch.sound(Trigger.SoundRecognition(listOf("doorbell")), bell))
         assertFalse(NotificationMatch.sound(Trigger.SoundRecognition(listOf("smoke")), bell))
+    }
+
+    @Test fun callsMatchByNameAndNumber() {
+        fun call(title: String, caller: String? = null) = NotifInfo("k", "a.phone", title = title, text = "Incoming call", caller = caller)
+        val dana = Trigger.Call(callers = listOf("dana"))
+        assertTrue(NotificationMatch.call(dana, CallEvent.RINGS, call("Dana Levi")))
+        assertTrue(NotificationMatch.call(dana, CallEvent.RINGS, call("Incoming video call", caller = "Dana")), "some apps put the name elsewhere")
+        assertFalse(NotificationMatch.call(dana, CallEvent.RINGS, call("Tom")))
+        assertFalse(NotificationMatch.call(dana, CallEvent.MISSED, call("Dana Levi")))
+        assertTrue(NotificationMatch.call(Trigger.Call(), CallEvent.RINGS, call("Tom")))
+        // The phone writes a number its own way, with marks nobody sees around it.
+        val number = Trigger.Call(callers = listOf("050-123 4567"))
+        assertTrue(NotificationMatch.call(number, CallEvent.RINGS, call("\u2066+972 50 123 4567\u2069")))
+        assertFalse(NotificationMatch.call(number, CallEvent.RINGS, call("050-123-4568")))
+        // The phone app's own words are there, too.
+        assertFalse(NotificationMatch.call(Trigger.Call(callers = listOf("Al")), CallEvent.RINGS, call("Dana")))
+        assertTrue(NotificationMatch.call(Trigger.Call(callers = listOf("al")), CallEvent.RINGS, call("Al (Work)")))
+        assertFalse(NotificationMatch.call(Trigger.Call(callers = listOf("שי")), CallEvent.RINGS, call("דנה").copy(text = "שיחה נכנסת")))
+        assertTrue(NotificationMatch.call(Trigger.Call(callers = listOf("שי")), CallEvent.RINGS, call("\u200Fשי\u200F כהן")))
+        assertFalse(NotificationMatch.call(Trigger.Call(callers = listOf(" ")), CallEvent.RINGS, call("Dana")))
+    }
+
+    /** Samsung's and Android's own phone app write “Missed call” over the caller, Google's below. */
+    @Test fun whoCalledIsNotTheHeading() {
+        fun who(pkg: String, title: String, text: String, missed: Boolean) = NotifInfo("k", pkg, title = title, text = text).asCall("Phone", missed)[Detail.CALLER]
+        assertEquals("Dana", who("com.samsung.android.dialer", "Missed call", "Dana", missed = true))
+        assertEquals("Dana", who("com.android.dialer", "Missed call", "Dana", missed = true))
+        assertEquals("Dana", who("com.android.dialer", "Dana", "Incoming call", missed = false))
+        assertEquals("Dana", who("com.google.android.dialer", "Dana", "Missed call", missed = true))
+        val number = Trigger.Call(CallEvent.MISSED, callers = listOf("050-1234567"))
+        assertTrue(NotificationMatch.call(number, CallEvent.MISSED, NotifInfo("k", "com.samsung.android.dialer", title = "Missed call", text = "+972 50-123-4567")))
+    }
+
+    @Test fun aRingingPhoneStartsItOnce() {
+        val w = CallWatcher()
+        assertTrue(w.isNew("k", CallEvent.RINGS, 1, now = 10_000))
+        assertFalse(w.isNew("k", CallEvent.RINGS, 2, now = 11_000), "it is shown again and again while it rings")
+        w.removed("k", now = 12_000)
+        assertFalse(w.isNew("k", CallEvent.RINGS, 3, now = 12_300), "someone has left its page")
+        assertFalse(w.isNew("k", null, 3, now = 13_000), "answered")
+        assertTrue(w.isNew("k", CallEvent.RINGS, 4, now = 14_000), "the next call in the same place")
+        w.removed("k", now = 15_000)
+        assertTrue(w.isNew("k", CallEvent.RINGS, 5, now = 18_000))
+        assertTrue(w.isNew("m", CallEvent.MISSED, 1_000, now = 20_000))
+        assertFalse(w.isNew("m", CallEvent.MISSED, 1_000, now = 21_000))
+        assertTrue(w.isNew("m", CallEvent.MISSED, 60_000, now = 80_000), "one place for all missed calls")
+        w.removed("m", now = 81_000)
+        assertTrue(w.isNew("m", CallEvent.MISSED, 60_000, now = 81_500), "another one, right after the first was swiped away")
+        assertFalse(w.isNew("x", null, 0, now = 90_000))
     }
 
     private val parcels = Trigger.Notification(listOf(AppRef("a.b", "Parcels")))
@@ -324,6 +376,7 @@ class StageFourTriggersTest {
             Trigger.Email(listOf("Dana"), "invoice"), Trigger.Message(contains = "hi"), Trigger.Alarm(AlarmEvent.SNOOZED),
             Trigger.Sleep(SleepPhase.WAKING_UP), Trigger.Focus(false), Trigger.Transaction("Aroma"),
             Trigger.SoundRecognition(listOf("doorbell")), Trigger.Notification(listOf(AppRef("a.b", "Parcels")), contains = "delivered"),
+            Trigger.Every(90, window = null), Trigger.Every(120, days = setOf(6, 7)), Trigger.Call(CallEvent.MISSED, listOf("Dana")), Trigger.Call(CallEvent.ENDS),
         )
         triggers.forEach { t ->
             val a = Automation(id = 1, trigger = t)
@@ -332,5 +385,6 @@ class StageFourTriggersTest {
         assertEquals("When I get an email from Dana subject has “invoice”", triggers[0].label())
         assertEquals("When an alarm is snoozed", triggers[2].label())
         assertEquals("When Do Not Disturb turns off", triggers[4].label())
+        assertEquals(listOf("Every 90 min, daily", "Every 2 hours, 08:00–20:00, weekends", "When I miss a call from Dana", "When a call ends"), triggers.takeLast(4).map { it.label() })
     }
 }

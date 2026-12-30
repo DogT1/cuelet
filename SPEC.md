@@ -39,10 +39,23 @@ from knowledge of iOS 17/18. Check them against an iPhone if you have one.
 | 20 | Charger | Is Connected / Is Disconnected |
 | 21 | Sound Recognition | Sound type (smoke/fire alarm, siren, doorbell, knock, baby crying, dog, cat, water running, appliance…) |
 
-22, not from iOS: **Notification**. App(s) or Any app; Contains (required for Any app). Leaves out lasting ones and Cuelet's own.
+Not from iOS:
+
+- 22, **Notification**. App(s) or Any app; Contains (required for Any app). Leaves out lasting ones and Cuelet's own.
+- 23, **Regular Interval**. Every n minutes, all day or between two times (both ends count), on some days.
+- 24, **Phone Call**. Comes in / Is missed (certain callers or any), from the phone app's notification; Begins / Ends (any call),
+  from the phone's sound mode.
+- 25, **Headphones**. Connect / Disconnect, with a cable or over Bluetooth.
 
 Automation-wide options: **Run After Confirmation** (default, a notification you tap to run) or **Run Immediately**;
 **Notify When Run** (only with Run Immediately). Each automation can be switched on or off in the list.
+Not from iOS: **Only Once** (turns itself off after its trigger made it run; a run in which no condition held doesn't count) and
+**Put It Back Afterwards** (what its steps changed goes back when the trigger's opposite happens, or for Time of Day at a chosen time).
+A tap on Run begins the time of one that lasts until a chosen time, too. For other triggers it changes things for good, unless their
+reason is there already.
+Started from outside the app: an icon on the home screen, the list over Cuelet's own icon (the newest four without a trigger) and one
+Quick Settings tile. A tap there follows the rules of a tap on the card: one that sends a message asks first, and the tile asks to
+unlock a locked phone. An unfinished one runs as far as it gets, and a notification says what went wrong. No widget.
 How the Android triggers work: see the mapping table in `CAPABILITY-MAP.md`.
 
 ### Acceptance criteria (phase 1)
@@ -52,6 +65,8 @@ How the Android triggers work: see the mapping table in `CAPABILITY-MAP.md`.
 - Automations keep firing after a reboot, after the app is swiped away, and with the screen off (within Android's
   limits; known delays are written in the app's help per trigger).
 - A trigger whose permission is missing shows as "Needs setup" in the list and links straight to the grant screen.
+- Settings > Keep Cuelet Running shows what could stop Cuelet on this phone: battery, unused apps, notifications, the two services
+  if an automation needs them, and the maker's own switch, which can only be ticked off. Each leads to the page where it is changed.
 - Each run is logged (time, trigger, result, error) and visible in the app.
 - Export and import of all automations as one JSON file.
 
@@ -85,6 +100,8 @@ app/src/main/java/.../triggers/   one file per trigger provider (TimeOfDayTrigge
 app/src/main/java/.../actions/    one file per action; shizuku/ for privileged ones
 app/src/main/java/.../setup/      permission checks and grant screens
 app/src/main/java/.../editor/     Compose screens: list, trigger picker, trigger options, actions, log
+app/src/main/java/.../outside/    icons on the home screen, the list over the app's icon, the Quick Settings tile
+app/src/main/java/.../voice/      the rules that turn a sentence into a draft, one file per language
 app/src/test/                     unit tests (model, matching, codecs, scheduling math)
 app/src/androidTest/              editor UI tests, on-device trigger smoke tests
 docs/                             per-trigger notes: Android technique, permission, known limits
@@ -159,4 +176,13 @@ so it can be unit-tested. User-facing labels match iOS wording where Android has
    some phones, and those small enough to ship get most sentences wrong. The rules are held by the sentences in
    `app/src/test/resources/voice/`; new triggers and actions need sentences there in both languages.
 3. An AI app gets the words only when the person shares them there. Its answer is read by the same rules, never run as it is.
+4. **Put It Back Afterwards** remembers on the phone what each setting was before and after a step, only for runs that an end is
+   known for, and forgets it at the end. `Trigger.end()` says what ends a trigger, and `restorables` in `actions/Afterwards.kt` which
+   settings can go back. A new trigger needs an answer there, and a new step that changes a setting needs an entry.
+5. A setting that the trigger itself waits for isn't put back (Wi-Fi for the Wi-Fi trigger, for example), or the automation would
+   start itself again. Events are handled one after the other, so an end never overtakes its start. Steps that change such settings
+   run one at a time too, or two automations would take each other's values for the old ones.
+6. Calls are read from notifications, not with the phone permissions: those would show Cuelet every call and number, and Google
+   Play and phone makers restrict them. What a call's notification says is treated like the text of a message.
+7. Not built, on purpose: weather (needs a network service), a widget, several triggers joined by "or", repeat loops.
 

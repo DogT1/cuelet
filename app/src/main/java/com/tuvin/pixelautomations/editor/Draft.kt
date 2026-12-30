@@ -1,19 +1,24 @@
 package com.tuvin.pixelautomations.editor
 
+import com.tuvin.pixelautomations.actions.Afterwards
 import com.tuvin.pixelautomations.model.Action
 import com.tuvin.pixelautomations.model.Automation
 import com.tuvin.pixelautomations.model.AutomationJson
 import com.tuvin.pixelautomations.model.Condition
 import com.tuvin.pixelautomations.model.Detail
+import com.tuvin.pixelautomations.model.PutBack
 import com.tuvin.pixelautomations.model.RunMode
 import com.tuvin.pixelautomations.model.SendVia
 import com.tuvin.pixelautomations.model.Slot
 import com.tuvin.pixelautomations.model.Trigger
+import com.tuvin.pixelautomations.model.end
 import com.tuvin.pixelautomations.model.endOfHost
 import com.tuvin.pixelautomations.model.everyStep
 import com.tuvin.pixelautomations.model.flatten
+import com.tuvin.pixelautomations.model.label
 import com.tuvin.pixelautomations.model.tells
 import com.tuvin.pixelautomations.model.titleFor
+import com.tuvin.pixelautomations.setup.Clock
 import com.tuvin.pixelautomations.setup.bare
 import com.tuvin.pixelautomations.setup.t
 import kotlinx.serialization.Serializable
@@ -34,16 +39,40 @@ data class Draft(
     val notifyWhenRun: Boolean = false,
     val color: String? = null,
     val symbol: String? = null,
+    val once: Boolean = false,
+    val putBack: PutBack? = null,
 ) {
-    val title: String get() = name.ifBlank { titleFor(trigger, actions) }
+    val title: String get() = name.ifBlank { titleFor(trigger, actions, once) }
 
-    fun build() = Automation(id, name.trim(), enabled, trigger ?: Trigger.Manual, actions, runMode, notifyWhenRun, color, symbol)
+    fun build() = Automation(id, name.trim(), enabled, trigger ?: Trigger.Manual, actions, runMode, notifyWhenRun, color, symbol, once, putBack)
 
     companion object {
         fun of(a: Automation) =
-            Draft(a.id, a.name, a.enabled, a.trigger.takeIf { it != Trigger.Manual }, a.actions, a.runMode, a.notifyWhenRun, a.color, a.symbol)
+            Draft(a.id, a.name, a.enabled, a.trigger.takeIf { it != Trigger.Manual }, a.actions, a.runMode, a.notifyWhenRun, a.color, a.symbol, a.once, a.putBack)
     }
 }
+
+/**
+ * What stands below “Put It Back Afterwards”: when, and what of it. Null where that isn't offered, because nothing ends the trigger or no step
+ * changes anything that can go back. Once it is on, it also names what only goes back while Shizuku is running. [others]: the saved automations,
+ * which the steps may run.
+ */
+fun Draft.backNote(others: List<Automation>): String? {
+    val end = trigger?.end((putBack ?: PutBack()).minute) ?: return null
+    val (goes, stays) = Afterwards.of(trigger, everyStep(actions, others)).partition { it.can() }
+    val what = goes.joinToString { it.name() }
+    val back = when {
+        goes.isEmpty() -> null
+        end is Trigger.TimeOfDay -> t("At %s, this goes back to how it was: %s. What you change yourself meanwhile stays.", Clock.text(end.hour, end.minute), what)
+        else -> t("“%s”, this goes back to how it was: %s. What you change yourself meanwhile stays.", end.label(), what)
+    }
+    val not = if (putBack == null || stays.isEmpty()) null else t("This goes back only while Shizuku is running: %s", stays.joinToString { it.name() })
+    return listOfNotNull(back, not).joinToString("\n").ifEmpty { null }
+}
+
+/** What stands below “Only Once”. [back]: the [backNote], if there is one. */
+fun Draft.onceNote(back: String?): String =
+    t(if (back != null && putBack != null) "It turns itself off once everything is back." else "After it has run, it turns itself off.")
 
 /**
  * What stays on the phone while an automation is being edited. [base]: the saved one it started from, if any. [ids]: the

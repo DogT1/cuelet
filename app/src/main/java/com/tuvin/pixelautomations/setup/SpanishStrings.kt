@@ -9,7 +9,7 @@ object SpanishStrings {
         "Cancel" to "Cancelar",
         "Done" to "Hecho",
         "New Automation" to "Nueva automatización",
-        "Run Log" to "Registro de ejecución",
+        "Run Log" to "Registro",
         "Connections" to "Conexiones",
         "Permissions" to "Permisos",
         "Add Action" to "Añadir acción",
@@ -216,7 +216,7 @@ object SpanishStrings {
         // Groups and names in the lists
         "Time & routine" to "Hora y rutina",
         "Places & travel" to "Lugares y viajes",
-        "Messages & payments" to "Mensajes y pagos",
+        "Calls, messages & payments" to "Llamadas, mensajes y pagos",
         "Battery & power" to "Batería y carga",
         "Apps & sound" to "Apps y sonido",
         "Place & camera" to "Lugar y cámara",

@@ -23,6 +23,8 @@ import com.tuvin.pixelautomations.setup.AppLanguage
 import com.tuvin.pixelautomations.setup.Clock
 import com.tuvin.pixelautomations.setup.I18n
 import com.tuvin.pixelautomations.ui.ThemeSettings
+import com.tuvin.pixelautomations.voice.BACK
+import com.tuvin.pixelautomations.voice.BACK_AFTER
 import com.tuvin.pixelautomations.voice.Known
 import com.tuvin.pixelautomations.voice.SAMPLE
 import com.tuvin.pixelautomations.voice.Telling
@@ -35,6 +37,7 @@ import com.tuvin.pixelautomations.voice.lookAround
 import com.tuvin.pixelautomations.voice.pasteAnswer
 import com.tuvin.pixelautomations.voice.requestFor
 import com.tuvin.pixelautomations.voice.steps
+import com.tuvin.pixelautomations.voice.remarks
 import com.tuvin.pixelautomations.voice.understand
 import com.tuvin.pixelautomations.voice.unwrapped
 import com.tuvin.pixelautomations.voice.whens
@@ -83,22 +86,31 @@ class SentencesTest {
             Voice.listenIn(app, hebrew)
             examples.forEach {
                 val made = read(it, Known())
-                assertTrue(made.draft.actions.isNotEmpty() && made.missed.isEmpty() && made.notes.isEmpty(), "$it: ${short(made)} ${made.notes}")
+                assertTrue(made.draft.actions.isNotEmpty() && made.remarks.isEmpty(), "$it: ${short(made)} ${made.notes}")
             }
         }
     }
+
+    /** Two in one breath: the second isn't lost without a word. */
+    @Test fun ofTwoShortcutsTheSecondIsNamed() = assertEquals(
+        listOf("Not in it, because it needs a shortcut of its own: “when I leave open Waze”. Make that one next."),
+        read("When I get home, vibrate, and when I leave open Waze").remarks,
+    )
 
     /** What an AI app may answer with has to work, or the detour is for nothing. */
     @Test fun whatAnAiMaySayIsUnderstood() {
         whens.forEach {
             val made = read("$it, vibrate")
-            assertTrue(made.draft.trigger != null && made.draft.actions == listOf(Action.Vibrate()) && made.missed.isEmpty(), "$it: ${short(made)}")
+            assertTrue(made.draft.trigger != null && made.draft.actions == listOf(Action.Vibrate()) && made.missed.isEmpty() && made.second == null, "$it: ${short(made)}")
         }
         steps.forEach {
-            val made = read("Every day at 9:00 pm, $it, then vibrate")
-            assertTrue(made.draft.trigger is Trigger.TimeOfDay && made.draft.actions.last() == Action.Vibrate() && made.draft.actions.size > 1 && made.missed.isEmpty(), "$it: ${short(made)}")
+            // Only what came with a notification can be hidden
+            val made = read((if ("notification" in it && "hide" in it) "When I get an email" else "Every day at 9:00 pm") + ", $it, then vibrate")
+            assertTrue(made.draft.trigger != null && made.draft.actions.last() == Action.Vibrate() && made.draft.actions.size > 1 && made.missed.isEmpty() && made.second == null, "$it: ${short(made)}")
         }
         assertEquals("TIME 07:30 1,2,3,4,5 | WIFI on ; SAY Good morning", short(read(SAMPLE)))
+        assertEquals("TIME 22:00 daily back 07:00 | DND on", short(read(BACK)))
+        assertEquals("ARRIVE Home back | RINGER vibrate", short(read(BACK_AFTER)))
         val request = requestFor("  wenn ich heimkomme, WLAN an ")
         assertTrue("\n\nMy wish: wenn ich heimkomme, WLAN an\n\n" in request && steps.all { "\n- $it\n" in request })
     }

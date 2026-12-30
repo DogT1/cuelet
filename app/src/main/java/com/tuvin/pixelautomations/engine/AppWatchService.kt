@@ -14,6 +14,9 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.tuvin.pixelautomations.actions.AutoSend
 import com.tuvin.pixelautomations.actions.Details
 import com.tuvin.pixelautomations.actions.Messaging
@@ -56,17 +59,15 @@ class AppWatchService : AccessibilityService() {
         val isScreen = cls != null && isActivity(pkg, cls)
         if (BuildConfig.DEBUG) Log.d(TAG, "window pkg=$pkg class=$cls activity=$isScreen")
         if (!isScreen) return
+        val first = tracker.foreground == null
         tracker.onWindow(pkg, ::isApp).forEach { e ->
             val opened = e is AppTracker.Event.Opened
             val ctx = applicationContext
             val name = appName(ctx, e.pkg)
-            Engine.scope.launchCatching {
-                Engine.onEvent(ctx, t(if (opened) "Opened %s" else "Closed %s", name), Details(mapOf(Detail.APP to name))) { a ->
-                    val t = a.trigger
-                    t is Trigger.App && AppTrigger.matches(t, e)
-                }
-            }
+            Engine.event(ctx, t(if (opened) "Opened %s" else "Closed %s", name), Details(mapOf(Detail.APP to name))) { t -> t is Trigger.App && AppTrigger.matches(t, e) }
         }
+        // Android may have closed Cuelet, and then nobody saw which app went before this one.
+        if (first && tracker.foreground != null) Engine.sync(applicationContext)
     }
 
     override fun onInterrupt() {}
@@ -138,8 +139,8 @@ class AppWatchService : AccessibilityService() {
     }
 
     companion object {
-        /** The running service, for actions that perform global accessibility actions (Lock, Screenshot). */
-        @Volatile var instance: AppWatchService? = null
+        /** The running service, for actions that perform global accessibility actions (Lock, Screenshot). Null while it doesn't run, even if it is allowed. */
+        var instance by mutableStateOf<AppWatchService?>(null)
             private set
 
         fun globalAction(action: Int): Boolean = instance?.performGlobalAction(action) ?: false

@@ -11,6 +11,7 @@ import android.icu.util.Calendar
 import android.provider.AlarmClock
 import android.provider.MediaStore
 import android.provider.Settings
+import com.tuvin.pixelautomations.actions.ShizukuShell
 import com.tuvin.pixelautomations.editor.currentSsid
 import com.tuvin.pixelautomations.editor.textApp
 import com.tuvin.pixelautomations.engine.AppWatchService
@@ -51,9 +52,9 @@ fun lookAround(ctx: Context, shortcuts: List<Automation>): Known {
     return Known(
         apps, Role.entries.mapNotNull { role -> appFor(ctx, role)?.let { pkg -> apps.firstOrNull { it.pkg == pkg } }?.let { role to it } }.toMap(),
         places.filter { it.isSet && it.name.isNotBlank() }.distinctBy { it.name }, devices.distinctBy { it.address },
-        headphones = ofKind(Device.AUDIO_VIDEO_WEARABLE_HEADSET, Device.AUDIO_VIDEO_HEADPHONES),
         cars = ofKind(Device.AUDIO_VIDEO_CAR_AUDIO, Device.AUDIO_VIDEO_HANDSFREE),
         networks.filter { it.isNotBlank() }.distinct(), shortcuts, workdays(), textApp(ctx), Connections(ctx).homeAssistantUrl.isNotBlank(),
+        ShizukuShell.permitted(),
     )
 }
 

@@ -98,7 +98,7 @@ fun AutomationPage(state: HomeState, cards: CardEvents, lift: Lift) {
         BarSymbol(Glyphs.Plus, t("New Automation")) { choosing = true }
     }
     Page(t("Automation"), end = { new() }, list = list, overTabs = true) {
-        if (state.heldBack) item("held back") { HeldBack(Modifier.padding(bottom = 16.dp), cards.home.onUnblock) }
+        if (state.heldBack) item("held back") { HeldBack(Modifier.padding(bottom = 16.dp), cards.home.onUnblock, cards.home.onAlive) }
         itemsIndexed(rows, { _, a -> a.id }) { i, a ->
             CardRow(i == 0, i == rows.lastIndex, Modifier.animateItem().liftedBy(lift, a.id), inset = 18.dp) {
                 val row = @Composable {
@@ -205,7 +205,7 @@ private fun AutomationRow(
                     null -> {}
                 }
             }
-            Text(a.trigger.label(), style = MaterialTheme.typography.titleMedium, color = if (a.enabled) colors.onSurface else quiet)
+            Text(a.trigger.label(a.once), style = MaterialTheme.typography.titleMedium, color = if (a.enabled) colors.onSurface else quiet)
             val steps = a.actions.joinToString(" · ") { it.label() }.ifEmpty { t("No actions") }
             // Next to a name only the small symbols above say what it does, so a screen reader hears it here.
             val aloud = if (a.name.isBlank()) Modifier else Modifier.semantics { contentDescription = a.name + ": " + steps }

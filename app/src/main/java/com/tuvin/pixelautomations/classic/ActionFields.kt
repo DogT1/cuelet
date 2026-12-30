@@ -37,7 +37,9 @@ import com.tuvin.pixelautomations.model.Slot
 import com.tuvin.pixelautomations.model.duration
 import com.tuvin.pixelautomations.setup.I18n
 import com.tuvin.pixelautomations.setup.apart
+import com.tuvin.pixelautomations.editor.aboutHiding
 import com.tuvin.pixelautomations.editor.aboutReply
+import com.tuvin.pixelautomations.editor.aboutRinging
 import com.tuvin.pixelautomations.setup.t
 import kotlin.reflect.KClass
 
@@ -54,6 +56,15 @@ fun ActionFields(a: Action, others: List<Automation>, onChange: (Action) -> Unit
         }
         is Action.Speak -> Field(t("Text to speak"), a.text, oneLine = false, insert = true) { onChange(a.copy(text = it)) }
         is Action.Vibrate -> Small(t("Vibrates for half a second."))
+        is Action.Ring -> {
+            Field(t("Text (optional)"), a.text, insert = true) { onChange(a.copy(text = it)) }
+            Small(aboutRinging())
+        }
+        is Action.HideNotification -> {
+            Label(t("Comes back"))
+            Pick(Slot.LENGTH)
+            Small(aboutHiding())
+        }
         is Action.OpenApp -> OneApp(a.app) { onChange(a.copy(app = it)) }
         is Action.ForceStop -> {
             OneApp(a.app) { onChange(a.copy(app = it)) }
@@ -85,6 +96,11 @@ fun ActionFields(a: Action, others: List<Automation>, onChange: (Action) -> Unit
         }
         is Action.Flashlight -> Pick(Slot.MODE)
         is Action.Brightness -> Percent(t("Level"), a.percent, from = 1) { onChange(a.copy(percent = it)) }
+        is Action.RotateScreen -> Pick(Slot.MODE)
+        is Action.ScreenTimeout -> {
+            Label(t("Turns off after"))
+            Pick(Slot.LENGTH)
+        }
         is Action.Media -> Pick(Slot.COMMAND)
         is Action.Wait -> Amount(t("Length"), a.seconds, seconds, ::duration) { onChange(a.copy(seconds = it)) }
         is Action.RunAutomation -> if (others.isEmpty()) Small(t("No other shortcuts yet.")) else Pick(Slot.AUTOMATION)
@@ -125,7 +141,7 @@ fun ActionFields(a: Action, others: List<Automation>, onChange: (Action) -> Unit
         is Action.CapturePhoto -> {
             Check(t("Front camera"), a.front) { onChange(a.copy(front = it)) }
             Check(t("Back camera"), a.back) { onChange(a.copy(back = it)) }
-            Small(t("Takes photos silently in the background and saves them to your gallery.") + " " + t("To run without a tap, it needs the App-trigger accessibility service on."))
+            Small(t("Takes photos silently in the background and saves them to your phone's photos.") + " " + t("To run without a tap, it needs the App-trigger accessibility service on."))
         }
         is Action.RecordAudio -> {
             Amount(t("Length"), a.seconds, (3..60).toList(), ::duration) { onChange(a.copy(seconds = it)) }

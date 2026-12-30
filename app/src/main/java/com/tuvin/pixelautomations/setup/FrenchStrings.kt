@@ -9,7 +9,7 @@ object FrenchStrings {
         "Cancel" to "Annuler",
         "Done" to "Terminé",
         "New Automation" to "Nouvelle automatisation",
-        "Run Log" to "Journal d'exécution",
+        "Run Log" to "Journal",
         "Connections" to "Connexions",
         "Permissions" to "Autorisations",
         "Add Action" to "Ajouter une action",
@@ -215,7 +215,7 @@ object FrenchStrings {
         // Groups and names in the lists
         "Time & routine" to "Heure et routine",
         "Places & travel" to "Lieux et trajets",
-        "Messages & payments" to "Messages et paiements",
+        "Calls, messages & payments" to "Appels, messages et paiements",
         "Battery & power" to "Batterie et charge",
         "Apps & sound" to "Applis et sons",
         "Place & camera" to "Lieu et photo",

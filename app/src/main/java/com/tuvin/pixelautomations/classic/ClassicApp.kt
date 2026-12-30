@@ -19,6 +19,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.tuvin.pixelautomations.editor.AppViewModel
+import com.tuvin.pixelautomations.editor.Draft
+import com.tuvin.pixelautomations.editor.GALLERY
 import com.tuvin.pixelautomations.editor.Kind
 import com.tuvin.pixelautomations.editor.RunState
 import com.tuvin.pixelautomations.editor.Screen
@@ -93,6 +95,7 @@ fun ClassicApp(vm: AppViewModel, refresh: Int, heldBack: Boolean, events: Classi
         val open = buildList {
             add("LIST")
             if (vm.tab == LOG) add("LOG")
+            if (vm.tab == GALLERY) add("GALLERY")
             vm.screens.forEach { add(if (it == Screen.EDITOR) "$it ${vm.number}" else it.name) }
             if (picking) add("TRIGGERS")
         }
@@ -124,7 +127,7 @@ fun ClassicApp(vm: AppViewModel, refresh: Int, heldBack: Boolean, events: Classi
                         BackHandler { vm.close(Screen.SETTINGS) }
                         SettingsScreen(
                             refresh, onBack = { vm.close(Screen.SETTINGS) }, onConnections = { vm.open(Screen.CONNECTIONS) }, onCar = { vm.open(Screen.CAR) },
-                            events.onUnblock,
+                            onAlive = { vm.open(Screen.ALIVE) }, events.onUnblock,
                         )
                     }
                     screen == Screen.VOICE -> {
@@ -135,10 +138,18 @@ fun ClassicApp(vm: AppViewModel, refresh: Int, heldBack: Boolean, events: Classi
                         BackHandler { vm.close(Screen.CAR) }
                         CarScreen(onBack = { vm.close(Screen.CAR) })
                     }
+                    screen == Screen.ALIVE -> {
+                        BackHandler { vm.close(Screen.ALIVE) }
+                        AliveScreen(refresh, all, vm.log.collectAsState().value.orEmpty(), onBack = { vm.close(Screen.ALIVE) }, events.onUnblock)
+                    }
                     screen == Screen.CONNECTIONS -> ConnectionsScreen(vm, refresh, onClose = { events.onSetUp(); vm.close(Screen.CONNECTIONS) })
                     vm.tab == LOG -> {
                         BackHandler { vm.show(0) }
                         LogScreen(vm.log.collectAsState().value, onBack = { vm.show(0) })
+                    }
+                    vm.tab == GALLERY -> {
+                        BackHandler { vm.show(0) }
+                        GalleryScreen(onBack = { vm.show(0) }, onPick = { vm.begin(Draft.of(it)) })
                     }
                     else -> ListScreen(vm, all, needs, heldBack && all.any { it.waits }, events, onNew = { picking = true }, onRun = ::run)
                 }

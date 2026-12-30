@@ -6,6 +6,7 @@ import com.tuvin.pixelautomations.model.Automation
 import com.tuvin.pixelautomations.model.BtDevice
 import com.tuvin.pixelautomations.model.Place
 import com.tuvin.pixelautomations.setup.bare
+import java.time.LocalDateTime
 import java.util.concurrent.ConcurrentHashMap
 
 /** Apps by what they are for. What they are called differs from phone to phone. */
@@ -17,8 +18,7 @@ class Known(
     val roles: Map<Role, AppRef> = emptyMap(),
     val places: List<Place> = emptyList(),
     val devices: List<BtDevice> = emptyList(),
-    /** Those of [devices] that are worn on the ears, and those that are a car. */
-    val headphones: List<BtDevice> = emptyList(),
+    /** Those of [devices] that are a car. */
     val cars: List<BtDevice> = emptyList(),
     val networks: List<String> = emptyList(),
     val shortcuts: List<Automation> = emptyList(),
@@ -27,16 +27,21 @@ class Known(
     /** The phone's own app for texts. */
     val textApp: String = Apps.MESSAGES,
     val homeAssistant: Boolean = false,
+    /** Whether Cuelet can switch Wi-Fi and the like back by itself. */
+    val shizuku: Boolean = false,
+    /** For “tomorrow” and “in two hours”. */
+    val now: () -> LocalDateTime = LocalDateTime::now,
 ) {
     /** The app that was named, also when it was written as it sounds: “ספוטיפיי” is Spotify. */
     fun app(said: String): AppRef? {
         val name = said.squeezed()
         if (name.isEmpty()) return null
-        exact(apps, said) { it.name }?.let { return it }
-        aliases[name]?.let { packages -> apps.firstOrNull { it.pkg in packages } }?.let { return it }
-        roleNames[name]?.let(roles::get)?.let { return it }
-        return best(apps, said) { it.name }
+        return appCalled(said) ?: roleNames[name]?.let(roles::get) ?: best(apps, said) { it.name }
     }
+
+    /** Only the app that is called just like this. One that sounds like it could be a person, in “Dan sends me a message”. */
+    fun appCalled(said: String): AppRef? =
+        exact(apps, said) { it.name } ?: aliases[said.squeezed()]?.let { packages -> apps.firstOrNull { it.pkg in packages } }
 
     /** Only by its whole name, because what stands behind a place may be the next step. */
     fun place(said: String): Place? = exact(places, said) { it.name } ?: sameAs(said)?.let { same -> places.firstOrNull { form(it.name).squeezed in same } }
@@ -178,7 +183,7 @@ internal fun isPlace(said: String): Boolean = sameAs(said) != null || said.squee
 private val otherPlaces = ("kindergarten nursery daycare university college campus supermarket store shop mall airport station trainstation busstop church synagogue mosque library hospital clinic " +
     "doctor doctors dentist pool beach park parents myparents parentshouse restaurant cafe hotel garage pharmacy " +
     "גן הגן גןהילדים אוניברסיטה האוניברסיטה מכללה המכללה סופר הסופר סופרמרקט קניון הקניון שדההתעופה שדהתעופה תחנה התחנה תחנתהרכבת תחנתרכבת ביתכנסת ביתהכנסת ספרייה הספרייה ביתחולים ביתהחולים " +
-    "קופתחולים קופתהחולים בריכה הבריכה ים הים חוף החוף פארק הפארק הורים ההורים סבתא סבא חניון החניון ביתמרקחת ביתהמרקחת מסעדה המסעדה מילואים בסיס הבסיס").split(' ').toSet()
+    "קופתחולים קופתהחולים בריכה הבריכה ים הים חוף החוף פארק הפארק הורים ההורים סבתא סבא חניון החניון ביתמרקחת ביתהמרקחת ביתקפה ביתהקפה מסעדה המסעדה מילואים בסיס הבסיס").split(' ').toSet()
 
 /** How well-known apps are called when neither their name nor its sound says it. */
 private val aliases: Map<String, Set<String>> = buildMap {
@@ -203,6 +208,8 @@ private val aliases: Map<String, Set<String>> = buildMap {
     add("gemini גמיני גמני", "com.google.android.apps.bard")
     add("googlephotos photos תמונות גוגלתמונות", "com.google.android.apps.photos")
     add("playstore googleplay חנותהפליי גוגלפליי הפלייסטור פלייסטור", "com.android.vending")
+    add("wolt וולט", "com.wolt.android")
+    add("slack סלאק", "com.Slack")
     add("bit ביט", "com.bnhp.payments.paymentsapp")
 }
 

@@ -21,6 +21,7 @@ import com.tuvin.pixelautomations.voice.Known
 import com.tuvin.pixelautomations.voice.Role
 import com.tuvin.pixelautomations.voice.Understood
 import java.net.URLDecoder
+import java.time.LocalDateTime
 
 /*
  * Phones to say sentences to, and what became of a sentence in the short words that stand behind it in test/resources/voice:
@@ -55,11 +56,11 @@ private val gym = Place("Gym", 32.2, 34.9)
 
 private fun phone(apps: Map<String, String>, places: List<Place>, shortcut: String, workdays: Set<Int>): Known {
     val all = apps.map { AppRef(it.key, it.value) }
-    val buds = BtDevice("3", "Pixel Buds Pro")
     val car = BtDevice("1", "Mazda")
     return Known(
-        all, roles.mapValues { (_, pkg) -> all.first { it.pkg == pkg } }, places, listOf(car, BtDevice("2", "JBL Flip 5"), buds), listOf(buds), listOf(car),
+        all, roles.mapValues { (_, pkg) -> all.first { it.pkg == pkg } }, places, listOf(car, BtDevice("2", "JBL Flip 5"), BtDevice("3", "Pixel Buds Pro")), listOf(car),
         listOf("Home-5G", "Office"), listOf(Automation(7, shortcut, trigger = Trigger.Manual, actions = listOf(Action.LockScreen))), workdays,
+        shizuku = true, now = { LocalDateTime.of(2026, 10, 27, 12, 0) }, // a Tuesday
     )
 }
 
@@ -77,7 +78,7 @@ private fun and(key: String, values: List<String>) = if (values.isEmpty()) "" el
 private fun marks(text: String): String {
     var s = text
     listOf(Detail.SENDER to Detail.MESSAGE, Detail.SENDER to Detail.SUBJECT, Detail.TITLE to Detail.TEXT).forEach { (who, what) -> s = s.replace("${who.mark}: ${what.mark}", "<message>") }
-    listOf(Detail.SENDER, Detail.TITLE).forEach { s = s.replace(it.mark, "<sender>") }
+    listOf(Detail.SENDER, Detail.TITLE, Detail.CALLER).forEach { s = s.replace(it.mark, "<sender>") }
     listOf(Detail.MESSAGE, Detail.TEXT, Detail.SUBJECT, Detail.NOTICE).forEach { s = s.replace(it.mark, "<message>") }
     listOf("It is " to ".", "השעה " to ".").forEach { (a, b) -> s = s.replace(a + Detail.TIME.mark + b, "<time>") }
     listOf("Today is " to ".", "היום " to ".").forEach { (a, b) -> s = s.replace(a + Detail.DATE.mark + b, "<date>") }
@@ -99,6 +100,7 @@ private fun short(it: Trigger?): String = when (it) {
     is Trigger.Bluetooth -> "BLUETOOTH ${it.devices.joinToString("+") { d -> d.name }.ifEmpty { "any" }} ${on(it.connected)}"
     is Trigger.WiFi -> "WIFI ${it.networks.joinToString("+").ifEmpty { "any" }} ${on(it.joins)}"
     is Trigger.AndroidAuto -> "ANDROIDAUTO ${on(it.connects)}"
+    is Trigger.Headphones -> "HEADPHONES ${on(it.connected)}"
     is Trigger.Email -> "EMAIL" + and("from", it.senders) + and("text", listOf(it.subjectContains).filter(String::isNotEmpty))
     is Trigger.Message -> "MESSAGE" + and("from", it.senders) + and("text", listOf(it.contains).filter(String::isNotEmpty)) +
         and("app", listOfNotNull(it.apps.singleOrNull()).map { app -> when (app) { Apps.WHATSAPP -> "WhatsApp"; Apps.TELEGRAM -> "Telegram"; else -> "SMS" } })
@@ -110,6 +112,8 @@ private fun short(it: Trigger?): String = when (it) {
     is Trigger.App -> "APP ${if (it.closed && !it.opened) "close" else "open"} ${it.apps.joinToString("+") { app -> app.name }}"
     is Trigger.Workout -> "WORKOUT ${if (it.starts) "start" else "end"} ${it.types.firstOrNull() ?: "ANY"}"
     is Trigger.Nfc -> "NFC"
+    is Trigger.Every -> "EVERY ${it.minutes} ${it.window?.let(::clock) ?: "allday"} ${days(it.days)}"
+    is Trigger.Call -> "CALL ${it.event.name.lowercase()}" + and("from", it.callers)
 }
 
 private fun short(it: Condition): String = when (it) {
@@ -174,6 +178,10 @@ private fun short(it: Action): String = when (it) {
     is Action.CopyToClipboard -> "COPY ${marks(it.text)}"
     is Action.ForceStop -> "STOPAPP ${it.app.name}"
     is Action.RunAutomation -> "RUN ${it.name}"
+    is Action.RotateScreen -> "ROTATE ${it.way.name.lowercase()}"
+    is Action.ScreenTimeout -> "TIMEOUT ${it.seconds}"
+    is Action.Ring -> "RING ${marks(it.text)}"
+    is Action.HideNotification -> "HIDE ${it.minutes}"
     is Action.If -> "IF ${short(it.condition)} { ${short(it.then)} }" + if (it.otherwise.isEmpty()) "" else " ELSE { ${short(it.otherwise)} }"
     else -> it.toString()
 }
@@ -183,7 +191,8 @@ private fun spot(at: String) = listOf(home, work, gym).firstOrNull { "${it.lat},
 internal fun short(it: Understood): String {
     val people = it.notes.mapNotNull { note -> Regex("Choose the number of (.+)\\.").find(note)?.groupValues?.get(1) }
     val steps = people.fold(short(it.draft.actions)) { steps, name -> steps.replaceFirst("to=?", "to=$name") }
-    return short(it.draft.trigger) + " | " + steps + it.missed.joinToString("") { part -> " ; CANNOT $part" }
+    val ends = if (it.draft.trigger is Trigger.TimeOfDay) it.draft.putBack?.minute?.let { at -> " %02d:%02d".format(at / 60, at % 60) } else null
+    return short(it.draft.trigger) + (if (it.draft.once) " once" else "") + (if (it.draft.putBack != null) " back" + ends.orEmpty() else "") + " | " + steps + it.missed.joinToString("") { part -> " ; CANNOT $part" } + it.second?.let { words -> " ; SECOND $words" }.orEmpty()
 }
 
 /** Capital letters, punctuation, and which part it is that can't be done, don't count. */

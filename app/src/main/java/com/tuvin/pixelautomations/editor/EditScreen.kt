@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.tuvin.pixelautomations.model.Automation
+import com.tuvin.pixelautomations.model.RunMode
 import com.tuvin.pixelautomations.model.Trigger
 import com.tuvin.pixelautomations.model.label
 import com.tuvin.pixelautomations.setup.I18n
@@ -125,17 +126,18 @@ class EditorEvents(
     val onHintClosed: () -> Unit,
 )
 
-private enum class Asking { GAPS, SETUP, RUN }
+private enum class Asking { GAPS, ADD, SETUP, RUN }
 
 /**
  * An automation as a page of sentences: when it runs, then what it does, one card for each step. Everything can be changed
  * in place. The page keeps its changes when it closes and only asks if something is still missing. [others]: the saved
  * automations besides this one. [refresh]: changes when permissions may have changed. [run]: how a run from here is going.
  * [practice]: it is a first shortcut, and a hint above the panel says what to do next. [heard]: what it was made of, if it was said.
+ * [idea]: a ready-made one that someone may only have looked at, so it asks before it keeps it.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun EditScreen(editing: Editing, others: List<Automation>, refresh: Int, run: RunState?, events: EditorEvents, practice: Practice? = null, heard: Understood? = null) {
+fun EditScreen(editing: Editing, others: List<Automation>, refresh: Int, run: RunState?, events: EditorEvents, practice: Practice? = null, heard: Understood? = null, idea: Boolean = false) {
     val ctx = LocalContext.current
     val draft = editing.draft
     val catalog = remember(I18n.setting) { actionCatalog() }
@@ -147,6 +149,7 @@ fun EditScreen(editing: Editing, others: List<Automation>, refresh: Int, run: Ru
     val fresh = setup.filter { it !in known }
 
     var asking by remember { mutableStateOf<Asking?>(null) }
+    var wanted by remember { mutableStateOf(!idea) }
     var naming by remember { mutableStateOf(false) }
     var choosingIcon by remember { mutableStateOf(false) }
     var choosingTrigger by remember { mutableStateOf(false) }
@@ -178,6 +181,7 @@ fun EditScreen(editing: Editing, others: List<Automation>, refresh: Int, run: Ru
         editing.strict = editing.strict || gaps.isNotEmpty()
         when {
             !editing.kept.changed -> events.onDiscard()
+            !wanted -> asking = Asking.ADD
             gaps.isNotEmpty() -> asking = Asking.GAPS
             fresh.isNotEmpty() -> asking = Asking.SETUP
             else -> events.onSave()
@@ -204,6 +208,7 @@ fun EditScreen(editing: Editing, others: List<Automation>, refresh: Int, run: Ru
                 .takeIf { draft.trigger != null },
             MenuItem(t("Share"), Icons.Rounded.IosShare, onClick = events.onShare).takeIf { draft.actions.isNotEmpty() },
         ),
+        editing.base?.let { outside(it) }.orEmpty(),
         listOfNotNull(
             MenuItem(t("Discard Changes"), Icons.Rounded.Restore, danger = true, onClick = events.onDiscard).takeIf { editing.kept.changed },
             MenuItem(t("Delete"), Icons.Outlined.Delete, danger = true, onClick = events.onDelete).takeIf { editing.base != null },
@@ -237,7 +242,7 @@ fun EditScreen(editing: Editing, others: List<Automation>, refresh: Int, run: Ru
                 }
             }
             item(key = "trigger") {
-                if (draft.trigger == null) NoTriggerCard({ choosingTrigger = true }) else TriggerCard(draft.trigger, editing, gaps, { choosingTrigger = true })
+                if (draft.trigger == null) NoTriggerCard({ choosingTrigger = true }) else TriggerCard(draft.trigger, editing, others, gaps, { choosingTrigger = true })
             }
             itemsIndexed(rows, key = { _, row -> row.key }, contentType = { _, row -> row::class }) { i, row ->
                 val id = (row as? Line.Step)?.id
@@ -273,7 +278,7 @@ fun EditScreen(editing: Editing, others: List<Automation>, refresh: Int, run: Ru
         )
     }
     if (choosingTrigger) {
-        TriggerSheet(draft.trigger, onClose = { choosingTrigger = false }) { chosen ->
+        TriggerSheet(draft.trigger, draft.once, onClose = { choosingTrigger = false }) { chosen ->
             editing.edit { copy(trigger = chosen, enabled = enabled || trigger == null) }
             editing.unfold(Editing.TRIGGER, chosen.missing().firstOrNull()?.first)
         }
@@ -300,6 +305,18 @@ fun EditScreen(editing: Editing, others: List<Automation>, refresh: Int, run: Ru
                 Answer(t("Discard Changes"), danger = true) { asking = null; events.onDiscard() },
             ),
         )
+        Asking.ADD -> Alert(
+            t("Add “%s”?", draft.title),
+            when {
+                draft.trigger == null -> t("It runs when you tap it in My Shortcuts.")
+                draft.runMode == RunMode.AFTER_CONFIRMATION -> t("A notification asks you first.")
+                else -> t("From then on it runs by itself.")
+            }, onClose = { asking = null },
+            answers = listOf(
+                Answer(t("Don't Add")) { asking = null; events.onDiscard() },
+                Answer(t("Add"), strong = true) { asking = null; wanted = true; leave() },
+            ),
+        )
         Asking.SETUP -> {
             val here = fresh.all(Permissions::isInApp) // then there is nothing to allow, only something to fill in
             Alert(
@@ -321,10 +338,10 @@ fun EditScreen(editing: Editing, others: List<Automation>, refresh: Int, run: Ru
 
 /** The triggers to choose from; gives a new one of the chosen kind. */
 @Composable
-fun TriggerSheet(current: Trigger?, onClose: () -> Unit, onPick: (Trigger) -> Unit) {
+fun TriggerSheet(current: Trigger?, once: Boolean = false, onClose: () -> Unit, onPick: (Trigger) -> Unit) {
     val ctx = LocalContext.current
     val kinds = remember { triggerCatalog() }
-    val chosen = current?.let { now -> kinds.flatMap { it.entries }.firstOrNull { it.make() == Kind.of(now) }?.run { set(make(), "“${now.label()}”") } }
+    val chosen = current?.let { now -> kinds.flatMap { it.entries }.firstOrNull { it.make() == Kind.of(now) }?.run { set(make(), "“${now.label(once)}”") } }
     CatalogSheet(
         kinds, onClose, onPick = { onPick(it.make(textApp(ctx))) }, title = if (chosen == null) t("New Automation") else t("Trigger"), chosen = chosen, bare = true,
     )

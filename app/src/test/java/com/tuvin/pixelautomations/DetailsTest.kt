@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.drawable.Icon
+import android.media.AudioManager
 import android.os.Bundle
 import android.os.Looper
 import android.os.Parcel
@@ -39,10 +40,13 @@ import com.tuvin.pixelautomations.model.AppRef
 import com.tuvin.pixelautomations.model.Apps
 import com.tuvin.pixelautomations.model.Automation
 import com.tuvin.pixelautomations.model.AutomationRow
+import com.tuvin.pixelautomations.model.CallEvent
+import com.tuvin.pixelautomations.model.Condition
 import com.tuvin.pixelautomations.model.Detail
 import com.tuvin.pixelautomations.model.Into
 import com.tuvin.pixelautomations.model.MenuOption
 import com.tuvin.pixelautomations.model.RunMode
+import com.tuvin.pixelautomations.model.SleepPhase
 import com.tuvin.pixelautomations.model.Trigger
 import com.tuvin.pixelautomations.setup.bare
 import com.tuvin.pixelautomations.triggers.plain
@@ -171,7 +175,11 @@ class DetailsTest {
 
     private fun save(vararg steps: Action, mode: RunMode = RunMode.IMMEDIATELY, id: Long = 0, trigger: Trigger = Trigger.Message(apps = listOf(Apps.WHATSAPP))): Long {
         val saved = runBlocking { app.repo.save(Automation(id, "Test", trigger = trigger, actions = steps.toList(), runMode = mode)) }
-        if (trigger != Trigger.Manual) soon("the listener knows it") { listener.waiting.any { it.id == saved && it.trigger == trigger } }
+        when (trigger) {
+            Trigger.Manual, is Trigger.Charger, is Trigger.Transaction, is Trigger.Sleep -> {}
+            is Trigger.Call -> soon("the listener knows it") { listener.waitsForCalls }
+            else -> soon("the listener knows it") { listener.waiting.any { it.id == saved && it.trigger == trigger } }
+        }
         return saved
     }
 
@@ -192,6 +200,7 @@ class DetailsTest {
 
     /** How many there are when nothing comes any more. */
     private fun runs(): Int {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2)) // whose call it is shows a moment later
         soon("the engine rests") { Engine.scope.coroutineContext.job.children.none() }
         return log().size
     }
@@ -359,6 +368,183 @@ class DetailsTest {
         posts(text, pkg, id, set = set).also(listener::onNotificationPosted)
 
     private fun waitFor(trigger: Trigger, vararg steps: Action) = save(*steps, trigger = trigger)
+
+    // ---- Calls ----
+
+    /** What the Phone app shows. [type]: 1 rings, 2 was answered. */
+    private fun rings(who: String, type: Int = Notification.CallStyle.CALL_TYPE_INCOMING, id: Int = 1) = shows("Incoming call", "a.phone", id) {
+        setContentTitle(who).setCategory(Notification.CATEGORY_CALL).addExtras(Bundle().apply { putInt(Notification.EXTRA_CALL_TYPE, type) })
+    }
+    private fun missed(who: String, id: Int, at: Long = System.currentTimeMillis()) =
+        shows("Missed call", "a.phone", id) { setContentTitle(who).setCategory(Notification.CATEGORY_MISSED_CALL).setWhen(at) }
+
+    @Test fun aCallThatRingsTellsWhoItIsAndStartsItOnce() {
+        waitFor(Trigger.Call(callers = listOf("Dana")), Action.CopyToClipboard("${Detail.CALLER.mark} calls"))
+        rings("Tom", id = 2)
+        rings("\u2066Dana\u2069")
+        rings("\u2066Dana\u2069")
+        assertEquals(1, runs())
+        assertEquals("Dana calls", clipboard())
+        rings("Dana", type = Notification.CallStyle.CALL_TYPE_ONGOING)
+        assertEquals(1, runs(), "answered")
+        listener.onNotificationRemoved(posts("", "a.phone"), null, NotificationListenerService.REASON_APP_CANCEL)
+        rings("Dana")
+        assertEquals(2, runs())
+        assertTrue(log().none { "Dana" in it.toString() }, "who called stays out of the log")
+    }
+
+    private val shown get() = shadowOf(listener)
+
+    /** The phone app looks up whose number it is while it rings already. */
+    @Test fun theNameMayComeAMomentLater() {
+        waitFor(Trigger.Call(callers = listOf("Dana")), Action.CopyToClipboard("${Detail.CALLER.mark} calls"))
+        rings("050-123 4567")
+        shown.addActiveNotification(rings("Dana"))
+        assertEquals(1, runs())
+        assertEquals("Dana calls", clipboard())
+    }
+
+    /** Google's phone app takes the notification of a call away and shows it anew when someone leaves its page. */
+    @Test fun oneCallStartsItOnce() {
+        waitFor(Trigger.Call(), Action.CopyToClipboard("x"))
+        rings("Dana")
+        assertEquals(1, runs())
+        listener.onNotificationRemoved(posts("", "a.phone"), null, NotificationListenerService.REASON_APP_CANCEL)
+        shows("Incoming call", "a.phone") { setContentTitle("Dana").addExtras(Bundle().apply { putInt(Notification.EXTRA_CALL_TYPE, Notification.CallStyle.CALL_TYPE_INCOMING) }) }
+        assertEquals(1, runs(), "with another category, too")
+    }
+
+    /** There a call that rings looks like one that goes on. Only the sound of the phone tells them apart, and that a moment later. */
+    @Test fun aGalaxyTellsLessAboutItsCalls() {
+        val sound = app.getSystemService(AudioManager::class.java)
+        fun call(id: Int) = shows("", Apps.SAMSUNG_CALLS, id) {
+            setContentTitle("Dana").setCategory(Notification.CATEGORY_CALL).setOngoing(true)
+            addExtras(Bundle().apply { putInt(Notification.EXTRA_CALL_TYPE, Notification.CallStyle.CALL_TYPE_ONGOING) })
+        }.also { shown.addActiveNotification(it) }
+        waitFor(Trigger.Call(), Action.CopyToClipboard("${Detail.CALLER.mark} calls"))
+        call(1)
+        assertEquals(1, runs(), "also when it only vibrates")
+        assertEquals("Dana calls", clipboard())
+        call(2)
+        sound.mode = AudioManager.MODE_IN_CALL
+        assertEquals(1, runs(), "one's own call begins a moment after it is shown")
+        call(3)
+        assertEquals(1, runs(), "a call goes on")
+    }
+
+    /** Samsung marks the heading over the missed calls like one of them. */
+    @Test fun aMissedCallCountsOnceHoweverItIsMarked() {
+        waitFor(Trigger.Call(CallEvent.MISSED), Action.CopyToClipboard(Detail.CALLER.mark))
+        val phone = "com.samsung.android.dialer"
+        fun Notification.Builder.now() = setCategory(Notification.CATEGORY_MISSED_CALL).setGroup("g").setWhen(System.currentTimeMillis())
+        shows("1 missed call", phone, 1) { setContentTitle("Phone").now().setGroupSummary(true) }
+        shows("Dana", phone, 2) { setContentTitle("Missed call").now() }
+        assertEquals(1, runs())
+        assertEquals("Dana", clipboard())
+        val android = Notification.Builder(app, "phone_missed_call").setSmallIcon(android.R.drawable.ic_dialog_email).setContentTitle("Missed call").setContentText("Tom").setWhen(System.currentTimeMillis()).build()
+        listener.onNotificationPosted(StatusBarNotification("com.android.dialer", "com.android.dialer", 1, null, Process.myUid(), 0, 0, android, Process.myUserHandle(), ++clock))
+        assertEquals(2, runs())
+        assertEquals("Tom", clipboard())
+    }
+
+    /** One that is hidden for a time comes back as it was. Whatever started then would hide it again, without an end. */
+    @Test fun aPaymentThatWasHiddenIsPaidOnce() {
+        waitFor(Trigger.Transaction(), Action.CopyToClipboard("x"))
+        fun paid(at: Long) = shows("Visa", Apps.WALLET) { setContentTitle("Coffee").setWhen(at) }
+        listener.onNotificationRemoved(paid(1), null, NotificationListenerService.REASON_SNOOZED)
+        assertEquals(1, runs())
+        listener.onNotificationRemoved(paid(1), null, NotificationListenerService.REASON_SNOOZED)
+        assertEquals(1, runs())
+        val second = paid(2)
+        assertEquals(2, runs())
+        listener.onNotificationRemoved(second, null, NotificationListenerService.REASON_LOCKDOWN)
+        listener.onNotificationPosted(second)
+        assertEquals(2, runs(), "Lockdown only hides it")
+    }
+
+    @Test fun lockdownIsNotTheEndOfTheNight() {
+        waitFor(Trigger.Sleep(SleepPhase.BEDTIME), Action.CopyToClipboard("x"))
+        waitFor(Trigger.Sleep(SleepPhase.WAKING_UP), Action.CopyToClipboard("x"))
+        fun bedtime(at: Long) = posts("On", Apps.WELLBEING) { setChannelId("bedtime").setWhen(at) }
+        listener.onNotificationPosted(bedtime(1))
+        assertEquals(1, runs())
+        listener.onNotificationRemoved(bedtime(1), null, NotificationListenerService.REASON_LOCKDOWN)
+        listener.onNotificationPosted(bedtime(1))
+        assertEquals(1, runs())
+        listener.onNotificationRemoved(bedtime(1), null, NotificationListenerService.REASON_APP_CANCEL)
+        assertEquals(2, runs(), "that is the end")
+        listener.onNotificationPosted(bedtime(2))
+        listener.onNotificationRemoved(bedtime(2), null, NotificationListenerService.REASON_LOCKDOWN)
+        listener.onNotificationPosted(bedtime(3))
+        assertEquals(4, runs(), "the night ended behind Lockdown, and this is the next one")
+    }
+
+    /** Its app shows the next call in the same place. That one would ring with nothing to answer it. */
+    @Test fun aCallThatRingsIsNotHiddenForAnHour() {
+        waitFor(Trigger.Call(), Action.HideNotification(60))
+        listener.onListenerConnected()
+        shown.addActiveNotification(rings("Dana"))
+        assertEquals(1, runs())
+        assertTrue("stays until its app takes it away" in lines(1).first(), lines(1).first())
+        assertEquals(1, listener.activeNotifications.size)
+    }
+
+    @Test fun aNewerMessageThatNobodyHasSeenIsNotHidden() = runBlocking {
+        waitFor(Trigger.Call(), Action.Vibrate()) // so that the listener is there
+        listener.onListenerConnected()
+        val chat = chatOf("Dana" to 0, "Dana" to 60_000, id = 1)
+        shown.addActiveNotification(chat)
+        assertTrue("a new message has come" in NotifListener.hide(chat.key, 0, sentAt = began)!!)
+        assertEquals(1, listener.activeNotifications.size)
+        assertEquals(null, NotifListener.hide(chat.key, 0, sentAt = began + 60_000))
+        assertEquals(0, listener.activeNotifications.size)
+        shown.addActiveNotification(chatOf("Dana" to 0, null to 60_000, id = 1))
+        assertEquals(null, NotifListener.hide(chat.key, 0, sentAt = began), "one's own answer is nothing new")
+    }
+
+    @Test fun eachOneIsHiddenHoweverFastTheyCome() {
+        waitFor(Trigger.Notification(listOf(AppRef("a.b", "Photos"))), Action.If(Condition.BatteryAbove(-1), listOf(Action.HideNotification())))
+        repeat(3) { i ->
+            shown.addActiveNotification(shows("Picture $i") { setWhen(10L + i) })
+            assertEquals(i + 1, runs())
+        }
+        val hides = save(Action.HideNotification(), trigger = Trigger.Manual)
+        waitFor(Trigger.Notification(listOf(AppRef("c.d", "Shop"))), Action.RunAutomation(hides, "It"))
+        repeat(2) { i ->
+            shown.addActiveNotification(shows("Offer $i", pkg = "c.d") { setWhen(20L + i) })
+            assertEquals(i + 4, runs(), "also by a shortcut that it runs")
+        }
+    }
+
+    /** A family writes all day. Hidden for an hour again and again, nobody would ever see it. */
+    @Test fun whatWasHiddenForAnHourIsSeenAfterIt() = runBlocking {
+        waitFor(Trigger.Call(), Action.Vibrate()) // so that the listener is there
+        val hour = 60 * 60_000L
+        fun chat(at: Long) = posts("Hi").run { StatusBarNotification(packageName, opPkg, id, tag, uid, 0, 0, notification, user, at) }
+        listener.onListenerConnected()
+        shown.addActiveNotification(chat(1))
+        assertEquals(null, NotifListener.hide(chat(1).key, 60))
+        listener.cancelNotification(chat(1).key)
+        shown.addActiveNotification(chat(System.currentTimeMillis() + hour + 500))
+        assertTrue("just come back" in NotifListener.hide(chat(1).key, 60)!!)
+        assertEquals(null, NotifListener.hide(chat(1).key, 60), "but the next one")
+    }
+
+    @Test fun onlyWhatWasMissedJustNowStartsIt() {
+        waitFor(Trigger.Call(CallEvent.MISSED), Action.CopyToClipboard(Detail.CALLER.mark))
+        missed("Dana", id = 3, at = System.currentTimeMillis() - 3_600_000)
+        assertEquals(0, runs(), "after a restart the phone shows the old ones again")
+        missed("Tom", id = 4)
+        rings("Ron")
+        assertEquals(1, runs())
+        assertEquals("Tom", clipboard())
+    }
+
+    @Test fun aStepWithoutANotificationHasNothingToHide() {
+        val id = save(Action.HideNotification(), trigger = Trigger.Charger())
+        runBlocking { Engine.onTriggered(app, id, "Test") }
+        assertTrue("no notification started this" in lines(1).first())
+    }
 
     @Test fun aNotificationReachesTheStepsButNotTheLog() {
         waitFor(Trigger.Notification(listOf(AppRef("a.b", "Parcels")), contains = "secret"), Action.CopyToClipboard("${Detail.TITLE.mark}: ${Detail.TEXT.mark} (${Detail.APP.mark})"))

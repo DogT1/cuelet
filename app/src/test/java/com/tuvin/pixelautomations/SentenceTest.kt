@@ -1,5 +1,6 @@
 package com.tuvin.pixelautomations
 
+import com.tuvin.pixelautomations.editor.clusters
 import com.tuvin.pixelautomations.model.Action
 import com.tuvin.pixelautomations.model.AlarmEvent
 import com.tuvin.pixelautomations.model.AppRef
@@ -41,6 +42,16 @@ class SentenceTest {
     @After fun reset() {
         I18n.useForTest(false)
         Clock.useForTest(true)
+    }
+
+    /** The background of a value stands for the quotes around it. A quote on one side only belongs to the words there. */
+    @Test fun onlyTheQuotesAroundAValueAreLeftOut() {
+        fun Sentence.shown() = clusters(this).joinToString(" ") { words -> words.joinToString("") { it.text } }
+        assertEquals("Copy Hello", Action.CopyToClipboard("Hello").sentence().shown().bare())
+        I18n.useForTest(true)
+        val on = Action.SetDnd(true).label().bare()
+        assertTrue('“' in on && '”' in on, on)
+        assertEquals(on, Action.SetDnd(true).sentence().shown().bare())
     }
 
     /** A sentence, the values it must offer, and the same text made in one piece. */
@@ -211,6 +222,7 @@ class SentenceTest {
 
     @Test fun whatCanBeTappedIsAWholeValue() {
         assertEquals("At [07:30], [daily]", Trigger.TimeOfDay(7, 30).sentence().shown())
+        assertEquals("At [07:30], [once]", Trigger.TimeOfDay(7, 30).sentence(once = true).shown())
         assertEquals("When battery [falls below] [20%]", Trigger.BatteryLevel().sentence().shown())
         assertEquals("[battery is above] [50%]", Condition.BatteryAbove().sentence().shown())
         assertEquals("[connected to Wi-Fi] “[home]”", Condition.WifiIs("home").sentence().shown())

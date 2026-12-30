@@ -3,6 +3,7 @@ package com.tuvin.pixelautomations
 import android.Manifest
 import android.app.Activity
 import android.app.AppOpsManager
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -21,6 +22,9 @@ import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureRequest
 import android.location.Location
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Bundle
 import android.os.Handler
@@ -30,10 +34,14 @@ import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.telephony.SmsManager
+import android.view.KeyEvent
 import android.view.Surface
 import androidx.test.core.app.ApplicationProvider
 import com.tuvin.pixelautomations.actions.CameraCapture
 import com.tuvin.pixelautomations.actions.CaptureService
+import com.tuvin.pixelautomations.actions.RingActivity
+import com.tuvin.pixelautomations.actions.Ringing
+import com.tuvin.pixelautomations.actions.Torch
 import com.tuvin.pixelautomations.editor.AppViewModel
 import com.tuvin.pixelautomations.editor.RunState
 import com.tuvin.pixelautomations.engine.AlarmReceiver
@@ -80,6 +88,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import org.robolectric.shadows.AudioDeviceInfoBuilder
 import org.robolectric.shadows.SensorEventBuilder
 import org.robolectric.shadows.ShadowCameraCaptureSessionImpl
 import org.robolectric.shadows.ShadowCameraCharacteristics
@@ -97,8 +106,12 @@ import java.util.concurrent.CompletableFuture
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Deferred
+import org.robolectric.shadows.ShadowMediaPlayer
+import org.robolectric.shadows.util.DataSource
 
 /** The run log says what an action really did, and an action Android refuses fails instead of taking the app down. */
 @RunWith(RobolectricTestRunner::class)
@@ -683,6 +696,38 @@ class RunOutcomeTest {
     @Test fun aRunThatIsStoppedSaysHowFarItCame() =
         assertEquals("Stopped after 1 action", logOfARunStoppedIn(Action.Wait(3_600), { clipboard() }))
 
+    private fun light(mode: Toggle) {
+        addCamera(front = false, chip = 90)
+        shadowOf(app.getSystemService(CameraManager::class.java).getCameraCharacteristics("0")).set(CameraCharacteristics.FLASH_INFO_AVAILABLE, true)
+        Torch.set(app, mode)
+    }
+
+    /** Whoever stops it because they still need the light would sit in the dark. */
+    @Test fun aRunThatIsStoppedLeavesALightOnThatWasOn() {
+        light(Toggle.ON)
+        logOfARunStoppedIn(Action.Wait(3_600), { clipboard() }, after = Action.Flashlight(Toggle.OFF))
+        assertTrue(Torch.isOn(app))
+    }
+
+    @Test fun aRunThatIsStoppedPutsOutItsOwnLight() {
+        light(Toggle.OFF)
+        logOfARunStoppedIn(
+            Action.If(Condition.BatteryAbove(-1), listOf(Action.Flashlight(), Action.Wait(3_600))), { Torch.isOn(app).takeIf { it } }, after = Action.Flashlight(),
+        )
+        assertFalse(Torch.isOn(app), "the last step would have done so")
+    }
+
+    @Test fun aLightFromBeforeAMenuIsPutOutToo() = runBlocking {
+        light(Toggle.ON)
+        val a = automation(Action.Wait(1)).copy(id = 5, actions = listOf(Action.Flashlight(Toggle.ON), Action.Wait(1), Action.Flashlight(Toggle.OFF)))
+        Engine.launchRun(app, 5) { Engine.runFrom(app, a, 2, "Test", notify = false, prefix = listOf(Action.Wait(3_600))) }
+        delay(300)
+        assertTrue(Torch.isOn(app))
+        Engine.stop(app, 5)
+        eventually("dark") { true.takeIf { !Torch.isOn(app) } }
+        Unit
+    }
+
     /** The text can't be called back, so the log still has to say that it went out. */
     @Test
     @Config(shadows = [SplittingSms::class])
@@ -776,6 +821,81 @@ class RunOutcomeTest {
         eventually("log") { app.repo.log.first().takeIf { it.size == 3 } }
         delay(200)
         assertNull(shadowOf(app).nextStoppedService, "an automation waits for its trigger")
+    }
+
+    /** Those that are there when the service begins are no news, and a loudspeaker is none at all. */
+    @Test fun headphonesStartItOnceTheyCanBeHeard() = runBlocking {
+        val sound = shadowOf(app.getSystemService(AudioManager::class.java))
+        fun device(type: Int) = AudioDeviceInfoBuilder.newBuilder().setType(type).build()
+        val cable = device(AudioDeviceInfo.TYPE_WIRED_HEADPHONES)
+        sound.setOutputDevices(listOf(device(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER), cable))
+        app.repo.save(automation(Action.CopyToClipboard("On")).copy(trigger = Trigger.Headphones()))
+        app.repo.save(automation(Action.CopyToClipboard("Off")).copy(trigger = Trigger.Headphones(connected = false)))
+        Robolectric.buildService(AutomationService::class.java).create()
+        shadowOf(Looper.getMainLooper()).idle()
+        sound.addOutputDevice(device(AudioDeviceInfo.TYPE_BLE_SPEAKER), true)
+        shadowOf(Looper.getMainLooper()).idle()
+        delay(300)
+        assertEquals(emptyList(), app.repo.log.first())
+        sound.removeOutputDevice(cable, true)
+        eventually("off") { true.takeIf { clipboard() == "Off" } }
+        // Bluetooth, and Android doesn't tell what kind it is
+        sound.addOutputDevice(device(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP), true)
+        eventually("on") { true.takeIf { clipboard() == "On" } }
+        sound.addOutputDevice(cable, true)
+        delay(300)
+        assertEquals(2, app.repo.log.first().size, "a second pair changes nothing")
+    }
+
+    /** Whoever finds a phone that rings needs a button for it, also over the lock screen, or gets it to be quiet by unlocking it. */
+    @Test fun aPhoneThatRingsIsEasyToStop() = runBlocking {
+        val sound = app.getSystemService(AudioManager::class.java)
+        val tune = Uri.parse("content://media/alarm")
+        Settings.System.putString(app.contentResolver, Settings.System.ALARM_ALERT, "$tune")
+        ShadowMediaPlayer.addMediaInfo(DataSource.toDataSource(app, tune), ShadowMediaPlayer.MediaInfo())
+        sound.setStreamVolume(AudioManager.STREAM_ALARM, 2, 0)
+        suspend fun ring(text: String): Pair<Deferred<String>, Notification> {
+            val run = async(Dispatchers.Default) { logOf(Action.Ring(text)) }
+            val shown = eventually("notification") { notifications().find { it.extras.getString(Notification.EXTRA_TITLE) == text.ifEmpty { "Your phone is ringing" } } }
+            eventually("loud") { true.takeIf { sound.getStreamVolume(AudioManager.STREAM_ALARM) == sound.getStreamMaxVolume(AudioManager.STREAM_ALARM) } }
+            return run to shown
+        }
+        suspend fun over(run: Deferred<String>) {
+            assertEquals("Ran 1 action", run.await())
+            assertEquals(2, sound.getStreamVolume(AudioManager.STREAM_ALARM))
+            assertEquals(emptyList(), notifications().map { it.extras.getString(Notification.EXTRA_TITLE) })
+        }
+
+        shadowOf(app.getSystemService(KeyguardManager::class.java)).setIsDeviceSecure(true)
+        val (byKey, shown) = ring("Here I am")
+        assertEquals(RingActivity::class.java.name, shadowOf(shown.fullScreenIntent).savedIntent.component?.className)
+        val page = Robolectric.buildActivity(RingActivity::class.java).setup().get()
+        assertFalse(page.isFinishing)
+        page.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_VOLUME_DOWN))
+        over(byKey)
+        eventually("closed") { true.takeIf { page.isFinishing } }
+
+        val (byUnlocking, _) = ring("")
+        fun hears(what: String) = app.sendBroadcast(Intent(what)).also { shadowOf(Looper.getMainLooper()).idle() }
+        hears(Intent.ACTION_USER_PRESENT)
+        over(byUnlocking)
+
+        shadowOf(app.getSystemService(KeyguardManager::class.java)).setIsDeviceSecure(false)
+        val (byButton, _) = ring("")
+        hears(Intent.ACTION_USER_PRESENT)
+        delay(300)
+        assertTrue(byButton.isActive, "without a lock screen Android says that whenever the screen turns on")
+        Ringing.stop()
+        over(byButton)
+
+        // Cuelet ended in the middle of it, with the volume from before still to come back.
+        sound.setStreamVolume(AudioManager.STREAM_ALARM, sound.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0)
+        app.getSharedPreferences("ringing", Context.MODE_PRIVATE).edit().putInt("volume", 2).commit()
+        Ringing.quieter(app)
+        assertEquals(2, sound.getStreamVolume(AudioManager.STREAM_ALARM))
+        sound.setStreamVolume(AudioManager.STREAM_ALARM, sound.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0)
+        Ringing.quieter(app)
+        assertEquals(sound.getStreamMaxVolume(AudioManager.STREAM_ALARM), sound.getStreamVolume(AudioManager.STREAM_ALARM), "only once")
     }
 
     /** An If that asks for dark mode means the phone's. If Android knew of the theme picked in the app, it would hear of that one. */

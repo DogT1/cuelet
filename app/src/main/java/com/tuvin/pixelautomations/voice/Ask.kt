@@ -23,6 +23,8 @@ internal val whens = listOf(
     "When I get a notification with the word “delivery”", "When my alarm goes off", "When I stop my alarm", "When I go to bed", "When I wake up",
     "When do not disturb turns on", "When I open YouTube", "When I close YouTube", "When I pay with my phone", "When the doorbell rings",
     "When a smoke alarm goes off", "When I start a workout", "When I finish a run", "When I scan an NFC tag",
+    "Every hour", "Every 30 minutes between 9:00 am and 5:00 pm", "When someone calls me", "When “Dana” calls me", "When I miss a call", "When I miss a call from “Dana”",
+    "When a call begins", "When a call ends", "Tomorrow at 7:30 am", "The next time I get home",
 )
 
 /** The same for what it can do. */
@@ -35,11 +37,16 @@ internal val steps = listOf(
     "reply “I'll call you back”", "send a text to “Dana” saying “I'm on my way”", "send my location to “Dana”", "send my location to “Dana” on WhatsApp",
     "set an alarm for 6:45 am", "set a timer for 10 minutes", "wait 30 seconds", "vibrate", "lock the phone", "take a screenshot",
     "take a photo with the front camera", "record audio for 20 seconds", "copy “some text”", "run the shortcut “Good Night”", "turn on Wi-Fi for 10 minutes",
+    "turn on dark mode", "turn on battery saver", "lock the screen rotation", "turn on auto-rotate", "set the screen to landscape", "keep the screen on",
+    "turn off the screen after 2 minutes", "ring until I stop it", "hide the notification", "hide the notification for 1 hour",
     "turn on Wi-Fi only if the battery is above 30 percent", "turn on Wi-Fi only if I am at home", "turn on Wi-Fi only if it is between 8:00 am and 10:00 pm",
     "turn on Wi-Fi only if it is a weekday", "turn on Wi-Fi only if I am charging", "turn on Wi-Fi only if headphones are connected",
     "turn on Wi-Fi only if music is playing", "turn on Wi-Fi only if the phone is locked",
 )
 
+/** How to say that what was there before comes back. */
+internal const val BACK = "Every day at 10:00 pm, turn on do not disturb, then put it back at 7:00 am"
+internal const val BACK_AFTER = "When I get home, set the phone to vibrate, then put it back afterwards"
 internal const val SAMPLE = "Every weekday at 7:30 am, turn on Wi-Fi, then say “Good morning”"
 
 internal fun requestFor(wish: String): String = buildString {
@@ -51,7 +58,8 @@ internal fun requestFor(wish: String): String = buildString {
     whens.forEach { append("- ").append(it).append('\n') }
     append("\nWhat to do:\n")
     steps.forEach { append("- ").append(it).append('\n') }
-    append("\nExample: ").append(SAMPLE)
+    append("\nExamples:\n")
+    listOf(SAMPLE, BACK, BACK_AFTER).forEach { append("- ").append(it).append('\n') }
 }
 
 /** Lets the person choose an app for the [wish]. */

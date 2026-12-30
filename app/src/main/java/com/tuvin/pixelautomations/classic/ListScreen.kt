@@ -45,6 +45,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -66,6 +67,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tuvin.pixelautomations.editor.AppViewModel
+import com.tuvin.pixelautomations.editor.GALLERY
 import com.tuvin.pixelautomations.editor.Kind
 import com.tuvin.pixelautomations.editor.RunState
 import com.tuvin.pixelautomations.editor.Screen
@@ -127,6 +129,7 @@ fun ListScreen(
                         IconButton({ vm.show(LOG) }) { Icon(Icons.Filled.History, t("Run Log")) }
                         IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, t("More")) }
                         DropdownMenu(menu, { if (!just(SystemClock.uptimeMillis())) close() }) {
+                            DropdownMenuItem({ Text(t("Gallery")) }, { close(); vm.show(GALLERY) })
                             DropdownMenuItem({ Text(t("Export to a file…")) }, { close(); events.onExport() })
                             DropdownMenuItem({ Text(t("Import from a file…")) }, { close(); events.onImport() })
                         }
@@ -150,7 +153,7 @@ fun ListScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (heldBack) item { BatteryCard(events.onUnblock) }
-            if (all.isEmpty()) item { EmptyList() }
+            if (all.isEmpty()) item { EmptyList { vm.show(GALLERY) } }
             items(all, key = { it.id }) { a -> AutomationCard(a, needs[a.id].orEmpty(), vm, onRun) }
         }
     }
@@ -215,7 +218,7 @@ private fun AutomationCard(a: Automation, missing: List<String>, vm: AppViewMode
 }
 
 @Composable
-private fun EmptyList() = Column(Modifier.fillMaxWidth().padding(top = 72.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+private fun EmptyList(onGallery: () -> Unit) = Column(Modifier.fillMaxWidth().padding(top = 72.dp), horizontalAlignment = Alignment.CenterHorizontally) {
     Tile(Icons.Filled.Bolt, MaterialTheme.colorScheme.primaryContainer, 84.dp, MaterialTheme.colorScheme.primary)
     Text(
         t("No Automations"), Modifier.padding(top = 20.dp), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge,
@@ -224,4 +227,5 @@ private fun EmptyList() = Column(Modifier.fillMaxWidth().padding(top = 72.dp), h
         t("Have your phone react to changes in conditions."), Modifier.padding(start = 32.dp, end = 32.dp, top = 8.dp),
         color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium,
     )
+    TextButton(onGallery, Modifier.padding(top = 8.dp)) { Text(t("Gallery")) }
 }

@@ -9,7 +9,7 @@ object GermanStrings {
         "Cancel" to "Abbrechen",
         "Done" to "Fertig",
         "New Automation" to "Neue Automation",
-        "Run Log" to "Ausführungsprotokoll",
+        "Run Log" to "Protokoll",
         "Connections" to "Verbindungen",
         "Permissions" to "Berechtigungen",
         "Add Action" to "Aktion hinzufügen",
@@ -135,7 +135,7 @@ object GermanStrings {
         "Stored only on this phone, never in exports." to "Nur auf diesem Handy gespeichert, nie in Exporten.",
         "Long-lived access token" to "Langlebiges Zugriffstoken",
         // The three tabs
-        "My Shortcuts" to "Meine Kurzbefehle",
+        "My Shortcuts" to "Kurzbefehle",
         "All Shortcuts" to "Alle Kurzbefehle",
         "Automation" to "Automation",
         "New Shortcut" to "Neuer Kurzbefehl",
@@ -216,7 +216,7 @@ object GermanStrings {
         // Groups and names in the lists
         "Time & routine" to "Zeit & Alltag",
         "Places & travel" to "Orte & unterwegs",
-        "Messages & payments" to "Nachrichten & Zahlungen",
+        "Calls, messages & payments" to "Anrufe, Nachrichten & Zahlungen",
         "Battery & power" to "Akku & Laden",
         "Apps & sound" to "Apps & Geräusche",
         "Place & camera" to "Ort & Kamera",

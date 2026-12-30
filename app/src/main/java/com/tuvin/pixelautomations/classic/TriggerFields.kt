@@ -29,6 +29,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.tuvin.pixelautomations.editor.SunSearch
+import com.tuvin.pixelautomations.editor.aboutCalls
+import com.tuvin.pixelautomations.editor.aboutIntervals
 import com.tuvin.pixelautomations.editor.aboutNotifications
 import com.tuvin.pixelautomations.editor.appLabel
 import com.tuvin.pixelautomations.editor.currentNetwork
@@ -49,11 +51,11 @@ import com.tuvin.pixelautomations.setup.t
 
 /**
  * Everything that can be set about a trigger. [before]: those it was before, the last one at the end. What a choice hides comes back with
- * the other one. [sun]: the search for the place of sunrise and sunset.
+ * the other one. [once]: it only runs once. [sun]: the search for the place of sunrise and sunset.
  */
 @Composable
-fun TriggerFields(trigger: Trigger, before: List<Trigger>, sun: SunSearch, onChange: (Trigger) -> Unit) {
-    val hours = before.mapNotNull { (it as? Trigger.Arrive)?.window ?: (it as? Trigger.Leave)?.window }.lastOrNull()
+fun TriggerFields(trigger: Trigger, before: List<Trigger>, once: Boolean, sun: SunSearch, onChange: (Trigger) -> Unit) {
+    val hours = before.mapNotNull { (it as? Trigger.Arrive)?.window ?: (it as? Trigger.Leave)?.window ?: (it as? Trigger.Every)?.window }.lastOrNull()
     // An app may count when it is opened and when it is closed, so it has boxes to tick instead.
     if (trigger !is Trigger.App) trigger.options(Slot.EVENT)?.let { choices ->
         Choices(choices, trigger) { new ->
@@ -71,7 +73,14 @@ fun TriggerFields(trigger: Trigger, before: List<Trigger>, sun: SunSearch, onCha
                 Small(state)
                 OutlinedButton(search) { Text(if (trigger.lat == null) t("Use current location") else t("Update location")) }
             }
-            Repeat(trigger.days) { onChange(trigger.copy(days = it)) }
+            Repeat(trigger.days, once) { onChange(trigger.copy(days = it)) }
+        }
+        is Trigger.Every -> {
+            Label(t("Every"))
+            Chips(trigger.options(Slot.LENGTH).orEmpty(), trigger, onChange)
+            Window(trigger.window, hours) { onChange(trigger.copy(window = it)) }
+            Repeat(trigger.days, once) { onChange(trigger.copy(days = it)) }
+            Small(aboutIntervals())
         }
         is Trigger.Arrive -> {
             PlacePicker(t("Location"), trigger.place) { onChange(trigger.copy(place = it)) }
@@ -87,17 +96,21 @@ fun TriggerFields(trigger: Trigger, before: List<Trigger>, sun: SunSearch, onCha
             PlacePicker(t("To (usually Work)"), trigger.destination) { onChange(trigger.copy(destination = it)) }
             TimeField(t("I usually leave at"), trigger.departHour * 60 + trigger.departMinute) { onChange(trigger.copy(departHour = it / 60, departMinute = it % 60)) }
             Chips(trigger.options(Slot.BEFORE).orEmpty(), trigger, onChange)
-            Repeat(trigger.days) { onChange(trigger.copy(days = it)) }
+            Repeat(trigger.days, once) { onChange(trigger.copy(days = it)) }
         }
         is Trigger.Email -> {
-            Senders(trigger.senders) { onChange(trigger.copy(senders = it)) }
+            People(t("Sender"), trigger.senders) { onChange(trigger.copy(senders = it)) }
             Field(t("Subject contains"), trigger.subjectContains, hint = t("Anything")) { onChange(trigger.copy(subjectContains = it)) }
             Inboxes(listOf(Apps.GMAIL, Apps.OUTLOOK), trigger.apps) { onChange(trigger.copy(apps = it)) }
         }
         is Trigger.Message -> {
-            Senders(trigger.senders) { onChange(trigger.copy(senders = it)) }
+            People(t("Sender"), trigger.senders) { onChange(trigger.copy(senders = it)) }
             Field(t("Message contains"), trigger.contains, hint = t("Anything")) { onChange(trigger.copy(contains = it)) }
             Inboxes(listOf(textApp(LocalContext.current), Apps.WHATSAPP, Apps.TELEGRAM), trigger.apps) { onChange(trigger.copy(apps = it)) }
+        }
+        is Trigger.Call -> {
+            if (trigger.event.named) People(t("Caller"), trigger.callers) { onChange(trigger.copy(callers = it)) }
+            Small(aboutCalls(trigger.event))
         }
         is Trigger.Alarm -> Small(t("Any alarm in the Clock app."))
         is Trigger.Sleep -> {
@@ -153,15 +166,15 @@ fun TriggerFields(trigger: Trigger, before: List<Trigger>, sun: SunSearch, onCha
                 OutlinedButton({ onChange(trigger.copy(networks = listOf(here) + trigger.networks)) }) { Text(t("Add “%s”, the network you're on", here)) }
             }
         }
-        is Trigger.Charger, is Trigger.LowPowerMode, is Trigger.AirplaneMode, is Trigger.AndroidAuto, is Trigger.Manual -> {}
+        is Trigger.Charger, is Trigger.LowPowerMode, is Trigger.AirplaneMode, is Trigger.Headphones, is Trigger.AndroidAuto, is Trigger.Manual -> {}
     }
 }
 
 @Composable
-private fun Repeat(days: Set<Int>, onChange: (Set<Int>) -> Unit) {
+private fun Repeat(days: Set<Int>, once: Boolean, onChange: (Set<Int>) -> Unit) {
     Label(t("Repeat"))
     Days(days, onChange)
-    if (days.isEmpty()) Small(t("No days picked: runs every day"))
+    if (days.isEmpty() && !once) Small(t("No days picked: runs every day"))
 }
 
 @Composable
@@ -177,10 +190,10 @@ fun Hours(window: TimeWindow, onChange: (TimeWindow) -> Unit) {
 }
 
 @Composable
-private fun Senders(senders: List<String>, onChange: (List<String>) -> Unit) {
+private fun People(label: String, names: List<String>, onChange: (List<String>) -> Unit) {
     fun read(text: String) = text.split(',').map(String::trim).filter(String::isNotEmpty)
-    var typed by remember { mutableStateOf(senders.joinToString()) } // as it is, a last comma too
-    Field(t("Sender"), typed, hint = t("Anyone, or names with commas between them"), keyboard = KeyboardType.Email) { typed = it; onChange(read(it)) }
+    var typed by remember { mutableStateOf(names.joinToString()) } // as it is, a last comma too
+    Field(label, typed, hint = t("Anyone, or names with commas between them"), keyboard = KeyboardType.Email) { typed = it; onChange(read(it)) }
 }
 
 @Composable

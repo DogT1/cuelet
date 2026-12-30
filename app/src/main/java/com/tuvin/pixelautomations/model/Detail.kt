@@ -5,7 +5,7 @@ import com.tuvin.pixelautomations.setup.t
 /** What the texts of a step can hold: something about what started the run, or about the phone at that moment. */
 enum class Detail(val label: String) {
     SENDER("Sender"), MESSAGE("Message"), SUBJECT("Subject"), NOTICE("Notification text"), TITLE("Title"), TEXT("Text"), APP("App"), PLACE("Place"), NETWORK("Network"),
-    DEVICE("Device"), TAG("NFC tag"), WORKOUT("Workout type"),
+    DEVICE("Device"), TAG("NFC tag"), WORKOUT("Workout type"), CALLER("Caller"),
 
     // Known in every run
     TIME("Time"), DATE("Date"), BATTERY("Battery Level"), REASON("What started it");
@@ -33,6 +33,7 @@ fun Trigger.tells(): List<Detail> = when (this) {
     is Trigger.Email -> listOf(Detail.SENDER, Detail.SUBJECT, Detail.APP)
     is Trigger.Transaction, is Trigger.SoundRecognition -> listOf(Detail.NOTICE)
     is Trigger.Notification -> listOf(Detail.TITLE, Detail.TEXT, Detail.APP)
+    is Trigger.Call -> if (event.named) listOf(Detail.CALLER, Detail.APP) else emptyList()
     is Trigger.App -> listOf(Detail.APP)
     is Trigger.Arrive, is Trigger.Leave, is Trigger.BeforeCommute -> listOf(Detail.PLACE)
     is Trigger.WiFi -> listOf(Detail.NETWORK)
@@ -60,6 +61,7 @@ fun Action.texts(how: (String, Into) -> String): Action = when (this) {
     is Action.Speak -> copy(text = how(text, Into.TEXT))
     is Action.CopyToClipboard -> copy(text = how(text, Into.TEXT))
     is Action.Reply -> copy(text = how(text, Into.TEXT))
+    is Action.Ring -> copy(text = how(text, Into.TEXT))
     is Action.SendSms -> copy(body = how(body, Into.TEXT))
     is Action.SendLocation -> copy(note = how(note, Into.TEXT))
     is Action.SetAlarm -> copy(label = how(label, Into.TEXT))
@@ -83,7 +85,7 @@ fun Action.details(): Set<Detail> = buildSet {
 
 /** Whether a run means nothing without what started it. [all]: the saved automations, for those it runs. */
 fun Automation.needsItsStart(all: List<Automation>): Boolean = everyStep(actions, all).any { step ->
-    step is Action.Reply || step.details().any { !it.always && it !in trigger.known() }
+    step is Action.Reply || step is Action.HideNotification || step.details().any { !it.always && it !in trigger.known() }
 }
 
 /** Where the part of a web address ends that says whose it is. No detail counts in there, or a message could choose the site. */

@@ -9,7 +9,7 @@ object RussianStrings {
         "Cancel" to "Отмена",
         "Done" to "Готово",
         "New Automation" to "Новая автоматизация",
-        "Run Log" to "Журнал запусков",
+        "Run Log" to "Журнал",
         "Connections" to "Подключения",
         "Permissions" to "Разрешения",
         "Add Action" to "Добавить действие",
@@ -214,7 +214,7 @@ object RussianStrings {
         // Groups and names in the lists
         "Time & routine" to "Время и распорядок",
         "Places & travel" to "Места и поездки",
-        "Messages & payments" to "Сообщения и платежи",
+        "Calls, messages & payments" to "Звонки, сообщения и платежи",
         "Battery & power" to "Батарея и зарядка",
         "Apps & sound" to "Приложения и звук",
         "Place & camera" to "Место и камера",

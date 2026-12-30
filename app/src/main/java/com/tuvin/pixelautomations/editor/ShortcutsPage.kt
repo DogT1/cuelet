@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -98,12 +99,12 @@ import kotlinx.coroutines.launch
 
 /** An automation's name, or what it is about: this is what the search looks through. */
 private fun Automation.matches(query: String): Boolean =
-    query.isBlank() || (listOf(title, trigger.label()) + flatten(actions).map { it.label() }).any { it.bare().contains(query.trim(), ignoreCase = true) }
+    query.isBlank() || (listOf(title, trigger.label(once)) + flatten(actions).map { it.label() }).any { it.bare().contains(query.trim(), ignoreCase = true) }
 
 /** What stands under the name of a card: when it runs, or what it does. The name of one without a name says when it runs. */
 fun Automation.about(): String {
     val about = when {
-        trigger != Trigger.Manual && name.isNotBlank() -> trigger.label()
+        trigger != Trigger.Manual && name.isNotBlank() -> trigger.label(once)
         trigger != Trigger.Manual && actions.size == 1 -> actions.single().label()
         actions.size == 1 -> t("1 action")
         else -> t("%d actions", actions.size)
@@ -163,9 +164,7 @@ fun ShortcutsPage(state: HomeState, cards: CardEvents, lift: Lift, picked: List<
             )
         }
         LazyVerticalGrid(
-            // Two next to each other on a phone, one with very large text, and as many as fit on a tablet.
-            GridCells.Adaptive((if (LocalConfiguration.current.screenWidthDp < 600) 132.dp else 160.dp) * (if (density.fontScale > 1.3f) density.fontScale else 1f)),
-            Modifier.fillMaxSize(), grid,
+            cardColumns(), Modifier.fillMaxSize(), grid,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(11.dp), horizontalArrangement = Arrangement.spacedBy(11.dp),
         ) {
@@ -196,6 +195,13 @@ fun ShortcutsPage(state: HomeState, cards: CardEvents, lift: Lift, picked: List<
             }
         }
     }
+}
+
+/** Two cards next to each other on a phone, one with very large text, and as many as fit on a tablet. */
+@Composable
+fun cardColumns(): GridCells {
+    val scale = LocalDensity.current.fontScale
+    return GridCells.Adaptive((if (LocalConfiguration.current.screenWidthDp < 600) 132.dp else 160.dp) * (if (scale > 1.3f) scale else 1f))
 }
 
 /** A card to tap. [picked]: whether it is chosen, null while nothing is being selected. */
@@ -241,10 +247,14 @@ private fun ShortcutCard(
 
 /**
  * How a card looks. The white circle in its corner opens it or, while it runs, stops it. [needs]: it lacks a permission, and
- * a second circle warns of that. [picked]: whether it is chosen, null while nothing is being selected.
+ * a second circle warns of that. [picked]: whether it is chosen, null while nothing is being selected. [sign]: what is in the circle.
+ * [line]: what stands under the name.
  */
 @Composable
-fun CardFace(a: Automation, run: RunState?, needs: Boolean, modifier: Modifier = Modifier, picked: Boolean? = null) {
+fun CardFace(
+    a: Automation, run: RunState?, needs: Boolean, modifier: Modifier = Modifier, picked: Boolean? = null, sign: ImageVector = Icons.Rounded.MoreHoriz,
+    line: String = a.about(),
+) {
     val look = a.look
     val type = MaterialTheme.typography
     val ink = look.hue.shades.bottom
@@ -263,7 +273,7 @@ fun CardFace(a: Automation, run: RunState?, needs: Boolean, modifier: Modifier =
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                if (needs) t("Needs setup") else a.about(), color = Color.White, style = type.bodySmall.copy(fontSize = 13.sp, lineHeight = 17.sp),
+                if (needs) t("Needs setup") else line, color = Color.White, style = type.bodySmall.copy(fontSize = 13.sp, lineHeight = 17.sp),
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
         }
@@ -280,7 +290,7 @@ fun CardFace(a: Automation, run: RunState?, needs: Boolean, modifier: Modifier =
                         }
                         RunState.DONE -> Icon(Icons.Rounded.Check, null, Modifier.size(20.dp), tint = ink)
                         RunState.FAILED -> Warning()
-                        null -> Icon(Icons.Rounded.MoreHoriz, null, Modifier.size(24.dp), tint = ink)
+                        null -> Icon(sign, null, Modifier.size(24.dp), tint = ink)
                     }
                 }
             }

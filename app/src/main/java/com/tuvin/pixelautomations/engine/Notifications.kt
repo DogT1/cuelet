@@ -12,6 +12,7 @@ import android.content.Intent
 import com.tuvin.pixelautomations.MainActivity
 import com.tuvin.pixelautomations.R
 import com.tuvin.pixelautomations.model.Action
+import com.tuvin.pixelautomations.actions.RingActivity
 import com.tuvin.pixelautomations.model.Automation
 
 object Notifications {
@@ -19,9 +20,11 @@ object Notifications {
     const val CONFIRM = "confirm"
     const val RAN = "ran"
     const val FROM_ACTIONS = "actions"
+    private const val RINGING = "ringing"
 
     const val SERVICE_ID = 1
     const val CAPTURE_ID = 2
+    private const val RINGING_ID = 3
 
     fun createChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -31,6 +34,8 @@ object Notifications {
                 NotificationChannel(CONFIRM, t("Run automation?"), NotificationManager.IMPORTANCE_HIGH),
                 NotificationChannel(RAN, t("Automation ran"), NotificationManager.IMPORTANCE_DEFAULT),
                 NotificationChannel(FROM_ACTIONS, t("Notifications from automations"), NotificationManager.IMPORTANCE_HIGH),
+                // One of its own, so that it still shows the button when somebody has turned off or muted the others. The sound is the alarm's.
+                NotificationChannel(RINGING, t("Ring Until Stopped"), NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null) },
             )
         )
     }
@@ -54,19 +59,19 @@ object Notifications {
 
     /**
      * iOS "Run After Confirmation": tap the notification (or Run) to run. [replyTo]: who would get a reply. That changes with the
-     * next message, so the question says it, and has a [number].
+     * next message, so the question says it, and has a [number]. [says]: what stands under it, by default what started the run.
      */
-    fun askToRun(ctx: Context, a: Automation, why: String, replyTo: String?, number: Long) {
+    fun askToRun(ctx: Context, a: Automation, why: String, replyTo: String?, number: Long, says: String = why) {
         val run = PendingIntent.getBroadcast(
             ctx, a.id.toInt(),
             Intent(ctx, ConfirmReceiver::class.java).putExtra(ConfirmReceiver.EXTRA_ID, a.id).putExtra(ConfirmReceiver.EXTRA_NUMBER, number)
-                .putExtra(ConfirmReceiver.EXTRA_WHY, why),
+                .putExtra(ConfirmReceiver.EXTRA_WHY, why).putExtra(ConfirmReceiver.EXTRA_HAND, says != why),
             // A second tap does nothing, and neither does one on the question before, which names someone else.
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_ONE_SHOT,
         )
         val n = builder(ctx, CONFIRM)
             .setContentTitle(t("Run “%s”?", a.title))
-            .setContentText(listOfNotNull(why, replyTo).joinToString(" · ") { apart(it) })
+            .setContentText(listOfNotNull(says, replyTo).joinToString(" · ") { apart(it) })
             .setContentIntent(run)
             .setDeleteIntent(
                 PendingIntent.getBroadcast(
@@ -138,13 +143,33 @@ object Notifications {
         nm(ctx).notify(ranId(a.id), n)
     }
 
+    /** For as long as the phone rings. It ends with a tap on Stop, or when this is swiped away. While nobody uses the phone, Android opens the page instead. */
+    fun ringing(ctx: Context, text: String) {
+        val stop = PendingIntent.getBroadcast(ctx, 0, Intent(ctx, StopRinging::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val page = PendingIntent.getActivity(ctx, 0, Intent(ctx, RingActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = builder(ctx, RINGING)
+            .setContentTitle(text)
+            .setContentText(t("Tap Stop to end it"))
+            .setCategory(Notification.CATEGORY_ALARM)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setOngoing(true)
+            .setContentIntent(stop)
+            .setDeleteIntent(stop)
+            .setFullScreenIntent(page, true)
+            .addAction(Notification.Action.Builder(null, t("Stop"), stop).build())
+            .build()
+        show(ctx, RINGING_ID, n)
+    }
+
+    fun cancelRinging(ctx: Context) = nm(ctx).cancel(RINGING_ID)
+
     private fun confirmId(id: Long) = 100_000 + id.toInt()
     private fun ranId(id: Long) = 200_000 + id.toInt()
 
     private fun nm(ctx: Context) = ctx.getSystemService(NotificationManager::class.java)
 
     /** Brings back the app as it was left, instead of a second one over it. */
-    private fun openApp(ctx: Context) = PendingIntent.getActivity(
+    fun openApp(ctx: Context): PendingIntent = PendingIntent.getActivity(
         ctx, 0, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )

@@ -25,6 +25,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.tuvin.pixelautomations.BuildConfig
 import com.tuvin.pixelautomations.actions.ShizukuShell
+import com.tuvin.pixelautomations.engine.Engine
 import com.tuvin.pixelautomations.engine.Notifications
 import com.tuvin.pixelautomations.setup.AppLanguage
 import com.tuvin.pixelautomations.setup.Connections
@@ -58,7 +59,7 @@ import com.tuvin.pixelautomations.voice.VoiceWords
 @Composable
 fun SettingsPage(
     refresh: Int, onBack: () -> Unit, onTutorial: () -> Unit, onConnections: () -> Unit, onCar: () -> Unit, onExport: () -> Unit, onImport: () -> Unit,
-    onUnblock: () -> Unit,
+    onAlive: () -> Unit, onUnblock: () -> Unit,
 ) {
     val ctx = LocalContext.current
     val grants = grants(refresh, onConnections, onUnblock)
@@ -81,6 +82,7 @@ fun SettingsPage(
                 MenuRow(t("Language"), languages(), I18n.setting) {
                     I18n.set(ctx, it)
                     Notifications.createChannels(ctx) // their names are in the app's language too
+                    Engine.sync(ctx) // and so are those outside the app
                 }
             }
         }
@@ -120,6 +122,7 @@ fun SettingsPage(
                 ActionRow(t("Import from a file…"), Icons.Rounded.FileDownload, onClick = onImport)
             }
         }
+        item { Group(Modifier.padding(top = 22.dp)) { LinkRow(t("Keep Cuelet Running"), note = AliveWords.about, onClick = onAlive) } }
         item {
             Group(title = t("Permissions"), note = t("Grant what the features you use need. Tap an item to fix it."), inset = 28.dp + 24.dp.withText()) {
                 grants.forEach {

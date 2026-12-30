@@ -132,7 +132,7 @@ class IfConditionsTest {
         assertEquals(listOf(Permissions.FINE_LOCATION, Permissions.BACKGROUND_LOCATION), Permissions.needed(Action.If(Condition.AtPlace(home))))
         assertEquals(listOf(Permissions.NEARBY), Permissions.needed(Action.If(Condition.BluetoothConnected(buds))))
         assertEquals(listOf(Permissions.ACCESSIBILITY), Permissions.needed(Action.If(Condition.AppInFront(netflix))))
-        assertEquals(emptyList(), Permissions.needed(Action.If(Condition.Headphones())))
+        assertEquals(listOf(Permissions.NEARBY), Permissions.needed(Action.If(Condition.Headphones())), "or a loudspeaker would count as some")
     }
 
     @Test fun jsonRoundTrip() {

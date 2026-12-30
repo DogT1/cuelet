@@ -18,17 +18,24 @@ Auto, what the car's screen shows of your shortcuts.
   Email, Message, Transaction (Wallet), Wi-Fi, Bluetooth, NFC, App opened/closed, Airplane Mode, Do Not Disturb
   (iOS Focus), Battery Saver (iOS Low Power), Battery Level, Charger, Sound Recognition, and **Galaxy Watch /
   Wear OS workout** (iOS Apple Watch Workout, via the companion app in `wear/`).
-- **Notification**, a trigger that iOS doesn't have: starts on a notification from the apps you choose, or from any app if
-  it contains a word you typed.
+- **Triggers that iOS doesn't have:** a **notification** from the apps you choose, or from any app if it contains a word you
+  typed; a **phone call** that comes in, is missed, begins or ends, also from certain people only; **headphones** that connect or
+  disconnect; and a **regular interval**, such as every hour between 9 and 5.
+- **Gallery:** 22 ready-made shortcuts and automations to look at, change and add.
 - **Shortcuts that run with a tap**, shown as cards with their own icon and colour, next to the automations that wait for
   a trigger. Search them, copy them, or share one as a file. Delete has an Undo.
+- **Start a shortcut without opening Cuelet:** from an icon of its own on the home screen, from the list that comes with a long
+  press on Cuelet's icon, or from one tile in Quick Settings.
 - **Run After Confirmation** or **Run Immediately**, with **Notify When Run**, like iOS.
+- **Put It Back Afterwards:** when the reason is over, the settings go back by themselves. "When I arrive at work, set the ringer
+  to vibrate", and when you leave, the phone rings again. What you change yourself meanwhile stays.
+- **Only Once:** the automation turns itself off after its trigger has made it run, for tomorrow's early start, for example.
 - **Actions:** show notification, open app / URL, get the contents of a URL (webhooks), Home Assistant service, set volume /
-  ringer / Do Not Disturb, flashlight, brightness, speak text, clipboard, send SMS, reply to a
-  message in its own chat, wait, media keys, vibrate, run another
+  ringer / Do Not Disturb, flashlight, brightness, screen rotation and timeout, speak text, clipboard, send SMS, reply to a
+  message in its own chat, hide the notification that started it, ring until stopped, wait, media keys, vibrate, run another
   shortcut, **If / Otherwise**, **Choose from Menu**, lock screen, take screenshot, set alarm, start timer, plus
   **Send Location** (text or share a Maps link to a contact over SMS / WhatsApp / Telegram), **Capture Photo** and
-  **Record Audio** (saved to the phone). Wi-Fi / Bluetooth / mobile data / Airplane toggles use
+  **Record Audio** (saved to the phone). Wi-Fi / Bluetooth / mobile data / Airplane / Dark Mode / Battery Saver toggles use
   [Shizuku](https://shizuku.rikka.app/) when available, and otherwise open the switch for you to tap.
 - **Details in your texts:** insert who wrote, what they wrote, the app, the place, the time or the battery level into what
   a step says, shows or sends, such as “**Sender** wrote: **Message**”.
@@ -44,9 +51,11 @@ Auto, what the car's screen shows of your shortcuts.
   not tried in a real car yet.
 - A **Run Log** that says what ran, what failed, and why.
 - **Light / Dark / AMOLED** themes, and the design of the first versions as a choice (**Classic**).
-- English and Hebrew (right-to-left) in full. In Russian, German, French, Spanish and Italian, the menus and the names of
-  triggers and actions are translated, and the rest is in English.
+- English and Hebrew (right-to-left) in full. In Russian, German, French, Spanish and Italian, most menus and most names of
+  triggers and actions are translated. The rest is in English, also what came with 0.7.0.
 - Clear **"Needs setup"** prompts for the permission each automation needs, requested only when used.
+- **Keep Cuelet Running** in Settings: a checklist of what could stop automations on your phone, with the maker's own settings
+  for Samsung, Xiaomi, Oppo, vivo, Huawei and others.
 
 ## No root, and what that costs
 
@@ -79,7 +88,8 @@ once and allow Physical activity.
   What you enter in Connections is never in it.
 - The notification listener only looks at the apps its triggers support: mail, messages, clock, bedtime, Google Wallet
   and sound recognition. The **Notification** trigger adds the apps that you choose in it, or all apps if you switch on
-  "Any app", but only while such an automation is switched on. The listener compares their notifications with your
+  "Any app", but only while such an automation is switched on. **Phone Call** adds the notifications that Android marks as
+  calls, and who calls is treated like the text of a message. The listener compares their notifications with your
   automations in memory, and drops the text at once if none of them runs. If one runs, its steps can use what you
   inserted, such as the sender or the message. The text is kept in memory until that run is over, or until you answer or
   swipe away the question that comes first. Cuelet never saves it, and the run log only has a generic reason ("Message
@@ -92,6 +102,10 @@ once and allow Physical activity.
   one that sends a message asks first; asked for by voice with its exact name, it runs at once. Cuelet refuses every
   other app. While one runs from the car, apps that may read your notifications can see its name too, as with any music
   player.
+- Your home screen app gets the names and symbols of up to four of your newest shortcuts, for the long press on Cuelet's icon,
+  and of those you add to it. Android keeps the name of the one on the Quick Settings tile. Of a link (`https://…`) in a name
+  they only get the site's name. Android lets only your home screen app, the assistant chosen in its settings and parts of the
+  system itself see and start these shortcuts, and one that sends a message still asks you first.
 - To find an address, or the name of the place you are at, Cuelet asks Android's address service, which on most phones
   is Google's.
 - **Shortcuts by Voice** opens the phone's own speech window, usually Google's, and only gets the text of what you said. That
@@ -109,7 +123,8 @@ once and allow Physical activity.
 
 Cuelet needs **Android 14+** and does not run on every device. Google Play Services is required for everything that uses
 your location and for the watch Workout trigger, and background reliability depends on your phone maker's battery
-rules (Samsung, Xiaomi, Oppo, etc. each need the app allow-listed). The full matrix — minimum version, per-feature
+rules (Samsung, Xiaomi, Oppo, etc. each need the app allow-listed). **Settings > Keep Cuelet Running** in the app says
+what to set on yours. The full matrix — minimum version, per-feature
 hardware/service needs, per-brand background steps, and what's tested — is in **[COMPATIBILITY.md](COMPATIBILITY.md)**.
 
 ## Status / caveats
@@ -117,6 +132,8 @@ hardware/service needs, per-brand background steps, and what's tested — is in 
 - Developed and tested on a Pixel 10 Pro XL (Android 17 beta), a Galaxy S23 FE (One UI) and a Galaxy Watch7.
 - **Shizuku** doesn't run on the Android 17 beta yet ([upstream issue](https://github.com/RikkaApps/Shizuku/issues/2180));
   until it's fixed, the radio toggles open the relevant settings switch instead of flipping it.
+- What came with 0.7.0 is checked with tests and on the Android 17 emulator. Phone calls on a Galaxy, real headphones, and icons
+  and the tile on the phones of other makers haven't been tried yet.
 - **Capture Photo** and **Record Audio** save to the phone. To run without a tap, also on a locked phone, they need
   the App-trigger accessibility service on: Android allows the camera and microphone in the background only that way.
   Try it once on your phone, since phone makers can add limits of their own.

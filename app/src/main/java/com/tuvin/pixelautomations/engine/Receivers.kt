@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.tuvin.pixelautomations.actions.Details
+import com.tuvin.pixelautomations.actions.Ringing
 import com.tuvin.pixelautomations.app
 import com.tuvin.pixelautomations.model.Automation
 import com.tuvin.pixelautomations.model.Trigger
@@ -19,9 +20,10 @@ import com.google.android.gms.location.Geofence
 import com.google.android.gms.location.GeofencingEvent
 import java.time.LocalTime
 
-/** A time-based alarm went off (Time of Day or Before I Commute): fire, then schedule the next one. */
+/** A time-based alarm went off (Time of Day, Regular Interval or Before I Commute): fire, then schedule the next one. Or it is the end of one ([END]). */
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
+        if (intent.action == END) return launchAsync { Engine.timeIsUp(ctx) }
         val id = intent.getLongExtra(EXTRA_ID, 0)
         launchAsync {
             val a = ctx.app.repo.get(id) ?: return@launchAsync
@@ -36,14 +38,17 @@ class AlarmReceiver : BroadcastReceiver() {
                     }
                 }
                 is Trigger.TimeOfDay -> Engine.onTriggered(ctx, id, t(if (trig.solar == null) "Time of Day" else if (trig.solar == com.tuvin.pixelautomations.model.SolarEvent.SUNRISE) "Sunrise" else "Sunset"))
+                is Trigger.Every -> Engine.onTriggered(ctx, id, t("Regular Interval"))
                 else -> {}
             }
-            if (a.enabled) TimeOfDayTrigger.schedule(ctx, a)
+            // By now it may have turned itself off.
+            ctx.app.repo.get(id)?.let { if (it.enabled) TimeOfDayTrigger.schedule(ctx, it) }
         }
     }
 
     companion object {
         const val EXTRA_ID = "id"
+        const val END = "end"
     }
 }
 
@@ -59,14 +64,11 @@ class GeofenceReceiver : BroadcastReceiver() {
         val ids = event.triggeringGeofences.orEmpty().mapNotNull { ArriveLeaveTrigger.automationId(it.requestId) }
         val now = LocalTime.now()
         launchAsync {
-            ids.forEach { id ->
-                val a = ctx.app.repo.get(id) ?: return@forEach
-                if (a.enabled && ArriveLeaveTrigger.matches(a.trigger, entered, now.hour * 60 + now.minute)) {
-                    AutomationService.bringBack(ctx)
-                    val place = (a.trigger as? Trigger.Arrive)?.place ?: (a.trigger as Trigger.Leave).place
-                    Engine.onTriggered(ctx, id, t(if (entered) "Arrived at %s" else "Left %s", place.label))
-                }
+            fun place(trigger: Trigger) = (trigger as? Trigger.Arrive)?.place ?: (trigger as Trigger.Leave).place
+            Engine.onEvent(ctx, { a -> t(if (entered) "Arrived at %s" else "Left %s", place(a.trigger).label) }) { a ->
+                a.id in ids && ArriveLeaveTrigger.matches(a.trigger, entered, now.hour * 60 + now.minute)
             }
+            if (ctx.app.repo.all().any { it.enabled && it.id in ids }) AutomationService.bringBack(ctx)
         }
     }
 }
@@ -86,9 +88,16 @@ class ConfirmReceiver : BroadcastReceiver() {
         }
         if (intent.getBooleanExtra(EXTRA_DISMISSED, false)) return
         launchAsync {
-            val a = ctx.app.repo.get(id) ?: return@launchAsync
-            if (details == null && a.needsItsStart(ctx.app.repo.all())) return@launchAsync forgotten(ctx, a, why)
-            Engine.launchRun(ctx, id) { Engine.run(ctx, a, t("%s (confirmed)", why), notify = false, details = details ?: Details(), tapped = true) }
+            // A tap on its icon or on the tile made it ask, not its trigger.
+            if (intent.getBooleanExtra(EXTRA_HAND, false)) ctx.app.repo.get(id)?.let { a ->
+                Engine.launchRun(ctx, id) { Engine.run(ctx, a, t("%s (confirmed)", why), notify = false, tapped = true) }
+            } else Engine.inOrder {
+                val saved = ctx.app.repo.get(id) ?: return@inOrder
+                if (details == null && saved.needsItsStart(ctx.app.repo.all())) return@inOrder forgotten(ctx, saved, why)
+                // What it asked about may be over since a moment ago. If the question is older than the wish to put things back, nobody knows that yet.
+                val a = Engine.starts(ctx, saved, anew = details != null && details.holder == null) ?: return@inOrder
+                Engine.begin(ctx, a, t("%s (confirmed)", why), notify = false, details ?: Details(), tapped = true)
+            }
         }
     }
 
@@ -96,6 +105,7 @@ class ConfirmReceiver : BroadcastReceiver() {
         const val EXTRA_ID = "id"
         const val EXTRA_NUMBER = "number"
         const val EXTRA_WHY = "why"
+        const val EXTRA_HAND = "hand"
         const val EXTRA_DISMISSED = "dismissed"
     }
 }
@@ -122,7 +132,7 @@ class MenuReceiver : BroadcastReceiver() {
         }
         val menu = a.actions.getOrNull(index) as? com.tuvin.pixelautomations.model.Action.ChooseFromMenu ?: return
         val chosen = menu.options.getOrNull(option) ?: return
-        Engine.launchRun(ctx, a.id) {
+        Engine.launchRun(ctx, a.id, held = details.holder != null) {
             Engine.runFrom(ctx, a, index + 1, t("Chose “%s”", chosen.label), notify = false, prefix = chosen.actions, details = details, tapped = true)
         }
     }
@@ -130,6 +140,14 @@ class MenuReceiver : BroadcastReceiver() {
     companion object {
         const val EXTRA_TOKEN = "token"
         const val EXTRA_OPTION = "option"
+    }
+}
+
+/** The user tapped Stop on the notification of a phone that rings, or swiped it away. */
+class StopRinging : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        Ringing.stop()
+        Notifications.cancelRinging(ctx) // nobody else would, if Android closed Cuelet meanwhile
     }
 }
 

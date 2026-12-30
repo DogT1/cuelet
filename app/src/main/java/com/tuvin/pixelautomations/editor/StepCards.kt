@@ -79,6 +79,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.tuvin.pixelautomations.model.Action
 import com.tuvin.pixelautomations.model.Automation
+import com.tuvin.pixelautomations.model.PutBack
 import com.tuvin.pixelautomations.model.RunMode
 import com.tuvin.pixelautomations.model.Sentence
 import com.tuvin.pixelautomations.model.Slot
@@ -201,9 +202,9 @@ private fun Editing.turn(id: Int?, at: Slot? = null) {
     unfold(id, at)
 }
 
-/** When it runs, and whether it asks before that. */
+/** When it runs, whether it asks before that, and what happens afterwards. */
 @Composable
-fun TriggerCard(trigger: Trigger, editing: Editing, gaps: List<Gap>, onChooseKind: () -> Unit, modifier: Modifier = Modifier) {
+fun TriggerCard(trigger: Trigger, editing: Editing, others: List<Automation>, gaps: List<Gap>, onChooseKind: () -> Unit, modifier: Modifier = Modifier) {
     val draft = editing.draft
     val open = editing.open == Editing.TRIGGER
     val missing = gaps.at(emptyList(), editing)
@@ -213,7 +214,7 @@ fun TriggerCard(trigger: Trigger, editing: Editing, gaps: List<Gap>, onChooseKin
 
     EditorCard(modifier) {
         Head(
-            trigger.sentence(), trigger, trigger::options, ::change, ::open, missing.keys, open,
+            trigger.sentence(draft.once), trigger, trigger::options, ::change, ::open, missing.keys, open,
             onFold = { editing.turn(Editing.TRIGGER.takeIf { !open }) },
             note = when {
                 !draft.enabled -> t("Turned off")
@@ -225,13 +226,19 @@ fun TriggerCard(trigger: Trigger, editing: Editing, gaps: List<Gap>, onChooseKin
             open,
             { ValueRow(t("Trigger"), Kind.of(trigger)?.let { t(it.label) }.orEmpty(), onClick = onChooseKind) },
             { trigger.options(Slot.EVENT)?.forEach { (label, option) -> ChoiceRow(label, option == trigger) { change(option) } } },
-            { TriggerFields(trigger, missing, editing.ready, editing.sun, ::open, ::change) },
+            { TriggerFields(trigger, draft.once, missing, editing.ready, editing.sun, ::open, ::change) },
             {
                 fun run(mode: RunMode) = editing.edit { copy(runMode = mode) }
                 ChoiceRow(t("Run After Confirmation"), draft.runMode == RunMode.AFTER_CONFIRMATION, t("A notification asks you first.")) { run(RunMode.AFTER_CONFIRMATION) }
                 ChoiceRow(t("Run Immediately"), draft.runMode == RunMode.IMMEDIATELY, t("It just runs, also while the phone is locked.")) { run(RunMode.IMMEDIATELY) }
                 if (draft.runMode == RunMode.IMMEDIATELY) {
                     SwitchRow(t("Notify When Run"), draft.notifyWhenRun) { on -> editing.edit { copy(notifyWhenRun = on) } }
+                }
+                val back = remember(draft, others) { draft.backNote(others) }
+                SwitchRow(t("Only Once"), draft.once, draft.onceNote(back)) { on -> editing.edit { copy(once = on) } }
+                if (back != null) {
+                    SwitchRow(t("Put It Back Afterwards"), draft.putBack != null, back) { on -> editing.edit { copy(putBack = if (on) PutBack() else null) } }
+                    if (draft.putBack != null && trigger is Trigger.TimeOfDay) TimeRow(t("Until"), draft.putBack.minute) { editing.edit { copy(putBack = PutBack(it)) } }
                 }
             },
             {

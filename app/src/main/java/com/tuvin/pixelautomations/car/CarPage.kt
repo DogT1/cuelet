@@ -44,9 +44,9 @@ object CarWords {
     val names get() = t("The names there may differ a little from phone to phone.")
     val missing get() = t("This phone came without Android Auto. Cuelet doesn't work with one that was installed later.")
     val notShown get() = listOf(
-        t("Shortcuts that need you at the phone: with Choose from Menu, with a location by WhatsApp or Telegram, or with something still missing."),
+        t("Shortcuts that need you at the phone: with Choose from Menu or Ring Until Stopped, with a location by WhatsApp or Telegram, or with something still missing."),
         t("Those that open something or set an alarm or a timer, while “Cuelet: App trigger” is off in Accessibility."),
-        t("Those that set Wi-Fi, Bluetooth, mobile data or airplane mode, or force-stop an app, while Shizuku isn't running or doesn't allow Cuelet."),
+        t("Those that set Wi-Fi, Bluetooth, mobile data, airplane mode, Dark Mode or Battery Saver, or force-stop an app, while Shizuku isn't running or doesn't allow Cuelet."),
     )
 }
 

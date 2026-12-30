@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
@@ -49,13 +50,24 @@ import com.tuvin.pixelautomations.actions.ShizukuShell
 import com.tuvin.pixelautomations.car.CarService
 import com.tuvin.pixelautomations.car.CarWords
 import com.tuvin.pixelautomations.car.openAndroidAuto
+import com.tuvin.pixelautomations.editor.AliveWords
 import com.tuvin.pixelautomations.editor.AppViewModel
 import com.tuvin.pixelautomations.editor.grants
 import com.tuvin.pixelautomations.editor.languages
+import com.tuvin.pixelautomations.editor.lastReaction
+import com.tuvin.pixelautomations.editor.openFirst
+import com.tuvin.pixelautomations.editor.openSettings
+import com.tuvin.pixelautomations.editor.outcome
+import com.tuvin.pixelautomations.editor.points
 import com.tuvin.pixelautomations.editor.problemOf
+import com.tuvin.pixelautomations.engine.Engine
 import com.tuvin.pixelautomations.engine.Notifications
+import com.tuvin.pixelautomations.model.Automation
+import com.tuvin.pixelautomations.model.RunLogRow
 import com.tuvin.pixelautomations.setup.Connections
 import com.tuvin.pixelautomations.setup.I18n
+import com.tuvin.pixelautomations.setup.Makers
+import com.tuvin.pixelautomations.setup.Permissions
 import com.tuvin.pixelautomations.setup.Updates
 import com.tuvin.pixelautomations.setup.t
 import com.tuvin.pixelautomations.ui.LateTaps
@@ -67,7 +79,7 @@ import com.tuvin.pixelautomations.voice.VoiceWords
 
 /** [refresh]: changes when permissions may have changed. [onUnblock]: asks Android not to hold the app back to save battery. */
 @Composable
-fun SettingsScreen(refresh: Int, onBack: () -> Unit, onConnections: () -> Unit, onCar: () -> Unit, onUnblock: () -> Unit) =
+fun SettingsScreen(refresh: Int, onBack: () -> Unit, onConnections: () -> Unit, onCar: () -> Unit, onAlive: () -> Unit, onUnblock: () -> Unit) =
     CardPage(t("Settings"), start = { TextButton(onBack) { Text(t("Back")) } }) {
         val ctx = LocalContext.current
         TitledCard(t("Updates")) {
@@ -83,6 +95,7 @@ fun SettingsScreen(refresh: Int, onBack: () -> Unit, onConnections: () -> Unit, 
             Choices(languages(), I18n.setting) {
                 I18n.set(ctx, it)
                 Notifications.createChannels(ctx) // their names are in the app's language too
+                Engine.sync(ctx) // and so are those outside the app
             }
         }
         TitledCard(t("Theme")) {
@@ -99,6 +112,7 @@ fun SettingsScreen(refresh: Int, onBack: () -> Unit, onConnections: () -> Unit, 
         }
         LinkCard(t("Connections"), t("Home Assistant and Shizuku"), onConnections)
         LinkCard(t("Android Auto"), t("Shortcuts on the car's screen"), onCar)
+        LinkCard(t("Keep Cuelet Running"), AliveWords.about, onAlive)
         TitledCard(t("Permissions")) {
             Small(t("Grant what the features you use need. Tap an item to fix it."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Column {
@@ -158,6 +172,48 @@ fun CarScreen(onBack: () -> Unit) = CardPage(t("Android Auto"), start = { TextBu
     }
     TitledCard(t("Not shown in the car")) { CarWords.notShown.forEach { Item("•", it, Modifier.reachable()) } }
 }
+
+/** What could stop Cuelet on this phone, and what to do about it. [log]: what ran, the latest first. The other parameters are those of [points]. */
+@Composable
+fun AliveScreen(refresh: Int, all: List<Automation>, log: List<RunLogRow>, onBack: () -> Unit, onUnblock: () -> Unit) =
+    CardPage(t("Keep Cuelet Running"), start = { TextButton(onBack) { Text(t("Back")) } }) {
+        val ctx = LocalContext.current
+        val points = points(refresh, all, onUnblock)
+        var done by remember { mutableStateOf(Makers.isDone(ctx)) }
+        Text(outcome(points).second, Modifier.reachable().semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleMedium)
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                points.forEach { point ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = point.onTap).heightIn(min = 48.dp).padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val (icon, color) = when (point.fine) {
+                            true -> Icons.Filled.CheckCircle to Tint.Green
+                            false -> Icons.Filled.ErrorOutline to Tint.Amber
+                            null -> Icons.Outlined.RadioButtonUnchecked to MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        Icon(icon, null, Modifier.size(22.dp), tint = color)
+                        Column(Modifier.padding(start = 12.dp)) {
+                            Text(point.name)
+                            Small(point.state, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+        lastReaction(log)?.let { Small(it, Modifier.reachable()) }
+        Makers.find()?.let { (name, maker) ->
+            TitledCard(name) {
+                Text(maker.todo(), Modifier.reachable())
+                OutlinedButton({ openFirst(ctx, maker.pages) }, Modifier.fillMaxWidth()) { Text(t("Open %s Settings", name)) }
+                OutlinedButton({ openSettings(ctx, Permissions.BATTERY) }, Modifier.fillMaxWidth()) { Text(t("Open App Info")) }
+                Check(t("I Did This"), done) { done = it; Makers.done(ctx, it) }
+                Small(AliveWords.unseen, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Small(AliveWords.forceStop, Modifier.reachable())
+    }
 
 /** A line of a list with its number or its dot. */
 @Composable

@@ -12,6 +12,7 @@ import com.tuvin.pixelautomations.model.MediaCommand
 import com.tuvin.pixelautomations.model.Radio
 import com.tuvin.pixelautomations.model.RingerMode
 import com.tuvin.pixelautomations.model.Toggle
+import com.tuvin.pixelautomations.model.Turn
 import com.tuvin.pixelautomations.model.Trigger
 import com.tuvin.pixelautomations.model.VolumeStream
 import com.tuvin.pixelautomations.model.label
@@ -47,6 +48,8 @@ class StageSixActionsTest {
         assertEquals("svc data disable", ShizukuShell.radioCommand(Radio.MOBILE_DATA, on = false))
         assertEquals("cmd connectivity airplane-mode enable", ShizukuShell.radioCommand(Radio.AIRPLANE, on = true))
         assertEquals("am force-stop com.whatsapp", ShizukuShell.forceStopCommand("com.whatsapp"))
+        assertEquals("cmd uimode night yes", ShizukuShell.radioCommand(Radio.DARK_MODE, on = true))
+        assertEquals("cmd power set-mode 0", ShizukuShell.radioCommand(Radio.BATTERY_SAVER, on = false))
         // A package name goes into a shell command: anything else is refused.
         assertFailsWith<IllegalArgumentException> { ShizukuShell.forceStopCommand("x; reboot") }
     }
@@ -59,6 +62,7 @@ class StageSixActionsTest {
         Action.Flashlight(Toggle.ON), Action.Brightness(30), Action.Speak("Good morning"), Action.CopyToClipboard("x"),
         Action.Wait(10), Action.Media(MediaCommand.NEXT), Action.Vibrate(), Action.RunAutomation(7, "Morning"),
         Action.SetRadio(Radio.MOBILE_DATA, Toggle.OFF), Action.ForceStop(AppRef("com.whatsapp", "WhatsApp")),
+        Action.RotateScreen(Turn.SIDEWAYS), Action.ScreenTimeout(0), Action.Ring("Here I am"), Action.HideNotification(60), Action.SetRadio(Radio.DARK_MODE, Toggle.ON),
     )
 
     @Test fun everyActionRoundTripsAndHasALabel() {
@@ -66,6 +70,7 @@ class StageSixActionsTest {
         assertEquals(a, AutomationJson.decode(AutomationJson.encode(a)))
         allActions.forEach { assertTrue(it.label().isNotBlank()) }
         assertEquals("Mobile data off", Action.SetRadio(Radio.MOBILE_DATA, Toggle.OFF).label())
+        assertEquals(listOf("Keep the screen sideways", "Keep the screen on", "Ring until I stop it", "Hide the notification for 1 hour", "Dark Mode on"), allActions.takeLast(5).map { it.label() })
     }
 
     @Test fun completeness() {

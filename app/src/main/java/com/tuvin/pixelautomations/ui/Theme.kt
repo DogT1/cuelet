@@ -2,6 +2,9 @@ package com.tuvin.pixelautomations.ui
 
 import android.app.UiModeManager
 import android.content.Context
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -195,6 +198,18 @@ fun CueletTheme(content: @Composable () -> Unit) {
 /** The same for a sheet, which lies on top of a page. */
 @Composable
 fun RaisedTheme(content: @Composable () -> Unit) = Themed(Brand.raised(MaterialTheme.colorScheme), content)
+
+/** The page goes on below Android's own bars, and the symbols in them go with the app's theme, not with the phone's. */
+@Composable
+fun ComponentActivity.BarsInTheme() {
+    val dark = ThemeSettings.isDark(isSystemInDarkTheme())
+    DisposableEffect(dark) {
+        val bars = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) { dark }
+        enableEdgeToEdge(bars, bars)
+        window.isNavigationBarContrastEnforced = false
+        onDispose {}
+    }
+}
 
 @Composable
 private fun Themed(scheme: ColorScheme, content: @Composable () -> Unit) = MaterialTheme(scheme, shapes, type) {

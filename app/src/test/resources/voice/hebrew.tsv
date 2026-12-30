@@ -65,7 +65,7 @@
 כל שבת ב 20:00 תחזיר את הצלצול ותפתח את האתר ynet.co.il	TIME 20:00 6 | RINGER normal ; URL ynet.co.il
 בסופי שבוע בעשר בבוקר תנגן מוזיקה בווליום 30	TIME 10:00 5,6 | VOLUME media 30 ; MEDIA play
 תעביר 200 שקל לנועם	TAP | CANNOT תעביר 200 שקל לנועם
-מחר בעשר תזכיר לי להתקשר לבנק	TIME 10:00 daily | NOTIFY להתקשר לבנק
+מחר בעשר תזכיר לי להתקשר לבנק	TIME 10:00 3 once | NOTIFY להתקשר לבנק
 כשאני מתעוררת תכבה נא לא להפריע ואם זה שישי או שבת תפתח ספוטיפיי	SLEEP wake | DND off ; IF days=5,6 { OPEN Spotify }
 אם מתנגנת מוזיקה תעצור אותה	TAP | IF music { MEDIA pause }
 כשאני מגיעה לעבודה תעביר לרטט ותפתח slack	ARRIVE עבודה | RINGER vibrate ; OPEN Slack
@@ -130,7 +130,7 @@
 כאשר אני מתעורר אנא הגבר את הבהירות והפעל מוזיקה	SLEEP wake | BRIGHTNESS 80 ; MEDIA play
 בכל יום שישי בשעה עשר בבוקר אנא השקה את העציצים והזכר לי לקנות חלה.	TIME 10:00 5 | CANNOT השקה את העציצים ; NOTIFY לקנות חלה
 כשאני מגיעה הביתה תדליק את המזגן ותפתח netflix	ARRIVE בית | CANNOT תדליק את המזגן ; OPEN Netflix
-מחר בעשר הזכר לי בבקשה להתקשר לרופא השיניים	TIME 10:00 daily | NOTIFY להתקשר לרופא השיניים
+מחר בעשר הזכר לי בבקשה להתקשר לרופא השיניים	TIME 10:00 3 once | NOTIFY להתקשר לרופא השיניים
 כאשר אני מצמיד את הטלפון לתג NFC, אנא הפעל את הקיצור "לילה טוב".	NFC | RUN לילה טוב
 כאשר אני יוצא מהבית, אם הסוללה מתחת לארבעים אחוז, אנא הצג לי התראה "קח איתך מטען".	LEAVE בית | IF battery<40 { NOTIFY קח איתך מטען }
 בסופי שבוע בתשע בערב נא לכוון את עוצמת הצלצול לחמישים אחוז	TIME 21:00 5,6 | VOLUME ring 50
@@ -206,7 +206,7 @@
 בשמונה בערב אם אני לא בבית שלח למיכל סמס אני מתעכב קצת	TIME 20:00 daily | IF !at=בית { SMS to=מיכל text=אני מתעכב קצת }
 פתחתי טיקטוק בלילה תגיד לי לך לישון כבר	APP open TikTok | IF time=21:00-06:00 { SAY לך לישון כבר }
 בעשר וחצי בלילה אם עדיין מתנגנת מוזיקה תעצור אותה	TIME 22:30 daily | IF music { MEDIA pause }
-מחר ב-10 תזכירי לי לקבוע תור לרופא שיניים	TIME 10:00 daily | NOTIFY לקבוע תור לרופא שיניים
+מחר ב-10 תזכירי לי לקבוע תור לרופא שיניים	TIME 10:00 3 once | NOTIFY לקבוע תור לרופא שיניים
 בימי חול ברבע לשמונה בבוקר נווט לעבודה עם ווייז	TIME 07:45 1,2,3,4,7 | NAVIGATE עבודה waze
 כאשר הטלפון מתחבר למאזדה פתח את ווייז והגבר את עוצמת הקול ל-70 אחוז	BLUETOOTH Mazda on | OPEN Waze ; VOLUME media 70
 בכל פעם שאני מגיע לעבודה העבר את הטלפון למצב רטט	ARRIVE עבודה | RINGER vibrate
@@ -227,8 +227,8 @@
 לאחר שאני מכבה את השעון המעורר אמור לי את התאריך ואת מצב הסוללה	ALARM stopped | SAY <date> ; SAY <battery>
 כאשר נשמע פעמון הדלת הרעד את הטלפון ואמור מישהו בדלת	SOUND Doorbell | VIBRATE ; SAY מישהו בדלת
 אם התינוק בוכה שלח הודעה לנועה: "הקטן התעורר"	SOUND Baby | SMS to=נועה text=הקטן התעורר
-נגן מוזיקה בספוטיפיי בכל פעם שהאוזניות מתחברות	BLUETOOTH Pixel Buds Pro on | OPEN Spotify ; WAIT 3 ; MEDIA play
-עצור את המוזיקה כאשר האוזניות מתנתקות	BLUETOOTH Pixel Buds Pro off | MEDIA pause
+נגן מוזיקה בספוטיפיי בכל פעם שהאוזניות מתחברות	HEADPHONES on | OPEN Spotify ; WAIT 3 ; MEDIA play
+עצור את המוזיקה כאשר האוזניות מתנתקות	HEADPHONES off | MEDIA pause
 הדלק את הפנס למשך שתי דקות	TAP | FLASHLIGHT on ; WAIT 120 ; FLASHLIGHT off
 הפעל טיימר לעשרים וחמש דקות	TAP | TIMER 1500
 בשעה עשרה לשבע בבוקר בכל יום חוץ משבת כבה את המצב השקט	TIME 06:50 1,2,3,4,5,7 | RINGER normal
@@ -255,7 +255,7 @@
 בכל ערב בשבע הדלק את דוד המים	TIME 19:00 daily | CANNOT הדלק את דוד המים
 כשאני מגיע הביתה הפעל את המזגן ופתח את ספוטיפיי	ARRIVE בית | CANNOT הפעל את המזגן ; OPEN Spotify
 הזמן לי מונית	TAP | CANNOT הזמן לי מונית
-כאשר הסוללה נמוכה הפעל את מצב החיסכון בסוללה והנמך את בהירות המסך	BATTERY <20 | CANNOT הפעל את מצב החיסכון בסוללה ; BRIGHTNESS 20
+כאשר הסוללה נמוכה הפעל את מצב החיסכון בסוללה והנמך את בהירות המסך	BATTERY <20 | BATTERY_SAVER on ; BRIGHTNESS 20
 ברגע שמצב חיסכון בסוללה נדלק כבה את הוויי פיי ואת הבלוטות	SAVER on | WIFI off ; BLUETOOTH off
 כאשר אני הולך לישון כבה את הנתונים הסלולריים והפעל נא לא להפריע	SLEEP bed | DATA off ; DND on
 כשאני מתעורר בטל את נא לא להפריע ופתח את היומן	SLEEP wake | DND off ; OPEN יומן
@@ -342,7 +342,7 @@
 כשאני מתחבר לרמקול JBL Flip 5, תשים ווליום על 60 ותפעיל מוזיקה	BLUETOOTH JBL Flip 5 on | VOLUME media 60 ; MEDIA play
 כשאני עושה נודניק לשעון המעורר תגיד קום כבר עצלן	ALARM snoozed | SAY קום כבר עצלן
 תפתח לי פנגו כשהבלוטוס של המאזדה מתנתק	BLUETOOTH Mazda off | OPEN פנגו
-מחר ב 10 תזכיר לי להתקשר לרופא שיניים	TIME 10:00 daily | NOTIFY להתקשר לרופא שיניים
+מחר ב 10 תזכיר לי להתקשר לרופא שיניים	TIME 10:00 3 once | NOTIFY להתקשר לרופא שיניים
 אם שומעים כלב נובח ואני לא בבית תשלח ליוסי הודעה הכלב שוב נובח	SOUND Dog | IF !at=בית { SMS to=יוסי text=הכלב שוב נובח }
 בסופי שבוע ב 10 בבוקר תנגן מוזיקה בספוטיפיי	TIME 10:00 5,6 | OPEN Spotify ; WAIT 3 ; MEDIA play
 כשאני מגיע הביתה תדליק וויי פיי ותכבה בלוטות'	ARRIVE בית | WIFI on ; BLUETOOTH off
@@ -402,7 +402,7 @@
 כשאני מגיע הביתה תדליק את המזגן ותעביר לרטט	ARRIVE בית | CANNOT תדליק את המזגן ; RINGER vibrate
 תתקשר לאמא כשאני יוצא מהעבודה	LEAVE עבודה | CANNOT תתקשר לאמא
 כל יום שלישי ב 8 בערב תזמין לי פיצה	TIME 20:00 2 | CANNOT תזמין לי פיצה
-כשאני מפעיל מצב טיסה תדליק חיסכון בסוללה	AIRPLANE on | CANNOT תדליק חיסכון בסוללה
+כשאני מפעיל מצב טיסה תדליק חיסכון בסוללה	AIRPLANE on | BATTERY_SAVER on
 בסופש ב 11 בבוקר תבטל את השקט	TIME 11:00 5,6 | RINGER normal
 תחכה 20 דקות ואז תעצור את המוזיקה ותנעל את המסך	TAP | WAIT 1200 ; MEDIA pause ; LOCK
 מגיע סמס עם המילה קוד? תעתיק את ההודעה.	MESSAGE text=קוד app=SMS | COPY <message>
@@ -414,3 +414,288 @@
 כשמאיה שולחת לי הודעה, אם מתנגנת מוזיקה תעצור אותה ותקריא את ההודעה	MESSAGE from=מאיה | IF music { MEDIA pause ; SAY <message> }
 כל יום ב-9 בערב תדליק וויי פיי רק אם הסוללה מעל 30 אחוז ואז תרטיט	TIME 21:00 daily | IF battery>30 { WIFI on } ; VIBRATE
 תדליק וויי פיי רק אם אני בבית והשעה אחרי 6 בערב	TAP | IF at=Home { IF time=18:00-23:59 { WIFI on } }
+כל שעה תזכיר לי לשתות מים	EVERY 60 08:00-20:00 daily | NOTIFY לשתות מים
+תזכיר לי לשתות מים כל שעתיים	EVERY 120 08:00-20:00 daily | NOTIFY לשתות מים
+כל חצי שעה בין 9 ל-17 בימי חול תזכיר לי לקום מהכיסא	EVERY 30 09:00-17:00 1,2,3,4,7 | NOTIFY לקום מהכיסא
+פעמיים בשעה תזכיר לי למצמץ	EVERY 30 08:00-20:00 daily | NOTIFY למצמץ
+מדי שעה עגולה תגיד את השעה	EVERY 60 08:00-20:00 daily | SAY <time>
+כל שעה עד 22:00 תגיד את השעה	EVERY 60 08:00-22:00 daily | SAY <time>
+כל שלוש שעות בלילה תכבה את הוויי פיי	EVERY 180 21:00-06:00 daily | WIFI off
+כשמישהו מתקשר אליי תעצור את המוזיקה	CALL rings | MEDIA pause
+כשאמא מתקשרת תגביר את הצלצול למקסימום	CALL rings from=אמא | VOLUME ring 100
+כשדנה מתקשרת אליי תגיד לי מי מתקשר	CALL rings from=דנה | SAY <sender>
+כשהטלפון מצלצל תדליק את הפנס	CALL rings | FLASHLIGHT on
+אם דני מתקשר ואני בעבודה תעביר את הטלפון לשקט	CALL rings from=דני | IF at=עבודה { RINGER silent }
+כשדנה תתקשר תדליק את הפנס	CALL rings from=דנה | FLASHLIGHT on
+תתקשר לאמא כל יום ב-8	TIME 08:00 daily | CANNOT תתקשר לאמא
+כשיש לי שיחה שלא נענתה תזכיר לי לחזור	CALL missed | NOTIFY לחזור
+כשפספסתי שיחה מדנה תשלח לה הודעה "אני אחזור אליך"	CALL missed from=דנה | SMS to=דנה text=אני אחזור אליך
+כשאני לא עונה לטלפון תשלח לדנה הודעה שאני עסוק	CALL missed | SMS to=דנה text=אני עסוק
+כשמספר לא מוכר מתקשר תשתיק את הטלפון	TAP | RINGER silent ; CANNOT כשמספר לא מוכר מתקשר
+כשהשיחה מתחילה תפעיל נא לא להפריע	CALL begins | DND on
+כשאני מנתק את השיחה תכבה את נא לא להפריע	CALL ends | DND off
+אחרי שיחה תפעיל מוזיקה	CALL ends | MEDIA play
+תזכיר לי מי התקשר כשיש שיחה שלא נענתה	CALL missed | NOTIFY <sender>
+בשקיעה תעבור למצב כהה	SUNSET 0 daily | DARK_MODE on
+בזריחה תעבור למצב בהיר	SUNRISE 0 daily | DARK_MODE off
+כשאני מחבר את המטען תכבה את מצב חיסכון בסוללה	CHARGER on | BATTERY_SAVER off
+כשאני פותח את יוטיוב תסובב את המסך	APP open YouTube | ROTATE sideways
+כשאני סוגר את יוטיוב תכבה את הסיבוב האוטומטי	APP close YouTube | ROTATE upright
+כשאני פותח את נטפליקס תעביר את המסך לרוחב	APP open Netflix | ROTATE sideways
+תשאיר את המסך דלוק כשאני פותח את מפות	APP open מפות | TIMEOUT 0
+כשאני פותח את וייז שהמסך לא ייכבה	APP open Waze | TIMEOUT 0
+תכבה את המסך אחרי 30 שניות כשאני יוצא מהבית	LEAVE בית | TIMEOUT 30
+כשאגיע לעבודה תקבע את זמן כיבוי המסך ל-5 דקות	ARRIVE עבודה | TIMEOUT 300
+כשאני מקבל הודעה עם המילה איפה תצלצל חזק	MESSAGE text=איפה | RING
+אם מישהו שולח הודעה עם המילה הצילו תצלצל חזק גם אם אני בשקט	MESSAGE text=הצילו | RING
+כשמנתקים את המטען תפעיל אזעקה	CHARGER off | RING
+כל יום ב-5 תעיר אותי	TIME 05:00 daily | RING
+תעיר אותי ב-6:30 בכל יום חול	TIME 06:30 1,2,3,4,7 | RING
+תעיר אותי מחר ב-7	TAP | ALARM 07:00
+תסתיר התראות מאינסטגרם	NOTIFICATION app=Instagram | HIDE 0
+כשמגיעה התראה מפייסבוק תסתיר אותה	NOTIFICATION app=Facebook | HIDE 0
+תדחה את ההתראות של סלאק לשעה	NOTIFICATION app=Slack | HIDE 60
+כל יום ב-9 תסתיר אותה	TIME 09:00 daily | CANNOT תסתיר אותה
+תזכיר לי בעוד עשר דקות להוציא את הכביסה	TAP | WAIT 600 ; NOTIFY להוציא את הכביסה
+כשאני מחבר אוזניות תפתח ספוטיפיי	HEADPHONES on | OPEN Spotify
+כשאני שם אוזניות תנמיך את הווליום ל30	HEADPHONES on | VOLUME media 30
+כשאני מנתק את האוזניות תעצור את המוזיקה	HEADPHONES off | MEDIA pause
+כשאני מוריד את האוזניות תעצור את המוזיקה	HEADPHONES off | MEDIA pause
+ברגע שהאוזניות שלי מחוברות תתחיל לנגן מוזיקה	HEADPHONES on | MEDIA play
+אם השעה בין 8 ל-10 תפתח וייז	TAP | IF time=08:00-10:00 { OPEN Waze }
+ב-11 בלילה תשתיק את הטלפון עד הבוקר	TIME 23:00 daily back 07:00 | RINGER silent
+בזמן שאני בעבודה תשים את הטלפון על שקט	ARRIVE עבודה back | RINGER silent
+בזמן שאני ישן תפעיל נא לא להפריע	SLEEP bed back | DND on
+בזמן שיחה תשתיק את המוזיקה	CALL begins back | VOLUME media 0
+ביום א ב-8 תזכיר לי לזרוק זבל	TIME 08:00 7 | NOTIFY לזרוק זבל
+ביום א' ב-8 תזכיר לי לזרוק זבל	TIME 08:00 7 | NOTIFY לזרוק זבל
+ביום ב' ב-8 תזכיר לי לזרוק זבל	TIME 08:00 1 | NOTIFY לזרוק זבל
+ביום ו' ב-8 תזכיר לי לזרוק זבל	TIME 08:00 5 | NOTIFY לזרוק זבל
+בימים א' עד ה' ב-7 תעיר אותי	TIME 07:00 1,2,3,4,7 | RING
+בימים א', ג' ו-ה' ב-8 תזכיר לי להתאמן	TIME 08:00 2,4,7 | NOTIFY להתאמן
+בימים א, ג ו-ה ב-8 תזכיר לי להתאמן	TIME 08:00 2,4,7 | NOTIFY להתאמן
+בימים א-ה ב-7 תעיר אותי	TIME 07:00 1,2,3,4,7 | RING
+בסוף השבוע ב-9 תגיד בוקר טוב	TIME 09:00 5,6 | SAY בוקר טוב
+בעוד 3 שעות תזכיר לי לכבות את התנור	TIME 15:00 daily once | NOTIFY לכבות את התנור
+בעוד שעתיים תכבה את הוויי פיי	TIME 14:00 daily once | WIFI off
+בפעם הבאה שאני מגיע הביתה תזכיר לי להוציא את הכביסה	ARRIVE בית once | NOTIFY להוציא את הכביסה
+היום ב-5 תזכיר לי להתקשר לסבתא	TIME 17:00 daily once | NOTIFY להתקשר לסבתא
+כל לילה ב-11 תפעיל מצב כהה עד 7 בבוקר	TIME 23:00 daily back 07:00 | DARK_MODE on
+כל עוד אני בעבודה תשתיק את הטלפון	ARRIVE עבודה back | RINGER silent
+כל שעה תגיד לי מה השעה אבל לא בין 10 בלילה ל-7 בבוקר	EVERY 60 07:00-22:00 daily | SAY <time>
+כל שעה תזכיר לי לשתות אבל לא בלילה	EVERY 60 06:00-21:00 daily | NOTIFY לשתות
+כשאינסטגרם שולח לי הודעה תגביר את הווליום	NOTIFICATION app=Instagram | VOLUME media 80
+כשאינסטגרם שולח לי התראה תסתיר אותה	NOTIFICATION app=Instagram | HIDE 0
+כשאמא לא מתקשרת תזכיר לי להתקשר אליה	TAP | NOTIFY להתקשר אליה ; CANNOT כשאמא לא מתקשרת
+כשאמא שולחת לי הודעה תענה לאמא שאני בדרך	MESSAGE from=אמא | REPLY אני בדרך
+כשאמא שולחת לי הודעה תענה שאני בדרך	MESSAGE from=אמא | REPLY אני בדרך
+כשאני בבית תזכיר לי כל שעה לשתות מים	EVERY 60 08:00-20:00 daily | IF at=בית { NOTIFY לשתות מים }
+כשאני בלי וויי פיי תפעיל נתונים	WIFI any off | DATA on
+כשאני במכונית תפתח וייז	BLUETOOTH Mazda on | OPEN Waze
+כשאני יוצא מהבית תזכיר לי	LEAVE בית | NOTIFY אני יוצא מהבית
+כשאני ישן תפעיל נא לא להפריע	SLEEP bed | DND on
+כשאני לא בבית תכבה את הוויי פיי	LEAVE בית | WIFI off
+כשאני לא מחובר לוויי פיי תפעיל נתונים	WIFI any off | DATA on
+כשאני לא נוהג תכבה בלוטוס	BLUETOOTH Mazda off | BLUETOOTH off
+כשאני לא עונה תשלח הודעה שאני עסוק	CALL missed | SMS to=? text=אני עסוק
+כשאני לא עונה תשלח להם הודעה שאני עסוק	CALL missed | SMS to=? text=אני עסוק
+כשאני מגיע ל-20 אחוז סוללה תפעיל חיסכון בסוללה	BATTERY <20 | BATTERY_SAVER on
+כשאני מגיע לעבודה תשתיק את הטלפון ותחזיר כשאני יוצא	ARRIVE עבודה back | RINGER silent
+כשאני מגיע לעבודה תשתיק את הטלפון עד שאני יוצא	ARRIVE עבודה back | RINGER silent
+כשאני מחבר אוזניות תקריא לי הודעות	MESSAGE | IF headphones { SAY <message> }
+כשאני מפספס שיחה תזכיר לי	CALL missed | NOTIFY אני מפספס שיחה
+כשאני מתחבר לרכב תגביר את הווליום ותחזיר כשאני מתנתק	BLUETOOTH Mazda on back | VOLUME media 80
+כשאני מתחיל לטעון תגיד שלום	CHARGER on | SAY שלום
+כשאני מתחיל לטעון תשאיר את המסך דולק	CHARGER on | TIMEOUT 0
+כשאני מתחיל לטעון תשאיר את המסך דולק עד שאני מנתק	CHARGER on back | TIMEOUT 0
+כשאני מתקשר לדנה תגביר את הווליום	TAP | VOLUME media 80 ; CANNOT כשאני מתקשר לדנה
+כשאני נוהג תענה להודעות שאני נוהג	MESSAGE | IF bt=Mazda { REPLY אני נוהג }
+כשאני נוהג תקריא את ההודעות שלי	MESSAGE | IF bt=Mazda { SAY <message> }
+כשאני נכנס לסינמה סיטי תשתיק את הטלפון עד שאני יוצא	ARRIVE סינמה סיטי back | RINGER silent
+כשאני פותח את נטפליקס תסובב את המסך לרוחב ותחזיר כשאני סוגר	APP open Netflix back | ROTATE sideways
+כשאני קרוב לבית תדליק וויי פיי	ARRIVE בית | WIFI on
+כשאף אחד לא מתקשר תזכיר לי להתקשר לאמא	TAP | NOTIFY להתקשר לאמא ; CANNOT כשאף אחד לא מתקשר
+כשדנה מתקשרת בזמן שאני בעבודה תשלח לה שאני עסוק	CALL rings from=דנה | IF at=עבודה { SMS to=דנה text=אני עסוק }
+כשדנה מתקשרת תזכיר לי	CALL rings from=דנה | NOTIFY דנה מתקשרת
+כשדנה שולחת לי הודעה תענה לה שאני עסוק	MESSAGE from=דנה | REPLY אני עסוק
+כשדנה שולחת לי הודעה תענה להודעה שאני עסוק	MESSAGE from=דנה | REPLY אני עסוק
+כשדנה שולחת לי תקריא אותה	MESSAGE from=דנה | SAY <message>
+כשהאוזניות לא מחוברות תשתיק את המדיה	HEADPHONES off | VOLUME media 0
+כשהאוזניות מחוברות תנמיך את הווליום ל-40 ותחזיר אחר כך	HEADPHONES on back | VOLUME media 40
+כשהאוזניות מתחברות תנגן מוזיקה	HEADPHONES on | MEDIA play
+כשהאוזניות מתחברות תקריא לי את ההודעות	MESSAGE | IF headphones { SAY <message> }
+כשהוויי פיי לא מחובר תפעיל נתונים	WIFI any off | DATA on
+כשהטלפון מתחיל להיטען תשאיר את המסך דולק עד שאני מנתק	CHARGER on back | TIMEOUT 0
+כשהמטען לא מחובר תפעיל חיסכון בסוללה	CHARGER off | BATTERY_SAVER on
+כשהסוללה חלשה תגיד תטען אותי אבל לא בלילה	BATTERY <20 | IF time=06:00-21:00 { SAY תטען אותי }
+כשהסוללה מתחת ל-20 תפעיל חיסכון בסוללה עד שאני מחבר מטען	BATTERY <20 | BATTERY_SAVER on ; CANNOT עד שאני מחבר מטען
+כשהשעון לא מחובר תודיע לי	BLUETOOTH any off | NOTIFY השעון לא מחובר
+כשמתקשרים תגיד לי מי מתקשר	CALL rings | SAY <sender>
+כשנשארו 15 אחוז תפעיל חיסכון בסוללה	BATTERY <15 | BATTERY_SAVER on
+כששום דבר לא מחובר תכבה בלוטוס	TAP | BLUETOOTH off ; CANNOT כששום דבר לא מחובר
+מחר ב-7 תעיר אותי פעם אחת	TIME 07:00 3 once | RING
+רק הפעם ב-9 בערב תכבה את הוויי פיי	TIME 21:00 daily once | WIFI off
+שים את הווליום ב-50 אחוז	TAP | VOLUME media 50
+שעתיים לפני השקיעה תדליק פנס	SUNSET -60 daily | FLASHLIGHT on
+תבטל התראות מאינסטגרם	NOTIFICATION app=Instagram | HIDE 0
+תגביר את הווליום ב-10 אחוז	TAP |  ; CANNOT תגביר את הווליום ב-10 אחוז
+תגיד לי מי מתקשר	CALL rings | SAY <sender>
+תגיד לילה טוב ב-10 ותכבה את הוויי פיי ב-11	TIME 10:00 daily | SAY לילה טוב ; SECOND תכבה את הוויי פיי ב-11
+תדלג על השיר	TAP | MEDIA next
+תדלג על שיר	TAP | MEDIA next
+תזכיר לי ב-15 לחודש ב-9 בבוקר לשלם את החשבון	TIME 09:00 daily | NOTIFY לשלם את החשבון ; CANNOT ב-15 לחודש
+תזכיר לי ב-15 לחודש לשלם את החשבון	TAP | NOTIFY לשלם את החשבון ; CANNOT ב-15 לחודש
+תזכיר לי ב-5 במאי להתקשר לאמא	TAP | NOTIFY להתקשר לאמא ; CANNOT ב-5 במאי
+תזכיר לי ביום שישי ב-10 לשלם את החשבון	TIME 10:00 5 | NOTIFY לשלם את החשבון
+תזכיר לי ביום שישי הקרוב ב-10 לשלם את החשבון	TIME 10:00 5 once | NOTIFY לשלם את החשבון
+תזכיר לי בימי א ו-ד ב-6 לקחת את הילדים	TIME 06:00 3,7 | NOTIFY לקחת את הילדים
+תזכיר לי בשבת הקרובה ב-9 להתקשר לאמא	TIME 09:00 6 once | NOTIFY להתקשר לאמא
+תזכיר לי הערב ב-8 לצפות במשחק	TIME 20:00 daily once | NOTIFY לצפות במשחק
+תזכיר לי כל חודש ב-9 לשלם ארנונה	TIME 09:00 daily | NOTIFY לשלם ארנונה ; CANNOT כל חודש
+תזכיר לי כל חודש לשלם ארנונה	TAP | NOTIFY לשלם ארנונה ; CANNOT כל חודש
+תזכיר לי כל חצי שעה להתמתח אבל לא אחרי 6 בערב	EVERY 30 08:00-18:00 daily | NOTIFY להתמתח
+תזכיר לי כל יומיים להשקות את העציצים	TAP | NOTIFY להשקות את העציצים ; CANNOT כל יומיים
+תזכיר לי כל שעה לשתות אם אני בבית	EVERY 60 08:00-20:00 daily | IF at=בית { NOTIFY לשתות }
+תזכיר לי כל שעה לשתות מים כשאני בבית	EVERY 60 08:00-20:00 daily | IF at=בית { NOTIFY לשתות מים }
+תזכיר לי כשהסוללה חלשה	BATTERY <20 | NOTIFY הסוללה חלשה
+תזכיר לי לקחת כדור ב-8 בבוקר וב-8 בערב	EVERY 720 08:00-20:00 daily | NOTIFY לקחת כדור
+תזכיר לי לקחת כדור כל בוקר וכל ערב	EVERY 660 08:00-19:00 daily | NOTIFY לקחת כדור
+תזכיר לי לקחת כדור כל יום ב-8 וב-20	EVERY 720 08:00-20:00 daily | NOTIFY לקחת כדור
+תזכיר לי לקחת כדור פעמיים ביום	EVERY 720 08:00-20:00 daily | NOTIFY לקחת כדור
+תזכיר לי לקחת תרופה בבוקר ובערב	EVERY 660 08:00-19:00 daily | NOTIFY לקחת תרופה
+תזכיר לי לקנות חלב כשאני עובר ליד הסופר	ARRIVE הסופר | NOTIFY לקנות חלב
+תזכיר לי לשלם שכירות ב-1 לחודש	TAP | NOTIFY לשלם שכירות ; CANNOT ב-1 לחודש
+תזכיר לי לשלם שכירות בראשון לחודש	TAP | NOTIFY לשלם שכירות ; CANNOT בראשון לחודש
+תזכיר לי לשתות כל שעה חוץ מבלילה	EVERY 60 06:00-21:00 daily | NOTIFY לשתות
+תזכיר לי לשתות כל שעה מ-9 עד 18 בימים א-ה	EVERY 60 09:00-18:00 1,2,3,4,7 | NOTIFY לשתות
+תזכיר לי לשתות כל שעה מהבוקר עד הערב	EVERY 60 08:00-20:00 daily | NOTIFY לשתות
+תזכיר לי לשתות שלוש פעמים ביום	EVERY 360 08:00-20:00 daily | NOTIFY לשתות
+תזכיר לי מחר לשלם את החשבון	TIME 08:00 3 once | NOTIFY לשלם את החשבון
+תזכיר לי פעם בשבוע לגבות את הטלפון	TAP | NOTIFY לגבות את הטלפון ; CANNOT פעם בשבוע
+תכבה את הוויי פיי בעוד 10 דקות	TAP | WAIT 600 ; WIFI off
+תכבה את הוויי פיי כשאני לא בבית	LEAVE בית | WIFI off
+תכבה התראות מאינסטגרם	NOTIFICATION app=Instagram | HIDE 0
+תן לשיחות של דנה לצלצל גם בשקט	CALL rings from=דנה | RING
+תסתיר התראות מאינסטגרם אבל לא בלילה	NOTIFICATION app=Instagram | IF time=06:00-21:00 { HIDE 0 }
+תסתיר התראות מאינסטגרם שכתוב בהן לייק	NOTIFICATION app=Instagram text=לייק | HIDE 0
+תסתיר התראות מפייסבוק ואינסטגרם	NOTIFICATION app=Facebook+Instagram | HIDE 0
+תעביר שיר	TAP | MEDIA next
+תעיר אותי ב-7 בימי חול וב-9 בסוף שבוע	TIME 07:00 1,2,3,4,7 | RING  ; CANNOT וב-9 בסוף שבוע
+תעיר אותי בעוד חצי שעה	TIME 12:30 daily once | RING
+תעלה את הבהירות ב-20 אחוז	TAP |  ; CANNOT תעלה את הבהירות ב-20 אחוז
+תעלה את הבהירות ל-20 אחוז	TAP | BRIGHTNESS 20
+תענה אוטומטית להודעות שאני עסוק בין 9 ל-17	MESSAGE | IF time=09:00-17:00 { REPLY אני עסוק }
+תענה לטלפון	TAP |  ; CANNOT תענה לטלפון
+תענה לשיחות	TAP |  ; CANNOT תענה לשיחות
+תפעיל חיסכון בסוללה ב-20 אחוז	BATTERY =20 | BATTERY_SAVER on
+תפעיל חיסכון בסוללה מתחת ל-20 אחוז	BATTERY <20 | BATTERY_SAVER on
+תפעיל נא לא להפריע ב-10 בלילה ותכבה אותו ב-7 בבוקר	TIME 22:00 daily back 07:00 | DND on
+תפעיל נא לא להפריע לחצי שעה	TAP | DND on ; WAIT 1800 ; DND off
+תפעיל נא לא להפריע מ-10 בלילה עד 7 בבוקר	TIME 22:00 daily back 07:00 | DND on
+תפעיל נא לא להפריע עד 7	TAP | DND on ; CANNOT עד 7
+תצלצל בעוד 5 דקות	TAP | WAIT 300 ; RING
+תקליט 5 דקות	TAP | RECORD 60
+תקריא את ההודעות שלי	MESSAGE | SAY <message>
+תקריא לי את ההודעות כשאני נוהג	MESSAGE | IF bt=Mazda { SAY <message> }
+תקריא לי את ההתראות כשהאוזניות מחוברות	NOTIFICATION | IF headphones { SAY <message> }
+תקריא לי הודעות בזמן נהיגה	MESSAGE | IF bt=Mazda { SAY <message> }
+תשלח הודעה בווטסאפ לדנה שאני מאחר	TAP |  ; CANNOT תשלח הודעה בווטסאפ לדנה שאני מאחר
+תשלח הודעה לדנה בווטסאפ שאני מאחר	TAP |  ; CANNOT תשלח הודעה לדנה בווטסאפ שאני מאחר
+תשלח לדנה הודעה בווטסאפ שאני מאחר	TAP |  ; CANNOT תשלח לדנה הודעה בווטסאפ שאני מאחר
+תשתיק את ההתראות מאינסטגרם ומטיקטוק	NOTIFICATION app=Instagram+TikTok | HIDE 0
+תשתיק את הטלפון לשעה	TAP | RINGER silent ; WAIT 3600 ; RINGER normal
+תשתיק את הטלפון לשעתיים	TAP | RINGER silent ; CANNOT לשעתיים
+תשתיק התראות מאינסטגרם	NOTIFICATION app=Instagram | HIDE 0
+תכבה את ה wifi וה bluetooth	TAP | WIFI off ; BLUETOOTH off
+כשה Wi-Fi מתנתק תדליק את ה-bluetooth	WIFI any off | BLUETOOTH on
+תזכיר לי לבדוק את ה-Wi-Fi בסלון	TAP | NOTIFY לבדוק את ה-Wi-Fi בסלון
+כשאני מתחבר לרשת ה Wi-Fi של Office תכבה bluetooth	WIFI Office on | BLUETOOTH off
+תפעיל את ה dark mode	TAP | DARK_MODE on
+תשים את ה volume על 50	TAP | VOLUME media 50
+כשאני מגיע לעבודה שהטלפון יהיה על רטט	ARRIVE עבודה | RINGER vibrate
+כשהאוזניות מתנתקות שהמוזיקה תפסיק	HEADPHONES off | MEDIA pause
+כשאני יוצא מהבית שהפנס יידלק ושהבלוטוס יכבה	LEAVE בית | FLASHLIGHT on ; BLUETOOTH off
+אני רוצה שהמסך ייכבה אחרי 2 דקות	TAP | TIMEOUT 120
+כשאני בבית של דנה שהטלפון יהיה על שקט	ARRIVE בית של דנה | RINGER silent
+תשלח לדנה הודעה שהטלפון יהיה כבוי	TAP | SMS to=דנה text=הטלפון יהיה כבוי
+כל עוד אני בבית של ההורים תשאיר את הטלפון על רטט	ARRIVE בית של ההורים back | RINGER vibrate
+ב-10 בלילה תשאיר את הטלפון על שקט עד 7 בבוקר	TIME 22:00 daily back 07:00 | RINGER silent
+כשאני יוצא מהבית תשאיר וויי פיי דלוק	LEAVE בית | WIFI on
+תזכיר לי להשאיר את הטלפון על שקט	TAP | NOTIFY להשאיר את הטלפון על שקט
+אם אני בבית קפה תשאיר את הטלפון על שקט	ARRIVE בית קפה | RINGER silent
+אם אני על הסלולר תכבה את הבלוטוס	TAP | IF mobiledata { BLUETOOTH off }
+אם אני לא על נתונים סלולריים תפתח נטפליקס	TAP | IF wifi { OPEN Netflix }
+כשאני פותח יוטיוב ואני על הדאטה תגיד זהירות	APP open YouTube | IF mobiledata { SAY זהירות }
+תנווט בוויז הביתה	TAP | NAVIGATE Home waze
+תנווט ב-Waze לחיפה	TAP | NAVIGATE חיפה waze
+תנווט לדרך השלום 5 בוויז	TAP | NAVIGATE דרך השלום 5 waze
+תנווט עם אמא לתל אביב	TAP | CANNOT תנווט עם אמא לתל אביב
+תעביר את המסך לסיבוב אוטומטי	TAP | ROTATE with_phone
+תפתח את נעילת הסיבוב	TAP | ROTATE with_phone
+כשמגיעה התראה מאינסטגרם תזכיר לי אותה עוד שעה	NOTIFICATION app=Instagram | HIDE 60
+כשקופצת התראה מסלאק תסתיר אותה ותקפיץ אותה שוב בעוד 20 דקות	NOTIFICATION app=Slack | HIDE 20
+כשמגיעה התראה מוולט תזכיר לי עוד שעה לשלם	NOTIFICATION app=Wolt | WAIT 3600 ; NOTIFY לשלם
+כשדנה שולחת לי וואטסאפ עם הטקסט איפה המכשיר תרטיט	MESSAGE from=דנה text=איפה המכשיר app=WhatsApp | VIBRATE
+כשדנה מתקשרת הטלפון יצלצל חזק	CALL rings from=דנה | RING
+כשדנה שולחת לי הודעה "אני בבית" תפתח את וויז	MESSAGE from=דנה text=אני בבית | OPEN Waze
+כשמגיעה התראה מוולט "השליח בדרך" תצלצל	NOTIFICATION app=Wolt text=השליח בדרך | RING
+כשאני מחבר מטען תדליק נא לא להפריע וכשאני מנתק תחזיר למצב הקודם	CHARGER on back | DND on
+כשהאוזניות מתחברות תשים ווליום 30 וכשהן מתנתקות תחזיר למה שהיה	HEADPHONES on back | VOLUME media 30
+כשאני מחבר אוזניות תעביר לשקט וכשאני מנתק את המטען תחזיר למצב הקודם	HEADPHONES on | RINGER silent ; SECOND כשאני מנתק את המטען תחזיר למצב הקודם
+כשאני מגיע הביתה תדליק וויי פיי וכשאני יוצא תכבה אותו	ARRIVE בית back | WIFI on
+אם אני בעבודה תכבה וויי פיי ובלוטוס אחרת תדליק אותם	TAP | IF at=עבודה { WIFI off ; BLUETOOTH off } ELSE { WIFI on ; BLUETOOTH on }
+אם אני בבית תפתח ספוטיפיי אחרת תדליק אותו	TAP | IF at=בית { OPEN Spotify } ; CANNOT תדליק אותו
+אם נא לא להפריע דולק תכבה אותו אחרת תדליק אותו	TAP | IF dnd { DND off } ELSE { DND on }
+אם חיסכון בסוללה דולק תכבה אותו	TAP | IF saver { BATTERY_SAVER off }
+תזכיר לי להתמתח ב-10, ב-12 וב-2	TIME 10:00 daily | NOTIFY להתמתח ; CANNOT ב-12 וב-2
+תשלח לדנה שאני פנוי ב-8, ב-9 וב-10	TAP | SMS to=דנה text=אני פנוי ב-8, ב-9 וב-10
+כשוולט שולח לי הודעה תרטיט	NOTIFICATION app=Wolt | VIBRATE
+אפשר בבקשה להעביר לרטט כשאני מגיע לעבודה ולהחזיר לצלצול כשאני יוצא	ARRIVE עבודה back | RINGER vibrate
+בשקיעה תעביר למצב כהה ובזריחה תחזיר למצב בהיר	SUNSET 0 daily back 07:00 | DARK_MODE on
+אם אני מחובר לוויי פיי של הבית אז תכבה נתונים סלולריים ואם לא תדליק אותם	TAP | DATA off ; CANNOT אם אני מחובר לוויי פיי של הבית
+תכבה את המסך אחרי שתי דקות	TAP | TIMEOUT 120
+תזכיר לי שהמסך יכבה אחרי שתי דקות	TAP | NOTIFY המסך יכבה אחרי שתי דקות
+כשאני סורק את התג ליד המיטה תפעיל מצב שינה ותשים שעון מעורר לשש וחצי	NFC | ALARM 06:30 ; CANNOT תפעיל מצב שינה
+תעתיק ללוח את הטקסט שלום רב	TAP | COPY שלום רב
+תעתיק ללוח את המספר 0501234567	TAP | COPY 0501234567
+תשלח לדנה בוואטסאפ כשאני מגיע הביתה הגעתי תודה על הערב	ARRIVE בית | CANNOT תשלח לדנה בוואטסאפ הגעתי תודה על הערב
+תזכיר לי לדבר עם דנה על הערב	TAP | NOTIFY לדבר עם דנה על הערב
+תודיע לי אם בנק הפועלים שולח לי התראה	TAP | CANNOT תודיע לי אם בנק הפועלים שולח לי התראה
+תודיע לי אם דנה מתקשרת	CALL rings from=דנה | NOTIFY דנה מתקשרת
+תגיד לי אם הדוד דולק	TAP | CANNOT תגיד לי אם הדוד דולק
+שהמוזיקה תיפסק כשאני מוריד את האוזניות ושתמשיך כשאני מחבר אותן שוב	HEADPHONES off | MEDIA pause ; CANNOT תמשיך כשאני מחבר אותן שוב
+כשאני מחבר את האוזניות תגביר ל-50	HEADPHONES on | CANNOT תגביר ל-50
+כשאני יוצא מהעבודה תשלח לאמא הודעה שאני אגיע אחרי שמונה	LEAVE עבודה | SMS to=אמא text=אני אגיע אחרי שמונה
+כשדנה מתקשרת תענה לה בהודעה אני בפגישה אחזור אלייך אחרי שש	CALL rings from=דנה | REPLY אני בפגישה אחזור אלייך אחרי שש
+כשאבא מתקשר תשלח לו הודעה שאני אחזור אליו בערב	CALL rings from=אבא | SMS to=אבא text=אני אחזור אליו בערב
+כשאני מגיע לעבודה תגיד לי בוקר טוב יש לך פגישה אחרי עשר	ARRIVE עבודה | SAY בוקר טוב יש לך פגישה אחרי עשר
+כשאמא מתקשרת תענה לה אני בעבודה רק בין שמונה לחמש	CALL rings from=אמא | IF time=08:00-17:00 { REPLY אני בעבודה }
+תשלח לאמא הודעה שאני בדרך כשאני יוצא מהעבודה אחרי שש	LEAVE עבודה 06:00-23:59 | SMS to=אמא text=אני בדרך
+אם אני מחוץ לבית תכבה וויי פיי	TAP | IF !at=בית { WIFI off }
+אם לא עניתי לדנה תשלח לה הודעה אחזור אליך עוד מעט	CALL missed from=דנה | SMS to=דנה text=אחזור אליך עוד מעט
+כשיוסי שולח לי וואטסאפ תענה לו אני נוהג אדבר איתך אחר כך	MESSAGE from=יוסי app=WhatsApp | REPLY אני נוהג אדבר איתך אחר כך
+כל שעתיים בין שמונה לשמונה תרטיט ותגיד קום תזוז קצת	EVERY 120 08:00-20:00 daily | VIBRATE ; SAY קום תזוז קצת
+תכבה בלוטוס כל לילה בחצות אבל לא בסופי שבוע	TIME 00:00 1,2,3,4,7 | BLUETOOTH off
+תזכיר לי לשאול את יוסי אם הטלפון שלו עובד ומתי הוא יוצא מהבית	TAP | NOTIFY לשאול את יוסי אם הטלפון שלו עובד ומתי הוא יוצא מהבית
+כשאנדרואיד אוטו מתחבר תפתח את וויז ותנווט לעבודה	ANDROIDAUTO on | OPEN Waze ; NAVIGATE Work
+בזמן נסיעה תקריא לי הודעות	MESSAGE | IF bt=Mazda { SAY <message> }
+תפתח את השער של החניה כשאני מתקרב הביתה	TAP | OPEN ; CANNOT כשאני מתקרב הביתה
+כשאני מגיע הביתה תדליק וויי פיי וכשאני יוצא תפתח וויז	ARRIVE בית | WIFI on ; SECOND כשאני יוצא תפתח וויז
+כשאני מגיע הביתה תדליק וויי פיי וכשאני יוצא מהבית תפתח וויז	ARRIVE בית | WIFI on ; SECOND כשאני יוצא מהבית תפתח וויז
+בתשע תדליק וויי פיי ובעשר תדליק בלוטות	TIME 09:00 daily | WIFI on ; SECOND בעשר תדליק בלוטות
+בשמונה בבוקר תפתח ספוטיפיי ובשש בערב תפתח וויז	TIME 08:00 daily | OPEN Spotify ; SECOND בשש בערב תפתח וויז
+כשאני מחבר מטען תפתח ספוטיפיי וכשאני מנתק תפתח וויז	CHARGER on | OPEN Spotify ; SECOND כשאני מנתק תפתח וויז
+כשאני מגיע לעבודה תעביר לשקט וכשאני יוצא תחזיר	ARRIVE עבודה back | RINGER silent
+בעשר בלילה תפעיל נא לא להפריע ובשבע בבוקר תכבה	TIME 22:00 daily back 07:00 | DND on
+בעשר בלילה תפעיל נא לא להפריע ובשבע בבוקר תגיד בוקר טוב	TIME 22:00 daily | DND on ; SECOND בשבע בבוקר תגיד בוקר טוב
+כשאני מחבר אוזניות תנגן מוזיקה וכשאני מנתק אותן תעצור	HEADPHONES on | MEDIA play ; SECOND כשאני מנתק אותן תעצור
+כשאני מגיע הביתה תדליק וויי פיי וכשאני יוצא תכבה	ARRIVE בית back | WIFI on
+כשאני מחבר מטען תפעיל נא לא להפריע וכשאני מנתק תכבה	CHARGER on back | DND on
+בכל בוקר בשבע תגיד בוקר טוב ובכל ערב בעשר תגיד לילה טוב	TIME 07:00 daily | SAY בוקר טוב ; SECOND בכל ערב בעשר תגיד לילה טוב
+כשאמא מתקשרת תגביר את הווליום וכשדנה מתקשרת תרטיט	CALL rings from=אמא | VOLUME media 80 ; SECOND כשדנה מתקשרת תרטיט
+כשאני מגיע הביתה תפתח ספוטיפיי ובשמונה תזכיר לי להתקשר לאמא	ARRIVE בית | OPEN Spotify ; SECOND בשמונה תזכיר לי להתקשר לאמא
+בשקיעה תפעיל מצב כהה ובזריחה תכבה אותו	SUNSET 0 daily back 07:00 | DARK_MODE on
+תדליק פנס ואחרי חמש דקות תכבה	TAP | FLASHLIGHT on ; WAIT 300 ; FLASHLIGHT off
+כשהסוללה מתחת ל-20 תפעיל חיסכון בסוללה וכשהיא מעל 80 תגיד לי לנתק	BATTERY <20 | BATTERY_SAVER on ; SECOND כשהיא מעל 80 תגיד לי לנתק
+בשקיעה תפעיל נא לא להפריע לשעתיים	SUNSET 0 daily | DND on ; CANNOT לשעתיים
+תפעיל נא לא להפריע כל עוד אני לא בשיחה	TAP | IF !call { DND on }

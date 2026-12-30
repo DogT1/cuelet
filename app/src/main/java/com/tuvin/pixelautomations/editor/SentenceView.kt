@@ -55,14 +55,17 @@ fun clusters(sentence: Sentence): List<List<Piece>> {
         if (open.isNotEmpty()) done += open
         open = mutableListOf()
     }
+    // A quote on one side only belongs to the words there, such as “Do Not Disturb” in Hebrew.
+    fun quoted(i: Int) = sentence.getOrNull(i)?.slot != null &&
+        sentence.getOrNull(i - 1)?.text?.contains(quoteBefore) == true && sentence.getOrNull(i + 1)?.text?.contains(quoteAfter) == true
     sentence.forEachIndexed { i, piece ->
         if (piece.slot != null) {
             open += piece
             return@forEachIndexed
         }
         var words = piece.text
-        if (sentence.getOrNull(i + 1)?.slot != null) words = words.replace(quoteBefore, "")
-        if (sentence.getOrNull(i - 1)?.slot != null) words = words.replace(quoteAfter, "")
+        if (quoted(i + 1)) words = words.replace(quoteBefore, "")
+        if (quoted(i - 1)) words = words.replace(quoteAfter, "")
         words.split(space).forEachIndexed { n, word ->
             if (n > 0) close()
             if (word.isNotEmpty()) open += Piece(word)

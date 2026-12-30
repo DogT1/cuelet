@@ -60,6 +60,14 @@ sealed interface Trigger {
         val days: Set<Int> = emptySet(),
     ) : Trigger
 
+    /**
+     * Again and again, [minutes] apart: within [window], counted from its start, or all day, counted from midnight. [days] as for
+     * [TimeOfDay]. A window that goes past midnight belongs to the day it begins on.
+     */
+    @Serializable
+    @SerialName("every")
+    data class Every(val minutes: Int = 60, val window: TimeWindow? = TimeWindow(8 * 60, 20 * 60), val days: Set<Int> = emptySet()) : Trigger
+
     /** iOS "Charger": Is Connected / Is Disconnected. */
     @Serializable
     @SerialName("charger")
@@ -84,6 +92,11 @@ sealed interface Trigger {
     @Serializable
     @SerialName("bluetooth")
     data class Bluetooth(val devices: List<BtDevice> = emptyList(), val connected: Boolean = true) : Trigger
+
+    /** Any headphones, with a cable or over Bluetooth. Unlike [Bluetooth] it comes when they can be heard. */
+    @Serializable
+    @SerialName("headphones")
+    data class Headphones(val connected: Boolean = true) : Trigger
 
     /** iOS "Wi-Fi": chosen network(s) (empty = any) Joins / Leaves. */
     @Serializable
@@ -114,6 +127,11 @@ sealed interface Trigger {
         val contains: String = "",
         val apps: List<String> = listOf(Apps.MESSAGES, Apps.WHATSAPP),
     ) : Trigger
+
+    /** A phone call, also one in WhatsApp and the like. [callers] (empty = anyone) only count for those that ring or were missed. */
+    @Serializable
+    @SerialName("call")
+    data class Call(val event: CallEvent = CallEvent.RINGS, val callers: List<String> = emptyList()) : Trigger
 
     /** iOS "Alarm": a Clock alarm Goes Off / Is Snoozed / Is Stopped. */
     @Serializable
@@ -208,6 +226,10 @@ fun workoutName(type: String): String = when (type) {
 @Serializable
 enum class AlarmEvent { GOES_OFF, SNOOZED, STOPPED }
 
+/** [named]: its notification says who calls. A call that begins may also be one's own, and Android only tells that there is one. */
+@Serializable
+enum class CallEvent(val named: Boolean) { RINGS(true), MISSED(true), BEGINS(false), ENDS(false) }
+
 /** iOS also has "Wind Down Begins"; Android exposes no wind-down signal, so it is not offered. */
 @Serializable
 enum class SleepPhase { BEDTIME, WAKING_UP }
@@ -224,6 +246,11 @@ object Apps {
     const val SAMSUNG_CLOCK = "com.sec.android.app.clockpackage"
     const val WELLBEING = "com.google.android.apps.wellbeing"
     const val SAMSUNG_WELLBEING = "com.samsung.android.forest"
+    /** Shows calls that ring or go on, on a Galaxy. */
+    const val SAMSUNG_CALLS = "com.samsung.android.incallui"
+
+    /** Samsung's phone app, Android's own and Android itself put a missed caller below the words “Missed call”. Google's has it the other way round. */
+    val callerBelow = setOf("com.samsung.android.dialer", "com.android.dialer", "com.android.server.telecom")
     const val WALLET = "com.google.android.apps.walletnfcrel"
     const val SOUND_NOTIFICATIONS = "com.google.audio.hearing.visualization.accessibility.scribe"
 
@@ -271,6 +298,11 @@ data class TimeWindow(val fromMinute: Int, val toMinute: Int) {
         else minuteOfDay >= fromMinute || minuteOfDay <= toMinute
 
     fun label() = t("%s–%s", Clock.text(fromMinute), Clock.text(toMinute))
+
+    companion object {
+        /** At any time. Nobody can pick a day this long, so a sentence can leave it out. */
+        val ALWAYS = TimeWindow(0, 24 * 60)
+    }
 }
 
 /** iOS sunrise/sunset offsets: at the event, 15/30/45 minutes or 1 hour before or after. */
@@ -336,6 +368,16 @@ sealed interface Action {
     @SerialName("brightness")
     data class Brightness(val percent: Int = 50) : Action
 
+    /** Whether the picture turns with the phone, or how it stays. */
+    @Serializable
+    @SerialName("rotate_screen")
+    data class RotateScreen(val way: Turn = Turn.WITH_PHONE) : Action
+
+    /** After how long without a touch the screen turns off. 0: it stays on. */
+    @Serializable
+    @SerialName("screen_timeout")
+    data class ScreenTimeout(val seconds: Int = 120) : Action
+
     @Serializable
     @SerialName("speak")
     data class Speak(val text: String) : Action
@@ -361,7 +403,7 @@ sealed interface Action {
     @SerialName("run_automation")
     data class RunAutomation(val automationId: Long, val name: String) : Action
 
-    /** Needs Shizuku: switch Wi-Fi, Bluetooth, mobile data or Airplane Mode. */
+    /** Needs Shizuku: switch Wi-Fi, Bluetooth, mobile data, Airplane Mode or Battery Saver. Whether Dark Mode needs it too is up to the phone's maker. */
     @Serializable
     @SerialName("set_radio")
     data class SetRadio(val radio: Radio, val mode: Toggle = Toggle.ON) : Action
@@ -408,6 +450,16 @@ sealed interface Action {
     @Serializable
     @SerialName("reply")
     data class Reply(val text: String = "", val groups: Boolean = false) : Action
+
+    /** The alarm sound at full volume until someone taps Stop, also on a phone that is on silent. */
+    @Serializable
+    @SerialName("ring")
+    data class Ring(val text: String = "") : Action
+
+    /** Take away the notification that started the run, for good or for some [minutes]. */
+    @Serializable
+    @SerialName("hide_notification")
+    data class HideNotification(val minutes: Int = 0) : Action
 
     /** iOS "Lock Screen": lock the phone now (uses the accessibility service). */
     @Serializable
@@ -581,7 +633,10 @@ enum class Toggle { ON, OFF, TOGGLE }
 enum class MediaCommand { PLAY_PAUSE, PLAY, PAUSE, NEXT, PREVIOUS }
 
 @Serializable
-enum class Radio { WIFI, BLUETOOTH, MOBILE_DATA, AIRPLANE }
+enum class Radio { WIFI, BLUETOOTH, MOBILE_DATA, AIRPLANE, DARK_MODE, BATTERY_SAVER }
+
+@Serializable
+enum class Turn { WITH_PHONE, UPRIGHT, SIDEWAYS }
 
 @Serializable
 enum class RunMode { AFTER_CONFIRMATION, IMMEDIATELY }
@@ -607,16 +662,58 @@ data class Automation(
     /** The colour and the symbol picked for its card, by name. Null: those of its trigger. */
     val color: String? = null,
     val symbol: String? = null,
+    /** After its trigger has made it run, it turns itself off. */
+    val once: Boolean = false,
+    /** Null: what its steps changed stays that way. */
+    val putBack: PutBack? = null,
 ) {
-    val title: String get() = name.ifBlank { titleFor(trigger, actions) }
+    val title: String get() = name.ifBlank { titleFor(trigger, actions, once) }
+
+    /** What ends its reason, if what its steps changed goes back then. */
+    val end: Trigger? get() = putBack?.let { trigger.end(it.minute) }
 
     /** Whether the phone has to watch for something on its behalf. */
     val waits: Boolean get() = enabled && trigger != Trigger.Manual
 }
 
+/** What the steps changed goes back to how it was when the reason is over. [until]: for a time of day, the minute when that is; null is 07:00. */
+@Serializable
+data class PutBack(val until: Int? = null) {
+    val minute: Int get() = (until ?: (7 * 60)).coerceIn(0, 24 * 60 - 1)
+}
+
+/**
+ * What ends this reason: mostly the same thing the other way round. Null if it is over as soon as it is there, like a message.
+ * [until]: the minute when a time of day is over.
+ */
+fun Trigger.end(until: Int = PutBack().minute): Trigger? = when (this) {
+    is Trigger.TimeOfDay -> Trigger.TimeOfDay(until / 60, until % 60)
+    is Trigger.Arrive -> Trigger.Leave(place)
+    is Trigger.Leave -> Trigger.Arrive(place)
+    is Trigger.Charger -> copy(connected = !connected)
+    is Trigger.BatteryLevel -> when (condition) {
+        LevelCondition.EQUALS -> null
+        LevelCondition.RISES_ABOVE -> copy(condition = LevelCondition.FALLS_BELOW)
+        LevelCondition.FALLS_BELOW -> copy(condition = LevelCondition.RISES_ABOVE)
+    }
+    is Trigger.LowPowerMode -> copy(on = !on)
+    is Trigger.AirplaneMode -> copy(on = !on)
+    is Trigger.Bluetooth -> copy(connected = !connected)
+    is Trigger.WiFi -> copy(joins = !joins)
+    is Trigger.AndroidAuto -> copy(connects = !connects)
+    is Trigger.Headphones -> copy(connected = !connected)
+    is Trigger.Call -> if (event == CallEvent.BEGINS) Trigger.Call(CallEvent.ENDS) else null
+    is Trigger.Alarm -> if (event == AlarmEvent.GOES_OFF) copy(event = AlarmEvent.STOPPED) else null
+    is Trigger.Sleep -> if (phase == SleepPhase.BEDTIME) Trigger.Sleep(SleepPhase.WAKING_UP, TimeWindow.ALWAYS) else null // whoever sleeps in wakes up later
+    is Trigger.Focus -> copy(on = !on)
+    is Trigger.App -> if (opened && !closed) copy(opened = false, closed = true) else null
+    is Trigger.Workout -> copy(starts = !starts)
+    else -> null
+}
+
 /** What an automation without a name is called: by when it runs, or by what it does. */
-fun titleFor(trigger: Trigger?, actions: List<Action>): String =
-    trigger?.takeIf { it != Trigger.Manual }?.label() ?: actions.firstOrNull()?.label() ?: t("New Shortcut")
+fun titleFor(trigger: Trigger?, actions: List<Action>, once: Boolean = false): String =
+    trigger?.takeIf { it != Trigger.Manual }?.label(once) ?: actions.firstOrNull()?.label() ?: t("New Shortcut")
 
 object AutomationJson {
     internal val json = Json {
@@ -642,8 +739,9 @@ object AutomationJson {
 
 private val dayNames = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
-fun daysLabel(days: Set<Int>): String = when {
-    days.isEmpty() || days.size == 7 -> t("daily")
+/** [once]: it only runs the next time. */
+fun daysLabel(days: Set<Int>, once: Boolean = false): String = when {
+    days.isEmpty() || days.size == 7 -> t(if (once) "once" else "daily")
     days == setOf(1, 2, 3, 4, 5) -> t("weekdays")
     days == setOf(6, 7) -> t("weekends")
     // Israeli work week, Sunday to Thursday.
@@ -666,11 +764,22 @@ fun duration(seconds: Int): String = when {
     else -> t("%d min %d s", seconds / 60, seconds % 60)
 }
 
-/** What starts the automation, e.g. “At 07:30, daily”, cut into words and values. Whole sentences, so Hebrew reads naturally. */
-fun Trigger.sentence(): Sentence = when (this) {
+/** 120 minutes as “2 hours”, for which Hebrew has a word of its own. */
+fun hours(minutes: Int): String = when {
+    minutes % 60 != 0 -> t("%d min", minutes)
+    minutes == 60 -> t("1 hour")
+    minutes == 120 -> t("2 hours")
+    else -> t("%d hours", minutes / 60)
+}
+
+/**
+ * What starts the automation, e.g. “At 07:30, daily”, cut into words and values. Whole sentences, so Hebrew reads naturally. [once]: it only
+ * runs once, and “daily” would be wrong.
+ */
+fun Trigger.sentence(once: Boolean = false): Sentence = when (this) {
     is Trigger.Manual -> say("When I tap it")
     is Trigger.TimeOfDay -> {
-        val every = Piece(daysLabel(days), Slot.DAYS)
+        val every = Piece(daysLabel(days, once), Slot.DAYS)
         val rise = solar == SolarEvent.SUNRISE
         when {
             solar == null -> say("At %02d:%02d, %s", Piece(Clock.text(hour, minute), Slot.TIME), every)
@@ -679,6 +788,7 @@ fun Trigger.sentence(): Sentence = when (this) {
                 Piece(", ") + every
         }
     }
+    is Trigger.Every -> say("Every %s", Piece(if (minutes == 60) t("hour") else hours(minutes), Slot.LENGTH)) + within(window) + Piece(", ") + Piece(daysLabel(days, once), Slot.DAYS)
     is Trigger.Arrive -> say("When I arrive at %s", place.piece()) + within(window)
     is Trigger.Leave -> say("When I leave %s", place.piece()) + within(window)
     is Trigger.BeforeCommute -> {
@@ -698,6 +808,7 @@ fun Trigger.sentence(): Sentence = when (this) {
         val who = if (devices.isEmpty()) t("any Bluetooth device") else devices.joinToString { it.name }
         vary(Slot.EVENT, if (connected) 0 else 1, listOf("When %s connects", "When %s disconnects"), Piece(who, Slot.DEVICE))
     }
+    is Trigger.Headphones -> vary(Slot.EVENT, if (connected) 0 else 1, listOf("When headphones connect", "When headphones disconnect"))
     is Trigger.WiFi -> {
         val which = if (networks.isEmpty()) t("any Wi-Fi") else networks.joinToString()
         vary(Slot.EVENT, if (joins) 0 else 1, listOf("When phone joins %s", "When phone leaves %s"), Piece(which, Slot.NETWORK))
@@ -705,6 +816,8 @@ fun Trigger.sentence(): Sentence = when (this) {
     is Trigger.AndroidAuto -> vary(Slot.EVENT, if (connects) 0 else 1, listOf("When Android Auto connects", "When Android Auto disconnects"))
     is Trigger.Email -> say("When I get an email") + from(senders) + holding(" subject has “%s”", subjectContains)
     is Trigger.Message -> say("When I get a message") + from(senders) + holding(" containing “%s”", contains)
+    is Trigger.Call ->
+        vary(Slot.EVENT, event.ordinal, listOf("When a call comes in", "When I miss a call", "When a call begins", "When a call ends")) + from(callers.takeIf { event.named }.orEmpty())
     is Trigger.Alarm ->
         vary(Slot.EVENT, event.ordinal, listOf("When an alarm goes off", "When an alarm is snoozed", "When an alarm is stopped"))
     is Trigger.Sleep -> vary(Slot.EVENT, phase.ordinal, listOf("When Bedtime begins", "When waking up")) + within(hours)
@@ -733,10 +846,10 @@ fun Trigger.sentence(): Sentence = when (this) {
 }
 
 /** iOS-style summary, e.g. "At 07:30, daily" or "When charger is connected". */
-fun Trigger.label(): String = sentence().text()
+fun Trigger.label(once: Boolean = false): String = sentence(once).text()
 
 private fun within(window: TimeWindow?): Sentence =
-    if (window == null) emptyList() else listOf(Piece(", "), Piece(window.label(), Slot.HOURS))
+    if (window == null || window == TimeWindow.ALWAYS) emptyList() else listOf(Piece(", "), Piece(window.label(), Slot.HOURS))
 
 private fun from(senders: List<String>): Sentence =
     if (senders.isEmpty()) emptyList() else say(" from %s", Piece(senders.joinToString(), Slot.SENDER))
@@ -764,6 +877,9 @@ fun Action.sentence(): Sentence = when (this) {
     is Action.SetDnd -> vary(Slot.MODE, if (on) 0 else 1, listOf("Turn Do Not Disturb on", "Turn Do Not Disturb off"))
     is Action.Flashlight -> say("Flashlight %s", Piece(t(mode.name.lowercase()), Slot.MODE))
     is Action.Brightness -> say("Set brightness to %d%%", Piece("$percent", Slot.LEVEL))
+    is Action.RotateScreen -> vary(Slot.MODE, way.ordinal, listOf("Let the screen turn with the phone", "Keep the screen upright", "Keep the screen sideways"))
+    is Action.ScreenTimeout ->
+        if (seconds == 0) listOf(Piece(t("Keep the screen on"), Slot.LENGTH)) else say("Turn the screen off after %s", Piece(duration(seconds), Slot.LENGTH))
     is Action.Speak -> say("Speak “%s”", value(Slot.TEXT, short(text.shown())))
     is Action.CopyToClipboard -> say("Copy “%s”", value(Slot.TEXT, short(text.shown()), blank = text.isEmpty()))
     is Action.Wait -> say("Wait %s", Piece(duration(seconds), Slot.LENGTH))
@@ -784,6 +900,9 @@ fun Action.sentence(): Sentence = when (this) {
     is Action.RecordAudio -> say("Record %s of audio", Piece(duration(seconds), Slot.LENGTH))
     is Action.SendSms -> say("Text %s", value(Slot.PHONE, to))
     is Action.Reply -> say("Reply “%s”", value(Slot.TEXT, short(text.shown())))
+    is Action.Ring -> say("Ring until I stop it")
+    is Action.HideNotification ->
+        if (minutes == 0) listOf(Piece(t("Hide the notification"), Slot.LENGTH)) else say("Hide the notification for %s", Piece(hours(minutes), Slot.LENGTH))
     is Action.LockScreen -> say("Lock the screen")
     is Action.TakeScreenshot -> say("Take a screenshot")
     is Action.SetAlarm -> say("Set alarm for %02d:%02d", Piece(Clock.text(hour, minute), Slot.TIME))
@@ -809,5 +928,7 @@ val Radio.label: String get() = t(
         Radio.BLUETOOTH -> "Bluetooth"
         Radio.MOBILE_DATA -> "Mobile data"
         Radio.AIRPLANE -> "Airplane Mode"
+        Radio.DARK_MODE -> "Dark Mode"
+        Radio.BATTERY_SAVER -> "Battery Saver"
     },
 )

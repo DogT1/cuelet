@@ -126,6 +126,7 @@ class TutorialTest : Touches() {
             assertTrue(words().count { it.first == lastHint } < 2, "not on the page that goes away too")
             model.screens.isEmpty() && find(lastHint) != null
         }
+        until("its card") { find("My First Shortcut") != null }
         pass(800)
         touch(onScreen("My First Shortcut"))
         until("it ran again") { find(lastHint) == null }

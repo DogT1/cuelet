@@ -1,11 +1,14 @@
 package com.tuvin.pixelautomations.triggers
 
+import com.tuvin.pixelautomations.model.Action
 import com.tuvin.pixelautomations.model.AlarmEvent
 import com.tuvin.pixelautomations.model.Apps
 import com.tuvin.pixelautomations.model.Automation
+import com.tuvin.pixelautomations.model.CallEvent
 import com.tuvin.pixelautomations.model.Detail
 import com.tuvin.pixelautomations.model.SleepPhase
 import com.tuvin.pixelautomations.model.Trigger
+import com.tuvin.pixelautomations.model.flatten
 
 /**
  * The parts of a notification the triggers look at. Built by the listener and kept only in memory: its text is matched
@@ -24,6 +27,8 @@ data class NotifInfo(
     val lines: String = "",
     /** Sender of the newest message, for chat apps using MessagingStyle. */
     val sender: String? = null,
+    /** Who calls, if its app says it apart from the title. */
+    val caller: String? = null,
     /** How many people wrote the messages in it, without oneself. */
     val writers: Int = 0,
     /** The newest message is one's own: a chat app shows the answer there, too. */
@@ -52,9 +57,14 @@ data class NotifInfo(
         Detail.SENDER to (sender ?: title), Detail.MESSAGE to words, Detail.TITLE to title, Detail.TEXT to words, Detail.APP to app,
     )
     fun asEmail(app: String) = mapOf(Detail.SENDER to title, Detail.SUBJECT to text.substringBefore('\n'), Detail.APP to app)
+    fun asCall(app: String, missed: Boolean) =
+        mapOf(Detail.CALLER to (caller ?: sender ?: if (missed && pkg in Apps.callerBelow) text else title).plain(), Detail.APP to app)
     fun asNotice() = mapOf(Detail.NOTICE to listOf(title, bigText.ifBlank { text }).filter { it.isNotBlank() }.joinToString(": "))
 
     companion object {
+        /** The channels of missed calls in the phone apps of Google and of Android, and in Android itself. */
+        val MISSED_CALLS = setOf("phone_missed_call", "TelecomMissedCalls")
+
         /** Tells a message in a chat from all others, without keeping it. */
         fun hashOf(key: String, text: String, sentAt: Long, sender: String?) = listOf(key, text, sentAt, sender).hashCode()
     }
@@ -135,6 +145,23 @@ object NotificationMatch {
         if (n.lasting || n.groupSummary || n.own) return false
         if (if (t.any) t.contains.isBlank() else t.apps.none { it.pkg == n.pkg }) return false
         return t.contains.isBlank() || containsAny(listOf(n.allText, n.bigTitle, n.lines).joinToString("\n"), listOf(t.contains))
+    }
+
+    fun call(t: Trigger.Call, event: CallEvent, n: NotifInfo): Boolean {
+        val shown = listOfNotNull(n.caller, n.sender, n.title, n.text)
+        return t.event == event && (t.callers.isEmpty() || t.callers.any { who -> shown.any { it.names(who) || sameNumber(who, it) } })
+    }
+
+    /** Only as whole words. The phone app's own ones are there too, and “Al” is in “Incoming call”. */
+    private fun String.names(who: String): Boolean {
+        val name = who.plain().ifEmpty { return false }
+        return Regex("(?<![\\p{L}\\p{N}])${Regex.escape(name)}(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE).containsMatchIn(plain())
+    }
+
+    /** A number is written in many ways: with its country or without, and with all kinds of dashes. Its last eight digits are enough. */
+    private fun sameNumber(typed: String, shown: String): Boolean {
+        val wanted = typed.filter(Char::isDigit).takeLast(8)
+        return wanted.length >= 5 && typed.none(Char::isLetter) && shown.filter(Char::isDigit).endsWith(wanted)
     }
 
     fun transaction(t: Trigger.Transaction, n: NotifInfo): Boolean =
@@ -234,7 +261,8 @@ class NoticeWatcher(private val knownBefore: Long = 0) {
             .filter { a -> n.sentAt == 0L || shown.map { moments.put(a.id to it, n.hash) }.all { it == null || n.id == null && it in n.older } }
             .partition { a -> a.trigger !is Trigger.Notification }
         val (start, tooMany) = some
-            .filter { a -> a.id to n.key !in started }
+            // One that hides them hides each of them.
+            .filter { a -> a.id to n.key !in started || flatten(a.actions).any { it is Action.HideNotification } }
             .partition { a ->
                 val times = starts.getOrPut(a.id) { ArrayDeque() }
                 times.removeAll { now - it >= MINUTE }
@@ -262,6 +290,31 @@ class NoticeWatcher(private val knownBefore: Long = 0) {
         /** How often an automation may start in a minute. Its own steps can lead to a notification that starts it again. */
         const val MOST = 10
     }
+}
+
+/** Which notifications of calls are new. While a phone rings, its app shows the same one again and again, and some have only one for all missed calls. */
+class CallWatcher {
+    private class Shown(val event: CallEvent, val at: Long, var goneAt: Long? = null)
+
+    private val known = mutableMapOf<String, Shown>()
+
+    /**
+     * [event]: what it tells. Null for all others, and once a call was answered: then the next one may ring in the same place. [at]: when it came.
+     * When someone leaves the page of a call that still rings, Google's phone app takes it away and shows it anew.
+     */
+    fun isNew(key: String, event: CallEvent?, at: Long, now: Long): Boolean {
+        val last = known.remove(key)?.takeIf { it.goneAt == null || event == CallEvent.RINGS && now - it.goneAt!! < AGAIN }
+        if (event == null) return false
+        known[key] = Shown(event, at)
+        return last?.event != event || event == CallEvent.MISSED && at > last.at + 5_000
+    }
+
+    fun removed(key: String, now: Long) {
+        known.values.removeAll { it.goneAt != null }
+        known[key]?.goneAt = now
+    }
+
+    private companion object { const val AGAIN = 2_000L }
 }
 
 /**

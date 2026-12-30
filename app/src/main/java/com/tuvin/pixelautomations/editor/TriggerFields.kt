@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import com.tuvin.pixelautomations.model.AppRef
 import com.tuvin.pixelautomations.model.Apps
 import com.tuvin.pixelautomations.model.BtDevice
+import com.tuvin.pixelautomations.model.CallEvent
 import com.tuvin.pixelautomations.model.Place
 import com.tuvin.pixelautomations.model.Slot
 import com.tuvin.pixelautomations.model.TimeWindow
@@ -91,12 +92,14 @@ fun Trigger.picker(slot: Slot, onChange: (Trigger) -> Unit): Picker? = when {
 }
 
 /**
- * What can be set about a trigger besides which of its events counts, as rows. [missing]: what to say at the values it still needs. [ready]: the
- * value that was tapped in the sentence, so its field opens the keyboard. [sun]: the search for the place of sunrise and
- * sunset. [onOpen] shows the [picker] of a value.
+ * What can be set about a trigger besides which of its events counts, as rows. [once]: it only runs once. [missing]: what to say at the
+ * values it still needs. [ready]: the value that was tapped in the sentence, so its field opens the keyboard. [sun]: the search for the
+ * place of sunrise and sunset. [onOpen] shows the [picker] of a value.
  */
 @Composable
-fun TriggerFields(trigger: Trigger, missing: Map<Slot, String>, ready: Ready?, sun: SunSearch, onOpen: (Slot) -> Unit, onChange: (Trigger) -> Unit) {
+fun TriggerFields(
+    trigger: Trigger, once: Boolean, missing: Map<Slot, String>, ready: Ready?, sun: SunSearch, onOpen: (Slot) -> Unit, onChange: (Trigger) -> Unit,
+) {
     when (trigger) {
         is Trigger.TimeOfDay -> {
             if (trigger.solar == null) {
@@ -105,7 +108,13 @@ fun TriggerFields(trigger: Trigger, missing: Map<Slot, String>, ready: Ready?, s
                 MenuRow(t("When"), trigger.options(Slot.BEFORE).orEmpty(), trigger, onPick = onChange)
                 SunLocation(trigger, missing[Slot.PLACE], sun)
             }
-            Days(trigger.days) { onChange(trigger.copy(days = it)) }
+            Days(trigger.days, once) { onChange(trigger.copy(days = it)) }
+        }
+        is Trigger.Every -> {
+            MenuRow(t("Every"), trigger.options(Slot.LENGTH).orEmpty(), trigger, onPick = onChange)
+            Window(trigger.window) { onChange(trigger.copy(window = it)) }
+            Days(trigger.days, once) { onChange(trigger.copy(days = it)) }
+            NoteRow(aboutIntervals())
         }
         is Trigger.Arrive -> {
             PlaceRow(t("Place"), trigger.place, missing[Slot.PLACE]) { onOpen(Slot.PLACE) }
@@ -120,18 +129,22 @@ fun TriggerFields(trigger: Trigger, missing: Map<Slot, String>, ready: Ready?, s
             PlaceRow(t("To (usually Work)"), trigger.destination, missing[Slot.DESTINATION]) { onOpen(Slot.DESTINATION) }
             ValueRow(t("I usually leave at"), Clock.text(trigger.departHour, trigger.departMinute)) { onOpen(Slot.TIME) }
             MenuRow(t("When"), trigger.options(Slot.BEFORE).orEmpty(), trigger, onPick = onChange)
-            Days(trigger.days) { onChange(trigger.copy(days = it)) }
+            Days(trigger.days, once) { onChange(trigger.copy(days = it)) }
             NoteRow(t("Android can't predict when you leave, so set the time you usually go."))
         }
         is Trigger.Email -> {
-            Senders(trigger.senders, ready.at(Slot.SENDER)) { onChange(trigger.copy(senders = it)) }
+            People(t("Sender"), trigger.senders, ready.at(Slot.SENDER)) { onChange(trigger.copy(senders = it)) }
             InputRow(t("Subject contains"), trigger.subjectContains, hint = t("Anything"), ready = ready.at(Slot.WORDS)) { onChange(trigger.copy(subjectContains = it)) }
             Inboxes(listOf(Apps.GMAIL, Apps.OUTLOOK), trigger.apps, missing[Slot.APPS]) { onChange(trigger.copy(apps = it)) }
         }
         is Trigger.Message -> {
-            Senders(trigger.senders, ready.at(Slot.SENDER)) { onChange(trigger.copy(senders = it)) }
+            People(t("Sender"), trigger.senders, ready.at(Slot.SENDER)) { onChange(trigger.copy(senders = it)) }
             InputRow(t("Message contains"), trigger.contains, hint = t("Anything"), ready = ready.at(Slot.WORDS)) { onChange(trigger.copy(contains = it)) }
             Inboxes(listOf(textApp(LocalContext.current), Apps.WHATSAPP, Apps.TELEGRAM), trigger.apps, missing[Slot.APPS]) { onChange(trigger.copy(apps = it)) }
+        }
+        is Trigger.Call -> {
+            if (trigger.event.named) People(t("Caller"), trigger.callers, ready.at(Slot.SENDER)) { onChange(trigger.copy(callers = it)) }
+            NoteRow(aboutCalls(trigger.event))
         }
         is Trigger.Alarm -> NoteRow(t("Any alarm in the Clock app."))
         is Trigger.Sleep -> {
@@ -168,7 +181,7 @@ fun TriggerFields(trigger: Trigger, missing: Map<Slot, String>, ready: Ready?, s
         is Trigger.BatteryLevel -> SliderRow(t("Level"), trigger.percent, (1..99).toList(), { "$it%" }) { onChange(trigger.copy(percent = it)) }
         is Trigger.Bluetooth -> Devices(trigger.devices) { onChange(trigger.copy(devices = it)) }
         is Trigger.WiFi -> Networks(trigger.networks) { onChange(trigger.copy(networks = it)) }
-        is Trigger.Charger, is Trigger.LowPowerMode, is Trigger.AirplaneMode, is Trigger.AndroidAuto, is Trigger.Manual -> {}
+        is Trigger.Charger, is Trigger.LowPowerMode, is Trigger.AirplaneMode, is Trigger.Headphones, is Trigger.AndroidAuto, is Trigger.Manual -> {}
     }
 }
 
@@ -181,6 +194,14 @@ private fun Chosen(apps: List<AppRef>, missing: String?, onOpen: () -> Unit, onC
 }
 
 fun aboutNotifications() = t("Looks at the title and the text. Leaves out what stays there, such as music, navigation and running downloads. The same notification counts again only with a new text, and at most once a minute.")
+
+fun aboutIntervals() = t("The first one is at the beginning of the time range, or at midnight. While the phone lies unused, Android may let one come up to ten minutes late.")
+
+fun aboutCalls(event: CallEvent) = when (event) {
+    CallEvent.RINGS -> t("Calls to your number, and those in WhatsApp and similar apps. Type a name as the call shows it, or the number of someone who isn't in your contacts.")
+    CallEvent.MISSED -> t("Missed calls to your number, and those in apps that report them as such. Telegram sends them as a message. Type a name as the call shows it, or the number of someone who isn't in your contacts.")
+    CallEvent.BEGINS, CallEvent.ENDS -> t("Any call, also the ones you make and those in WhatsApp and similar apps. Android doesn't tell who is on the line.")
+}
 
 /** The phone's own app for texts: Samsung Messages on a Galaxy, Google Messages on a Pixel. */
 fun textApp(ctx: Context): String = Telephony.Sms.getDefaultSmsPackage(ctx) ?: Apps.MESSAGES
@@ -198,8 +219,8 @@ fun Missing(text: String?) {
 }
 
 @Composable
-private fun Days(days: Set<Int>, onChange: (Set<Int>) -> Unit) = Column {
-    InfoRow(t("Repeat"), daysLabel(days))
+private fun Days(days: Set<Int>, once: Boolean, onChange: (Set<Int>) -> Unit) = Column {
+    InfoRow(t("Repeat"), daysLabel(days, once))
     DayRow(days, every = emptySet(), onChange = onChange)
 }
 
@@ -254,8 +275,8 @@ fun SearchForSun(editing: Editing) {
 }
 
 @Composable
-private fun Senders(senders: List<String>, ready: Ready?, onChange: (List<String>) -> Unit) =
-    ListInputRow(t("Sender"), senders, hint = t("Anyone, or names with commas between them"), ready = ready, onChange = onChange)
+private fun People(label: String, names: List<String>, ready: Ready?, onChange: (List<String>) -> Unit) =
+    ListInputRow(label, names, hint = t("Anyone, or names with commas between them"), ready = ready, onChange = onChange)
 
 @Composable
 private fun Inboxes(offered: List<String>, chosen: List<String>, missing: String?, onChange: (List<String>) -> Unit) {

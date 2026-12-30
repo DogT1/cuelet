@@ -3,6 +3,7 @@ package com.tuvin.pixelautomations.actions
 import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.app.NotificationManager
+import android.bluetooth.BluetoothClass.Device
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.content.Context
@@ -140,7 +141,7 @@ object Conditions {
             dndOn = filter != NotificationManager.INTERRUPTION_FILTER_ALL && filter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN,
             batterySaver = ctx.getSystemService(PowerManager::class.java).isPowerSaveMode,
             airplane = Settings.Global.getInt(ctx.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) != 0,
-            darkMode = (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES,
+            darkMode = isDark(ctx),
             internet = when {
                 caps == null || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) -> Internet.NONE
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> Internet.WIFI
@@ -149,7 +150,7 @@ object Conditions {
             },
             bluetooth = (outputs.filter { it.type in BLUETOOTH_AUDIO }.map { it.address } + leDevices(ctx))
                 .map { it.uppercase() }.filter { it.isNotBlank() }.toSet(),
-            headphones = outputs.any { it.type in HEADPHONES },
+            headphones = outputs.any { isHeadphones(ctx, it) },
             ringer = when (audio.ringerMode) {
                 AudioManager.RINGER_MODE_SILENT -> RingerMode.SILENT
                 AudioManager.RINGER_MODE_VIBRATE -> RingerMode.VIBRATE
@@ -157,21 +158,41 @@ object Conditions {
             },
             volumePercent = if (maxVolume > 0) audio.getStreamVolume(AudioManager.STREAM_MUSIC) * 100 / maxVolume else 0,
             musicPlaying = audio.isMusicActive,
-            onCall = audio.mode == AudioManager.MODE_IN_CALL || audio.mode == AudioManager.MODE_IN_COMMUNICATION,
+            onCall = isCall(audio.mode),
             locked = ctx.getSystemService(KeyguardManager::class.java).isKeyguardLocked,
             foregroundApp = AppWatchService.foregroundApp,
             roll = Random.nextInt(100),
         )
     }
 
+    /** Whether the phone's sound is that of a call, also of one over the internet. */
+    fun isCall(mode: Int) = mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION
+
+    fun isDark(ctx: Context) = (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
     private val BLUETOOTH_AUDIO = setOf(
         AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_BLE_HEADSET,
         AudioDeviceInfo.TYPE_BLE_SPEAKER, AudioDeviceInfo.TYPE_HEARING_AID,
     )
 
-    /** Wired or Bluetooth audio worn on the head (a Bluetooth speaker counts too; Android can't tell them apart). */
-    private val HEADPHONES = BLUETOOTH_AUDIO + setOf(
+    /** Whether sound that goes there is heard on the ears, with a cable or over Bluetooth. Without Nearby devices, a car or a speaker counts too. */
+    @SuppressLint("MissingPermission")
+    fun isHeadphones(ctx: Context, device: AudioDeviceInfo): Boolean = when (device.type) {
         AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_USB_HEADSET,
+        AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_HEARING_AID -> true
+        // Without the permission the address isn't the real one, and asking throws.
+        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> {
+            val kind = runCatching { ctx.getSystemService(BluetoothManager::class.java).adapter.getRemoteDevice(device.address).bluetoothClass }.getOrNull()
+            // A computer takes the phone's calls, but not its music.
+            kind?.majorDeviceClass != Device.Major.COMPUTER && kind?.deviceClass !in LOUD
+        }
+        else -> false
+    }
+
+    private val LOUD = setOf(
+        Device.AUDIO_VIDEO_CAR_AUDIO, Device.AUDIO_VIDEO_HANDSFREE, Device.AUDIO_VIDEO_LOUDSPEAKER, Device.AUDIO_VIDEO_PORTABLE_AUDIO,
+        Device.AUDIO_VIDEO_HIFI_AUDIO, Device.AUDIO_VIDEO_VIDEO_DISPLAY_AND_LOUDSPEAKER,
+        Device.WEARABLE_WRIST_WATCH, // it takes calls, too
     )
 
     /** Devices connected over Bluetooth LE (watches, trackers); empty without the Nearby devices permission. */

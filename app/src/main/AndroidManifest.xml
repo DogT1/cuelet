@@ -12,6 +12,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Set Alarm and Start Timer hand over to the clock app, which only listens to apps with this. Granted at install, no prompt. -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- A phone that rings until someone stops it shows the button over the lock screen. Granted at install, no prompt. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <!-- Bluetooth trigger: connection events and the paired-device list. -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- Wi-Fi trigger: network state; names of networks need location (only asked for named networks). -->
@@ -61,6 +63,13 @@
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.HOME" />
+        </intent>
+        <!-- To know whether the phone has these pages. Not every maker does, and some have them in an app of their own. -->
+        <intent>
+            <action android:name="android.settings.DARK_THEME_SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.BATTERY_SAVER_SETTINGS" />
         </intent>
         <!-- Shortcuts in the car: to recognise Android Auto and the assistant, and to open Android Auto's settings. -->
         <package android:name="com.google.android.projection.gearhead" />
@@ -114,6 +123,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".actions.RingActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:turnScreenOn="true" />
 
         <service
             android:name=".engine.AutomationService"
@@ -169,6 +187,29 @@
             <meta-data android:name="android.nfc.action.TECH_DISCOVERED" android:resource="@xml/nfc_tech_filter" />
         </activity>
 
+        <!-- Runs a shortcut for its icon on the home screen or for the tile. Home screens remember its name, so it has to keep that.
+             Without a taskAffinity of its own, Android would bring the app's pages to the front with it. -->
+        <activity
+            android:name=".outside.RunActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+
+        <!-- The tile in Quick Settings. ACTIVE_TILE: it says by itself when it changes, so Android need not start the app each time they open. -->
+        <service
+            android:name=".outside.RunTile"
+            android:exported="true"
+            android:icon="@drawable/ic_automation"
+            android:label="Cuelet"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data android:name="android.service.quicksettings.ACTIVE_TILE" android:value="true" />
+        </service>
+
         <!-- Workout events from the Galaxy Watch companion (Wear OS Data Layer; only paired watches can send). -->
         <service android:name=".engine.WatchListener" android:exported="true">
             <intent-filter>
@@ -204,6 +245,7 @@
         <receiver android:name=".engine.AlarmReceiver" android:exported="false" />
         <receiver android:name=".engine.ConfirmReceiver" android:exported="false" />
         <receiver android:name=".engine.MenuReceiver" android:exported="false" />
+        <receiver android:name=".engine.StopRinging" android:exported="false" />
         <receiver android:name=".engine.GeofenceReceiver" android:exported="false" />
         <receiver android:name=".setup.UpdateResult" android:exported="false" />
         <receiver android:name=".engine.BootReceiver" android:exported="true">

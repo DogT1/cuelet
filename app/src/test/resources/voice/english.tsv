@@ -141,7 +141,7 @@ every weekday at 7:15 tell me the battery level and open moovit	TIME 07:15 1,2,3
 if the battery drops under 20 percent turn bluetooth off and make the screen darker	BATTERY <20 | BLUETOOTH off ; BRIGHTNESS 20
 open slack when i connect to the office wifi but only if it is morning	WIFI Office on | IF time=05:00-12:00 { OPEN Slack }
 send my location to Maya on whatsapp when I leave work between 5 pm and 8 pm	LEAVE Work 17:00-20:00 | LOCATION to=Maya via=WhatsApp
-after my headphones are connected play music on spotify	BLUETOOTH Pixel Buds Pro on | OPEN Spotify ; WAIT 3 ; MEDIA play
+after my headphones are connected play music on spotify	HEADPHONES on | OPEN Spotify ; WAIT 3 ; MEDIA play
 read me the message out loud when Dana writes me in whatsapp but only when my headphones are connected	MESSAGE from=Dana app=WhatsApp | IF headphones { SAY <message> }
 monday to friday at 9 put the phone on silent unless i am at home	TIME 09:00 1,2,3,4,5 | IF !at=Home { RINGER silent }
 when i come home in the evening turn on the wifi and take the phone off silent	ARRIVE Home 17:00-23:00 | WIFI on ; RINGER normal
@@ -192,12 +192,12 @@ Search the web for train strike every weekday at 5:30 pm.	TIME 17:30 1,2,3,4,5 |
 tell me how much battery i have when do not disturb goes off	FOCUS off | SAY <battery>
 The car disconnects from Bluetooth: send my location to Noa by SMS.	BLUETOOTH Mazda off | LOCATION to=Noa via=SMS
 when i get into the car and the phone is on silent put the ringer back to normal and the ring volume to 90	BLUETOOTH Mazda on | IF silent { RINGER normal ; VOLUME ring 90 }
-pause the music when my headphones disconnect unless I'm at the gym	BLUETOOTH Pixel Buds Pro off | IF !at=Gym { MEDIA pause }
+pause the music when my headphones disconnect unless I'm at the gym	HEADPHONES off | IF !at=Gym { MEDIA pause }
 If a Slack notification contains "urgent", say "something is burning at work" and open Slack.	NOTIFICATION app=Slack text=urgent | SAY something is burning at work ; OPEN Slack
 at 11 pm if the phone is not charging remind me to plug in the charger	TIME 23:00 daily | IF !charging { NOTIFY plug in the charger }
 when phone hears a smoke alarm text Marek "smoke alarm at home"	SOUND Smoke alarm | SMS to=Marek text=smoke alarm at home
 Copy "sorry, my train is late" and open WhatsApp.	TAP | COPY sorry, my train is late ; OPEN WhatsApp
-tomorrow at 10 remind me to renew the train pass	TIME 10:00 daily | NOTIFY renew the train pass
+tomorrow at 10 remind me to renew the train pass	TIME 10:00 3 once | NOTIFY renew the train pass
 set me an alarm clock for ten to six in the morning	TAP | ALARM 05:50
 switch to airplane mode then lock the screen	TAP | AIRPLANE on ; LOCK
 every morning tell me what date is today and open gmail	TIME 08:00 daily | SAY <date> ; OPEN Gmail
@@ -209,7 +209,7 @@ hey can you turn on do not disturb every night at 10 30	TIME 22:30 daily | DND o
 open waze when my phone connects to the mazda	BLUETOOTH Mazda on | OPEN Waze
 ok so when i leave work text jenny i'm on my way	LEAVE Work | SMS to=Jenny text=i'm on my way
 remind me to take my vitamins every morning at 7 45	TIME 07:45 daily | NOTIFY take my vitamins
-once my battery drops below 15% turn on battery saver and turn the brightness down	BATTERY <15 | CANNOT turn on battery saver ; BRIGHTNESS 20
+once my battery drops below 15% turn on battery saver and turn the brightness down	BATTERY <15 | BATTERY_SAVER on ; BRIGHTNESS 20
 if somebody rings the doorbell turn on the flashlight for like 5 seconds	SOUND Doorbell | FLASHLIGHT on ; WAIT 5 ; FLASHLIGHT off
 start a 20 minute timer	TAP | TIMER 1200
 um can you take a selfie	TAP | PHOTO front
@@ -269,7 +269,7 @@ When I plug in my phone at night, turn on Do Not Disturb and set an alarm for 6:
 On weekends at 10 a.m., open Duolingo.	TIME 10:00 6,7 | OPEN Duolingo
 every time i snooze my alarm say get up you're gonna be late	ALARM snoozed | SAY get up you're gonna be late
 turn on mobile data when i disconnect from the home-5g wifi	WIFI Home-5G off | DATA on
-tomorrow at 10 remind me to call the dentist	TIME 10:00 daily | NOTIFY call the dentist
+tomorrow at 10 remind me to call the dentist	TIME 10:00 3 once | NOTIFY call the dentist
 get me directions home on waze	TAP | NAVIGATE Home waze
 every weekday at 5 p.m. if i'm connected to the mazda start navigation to home	TIME 17:00 1,2,3,4,5 | IF bt=Mazda { NAVIGATE Home }
 when i wake up open youtube if it's the weekend otherwise open slack	SLEEP wake | IF days=6,7 { OPEN YouTube } ELSE { OPEN Slack }
@@ -287,7 +287,7 @@ if my daughter Susan sends me a WhatsApp I would like the phone to read it out l
 flash on	TAP | FLASHLIGHT on
 left school text dad omw	LEAVE school | SMS to=dad text=omw
 half an hour before sunset please pop up a reminder to shut the greenhouse	SUNSET -30 daily | NOTIFY shut the greenhouse
-buds in play next song	BLUETOOTH Pixel Buds Pro on | MEDIA next
+buds in play next song	HEADPHONES on | MEDIA next
 on Tuesdays and Thursdays at quarter past two kindly remind me to ring the surgery	TIME 14:15 2,4 | NOTIFY ring the surgery
 phone full say unplug me	BATTERY =100 | SAY unplug me
 When I plug the mobile in at night, please switch on do not disturb and turn the brightness down to 10 percent.	CHARGER on | IF time=21:00-06:00 { DND on ; BRIGHTNESS 10 }
@@ -333,7 +333,7 @@ zoom opens dnd on	APP open Zoom | DND on
 when I close Zoom could you kindly put do not disturb off again	APP close Zoom | DND off
 batt saver on brightness down bluetooth off	SAVER on | BRIGHTNESS 20 ; BLUETOOTH off
 at half eight in the evening if the headphones are connected open Spotify, otherwise open Netflix	TIME 20:30 daily | IF headphones { OPEN Spotify } ELSE { OPEN Netflix }
-buds disconnect pause	BLUETOOTH Pixel Buds Pro off | MEDIA pause
+buds disconnect pause	HEADPHONES off | MEDIA pause
 please run my Good Night shortcut at quarter past ten of an evening	TIME 22:15 daily | RUN Good Night
 kill tiktok 11pm sun to thurs	TIME 23:00 1,2,3,4,7 | STOPAPP TikTok
 If a text message comes in with the word parcel in it, copy the message for me please.	MESSAGE text=parcel app=SMS | COPY <message>
@@ -349,7 +349,7 @@ every weekday at half six in the morning tell me the time and then the battery l
 remind me to take my blood pressure tablet every night at 9	TIME 21:00 daily | NOTIFY take my blood pressure tablet
 as soon as I reach work put the phone on vibrate	ARRIVE Work | RINGER vibrate
 When I leave work, text Siobhan "I'm on my way home now".	LEAVE Work | SMS to=Siobhan text=I'm on my way home now
-when the battery goes below 15 percent switch on battery saver and dim the screen	BATTERY <15 | CANNOT switch on battery saver ; BRIGHTNESS 20
+when the battery goes below 15 percent switch on battery saver and dim the screen	BATTERY <15 | BATTERY_SAVER on ; BRIGHTNESS 20
 turn on the torch for two minutes	TAP | FLASHLIGHT on ; WAIT 120 ; FLASHLIGHT off
 when amma sends me a whatsapp message read it out loud	MESSAGE from=amma app=WhatsApp | SAY <message>
 once I've stopped my alarm play some music on spotify	ALARM stopped | OPEN Spotify ; WAIT 3 ; MEDIA play
@@ -418,3 +418,405 @@ when I plug in the charger turn on wifi only if I'm home and it's after 6 pm, th
 every day at 8 say hello, then open spotify only if my headphones are connected, then vibrate	TIME 08:00 daily | SAY hello ; IF headphones { OPEN Spotify } ; VIBRATE
 if I'm at home and it's after 6 pm turn on wifi, otherwise turn on bluetooth	TAP | IF at=Home { IF time=18:00-23:59 { WIFI on } ELSE { BLUETOOTH on } } ELSE { BLUETOOTH on }
 turn on wifi unless I'm at home and it's after 6 pm	TAP | IF at=Home { IF time=18:00-23:59 {  } ELSE { WIFI on } } ELSE { WIFI on }
+every hour remind me to drink water	EVERY 60 08:00-20:00 daily | NOTIFY Drink water
+remind me to drink water every two hours	EVERY 120 08:00-20:00 daily | NOTIFY Drink water
+every 30 minutes between 9 am and 5 pm on weekdays remind me to stretch	EVERY 30 09:00-17:00 1,2,3,4,5 | NOTIFY Stretch
+once an hour say stand up	EVERY 60 08:00-20:00 daily | SAY Stand up
+twice an hour vibrate	EVERY 30 08:00-20:00 daily | VIBRATE
+every minute vibrate	EVERY 5 08:00-20:00 daily | VIBRATE
+every hour until 10 pm say the time	EVERY 60 08:00-22:00 daily | SAY <time>
+every 3 hours at night turn off wifi	EVERY 180 21:00-06:00 daily | WIFI off
+when someone calls me pause the music	CALL rings | MEDIA pause
+when Mum calls turn the volume up to 100	CALL rings from=Mum | VOLUME media 100
+when I get a call from Dana say who is calling	CALL rings from=Dana | SAY <sender>
+if my boss calls me and I'm at home put the phone on silent	CALL rings from=Boss | IF at=Home { RINGER silent }
+when dad calls or mom calls ring loudly	CALL rings from=Dad+Mom | RING
+when I miss a call from Dana text her "I'll call you back"	CALL missed from=Dana | SMS to=Dana text=I'll call you back
+when I miss a call, wait 10 minutes then remind me to call back	CALL missed | WAIT 600 ; NOTIFY Call back
+when I don't answer the phone send Dana a text saying I'm busy	CALL missed | SMS to=Dana text=I'm busy
+when an unknown number calls put the phone on silent	TAP | RINGER silent ; CANNOT when an unknown number ; CANNOT calls
+when a call starts turn on do not disturb	CALL begins | DND on
+when I hang up turn off do not disturb	CALL ends | DND off
+after a call play music	CALL ends | MEDIA play
+call mom when I get home	ARRIVE Home | CANNOT call mom
+at sunset switch to dark mode	SUNSET 0 daily | DARK_MODE on
+at 8 am switch to light mode	TIME 08:00 daily | DARK_MODE off
+turn off battery saver when I plug in the charger	CHARGER on | BATTERY_SAVER off
+when I open YouTube rotate the screen	APP open YouTube | ROTATE sideways
+when I close YouTube turn off auto rotation	APP close YouTube | ROTATE upright
+when I open Netflix set the screen to landscape	APP open Netflix | ROTATE sideways
+when I open Photos unlock rotation	APP open Photos | ROTATE with_phone
+keep the screen on when I open Maps	APP open Maps | TIMEOUT 0
+when I open Chrome don't let the screen turn off	APP open Chrome | TIMEOUT 0
+turn the screen off after 30 seconds when I leave home	LEAVE Home | TIMEOUT 30
+set the screen timeout to 5 minutes when I get to work	ARRIVE Work | TIMEOUT 300
+when I get a text saying "find phone" ring until I stop it	MESSAGE text=find phone | RING
+when I get a text saying where ring loudly even if my phone is on silent	MESSAGE text=where | RING
+when the charger is pulled out make a loud alarm go off	CHARGER off | RING
+every day at 5 wake me up	TIME 05:00 daily | RING
+wake me up at 6:30 every weekday	TIME 06:30 1,2,3,4,5 | RING
+wake me up at 6:30 tomorrow	TAP | ALARM 06:30
+hide notifications from Instagram	NOTIFICATION app=Instagram | HIDE 0
+when I get a notification from Facebook hide it	NOTIFICATION app=Facebook | HIDE 0
+snooze notifications from Slack for an hour	NOTIFICATION app=Slack | HIDE 60
+every day at 9 hide it	TIME 09:00 daily | CANNOT hide it
+remind me in 10 minutes to check the oven	TAP | WAIT 600 ; NOTIFY Check the oven
+when I plug in my headphones open spotify	HEADPHONES on | OPEN Spotify
+as soon as I put my earbuds in turn the volume down to 30	HEADPHONES on | VOLUME media 30
+when I unplug my headphones pause the music	HEADPHONES off | MEDIA pause
+when I take off my headphones stop the music	HEADPHONES off | MEDIA pause
+whenever a headset is connected start the music	HEADPHONES on | MEDIA play
+when my headphones are disconnected set the ringer to loud	HEADPHONES off | RINGER normal
+every hour remind me to drink but not at night	EVERY 60 06:00-21:00 daily | NOTIFY drink
+remind me every 30 minutes to stretch but not after 6 pm	EVERY 30 08:00-18:00 daily | NOTIFY stretch
+when dana calls ring until I stop it but not at night	CALL rings from=Dana | IF time=06:00-21:00 { RING }
+when the battery is low say charge me but not at night	BATTERY <20 | IF time=06:00-21:00 { SAY charge me }
+when I get a message read it out loud but not at night	MESSAGE | IF time=06:00-21:00 { SAY <message> }
+play music when headphones connect but not at night	HEADPHONES on | IF time=06:00-21:00 { MEDIA play }
+hide notifications from instagram but not at night	NOTIFICATION app=Instagram | IF time=06:00-21:00 { HIDE 0 }
+when I get a message vibrate, except at night	MESSAGE | IF time=06:00-21:00 { VIBRATE }
+say the time every hour but not at night	EVERY 60 06:00-21:00 daily | SAY <time>
+remind me to drink every hour except at night	EVERY 60 06:00-21:00 daily | NOTIFY drink
+remind me to take my pills at 8 am and 8 pm	EVERY 720 08:00-20:00 daily | NOTIFY take my pills
+remind me every day at 8 am and 8 pm to take my pills	EVERY 720 08:00-20:00 daily | NOTIFY take my pills
+remind me tomorrow to pay the bill	TIME 08:00 3 once | NOTIFY pay the bill
+remind me to call mom tomorrow	TIME 08:00 3 once | NOTIFY call mom
+remind me tonight to call mom	TIME 20:00 daily once | NOTIFY call mom
+remind me to water the plants every other day	TAP | NOTIFY water the plants ; CANNOT every other day
+remind me to take my pills twice a day	EVERY 720 08:00-20:00 daily | NOTIFY take my pills
+remind me to pay the rent every month	TAP | NOTIFY pay the rent ; CANNOT every month
+say good night at 10 and turn off the wifi at 11	TIME 10:00 daily | SAY good night ; SECOND turn off the wifi at 11
+wake me at 7 on weekdays and at 9 on weekends	TIME 07:00 1,2,3,4,5 | RING ; CANNOT at 9 on weekends
+remind me to pay the rent on the 1st at 9	TIME 09:00 daily | NOTIFY pay the rent ; CANNOT on the 1st
+remind me on the 15th at 10 to pay the bill	TIME 10:00 daily | NOTIFY pay the bill ; CANNOT on the 15th
+remind me on may 5th at 10 to call mom	TIME 10:00 daily | NOTIFY call mom ; CANNOT on may 5th
+remind me to pay the rent every month at 9	TIME 09:00 daily | NOTIFY pay the rent ; CANNOT every month
+remind me this friday at 10 to pay the bill	TIME 10:00 5 once | NOTIFY pay the bill
+when I open youtube turn off rotation lock	APP open YouTube | ROTATE with_phone
+turn on rotation lock	TAP | ROTATE upright
+enable rotation lock	TAP | ROTATE upright
+disable rotation lock	TAP | ROTATE with_phone
+turn on portrait lock	TAP | ROTATE upright
+put the ringer on vibrate	TAP | RINGER vibrate
+ringer on vibrate at 10 pm	TIME 22:00 daily | RINGER vibrate
+hide notifications from facebook and instagram	NOTIFICATION app=Facebook+Instagram | HIDE 0
+hide notifications from whatsapp and telegram at night	NOTIFICATION app=WhatsApp+Telegram | IF time=21:00-06:00 { HIDE 0 }
+hide notifications from instagram that say like	NOTIFICATION app=Instagram text=like | HIDE 0
+when my headphones aren't connected turn the volume down	HEADPHONES off | VOLUME media 20
+when headphones are not connected mute the media	HEADPHONES off | VOLUME media 0
+when wifi isn't connected turn on mobile data	WIFI any off | DATA on
+when the charger isn't connected turn on battery saver	CHARGER off | BATTERY_SAVER on
+when my watch is not connected remind me	BLUETOOTH any off | NOTIFY my watch is not connected
+turn off wifi when I'm not at home	LEAVE Home | WIFI off
+when I'm no longer at home turn off wifi	LEAVE Home | WIFI off
+when I'm in the car open waze	BLUETOOTH Mazda on | OPEN Waze
+when I'm charging keep the screen on	CHARGER on | TIMEOUT 0
+when I'm sleeping turn on do not disturb	SLEEP bed | DND on
+when I get to 20 percent battery turn on battery saver	BATTERY <20 | BATTERY_SAVER on
+when I'm offline turn on mobile data	TAP | DATA on ; CANNOT when i'm offline
+when I'm watching a movie turn on do not disturb	TAP | DND on ; CANNOT when i'm watching a movie
+when I'm out of battery text mom i'm offline	BATTERY <20 | SMS to=Mom text=i'm offline
+leave wifi on	TAP | WIFI on
+leave the phone on silent	TAP | RINGER silent
+take off airplane mode	TAP | AIRPLANE off
+during calls turn on do not disturb	CALL begins back | DND on
+after calls turn off do not disturb	CALL ends | DND off
+on every call flash the light	CALL rings | FLASHLIGHT on ; WAIT 1 ; FLASHLIGHT off
+for incoming calls turn on the flashlight	CALL rings | FLASHLIGHT on
+at the end of a call turn off do not disturb	CALL ends | DND off
+when there's a missed call vibrate	CALL missed | VIBRATE
+when there's a missed call show me who called	CALL missed | NOTIFY <sender>
+let dana's calls ring even on silent	CALL rings from=Dana | RING
+when no one calls remind me to call mom	TAP | NOTIFY call mom ; CANNOT when no one calls
+tell me who's calling	CALL rings | SAY <sender>
+announce who's calling	CALL rings | SAY <sender>
+when I'm driving read my messages out loud	MESSAGE | IF bt=Mazda { SAY <message> }
+read messages out loud when I'm driving	MESSAGE | IF bt=Mazda { SAY <message> }
+read my messages out loud while I'm driving	MESSAGE | IF bt=Mazda { SAY <message> }
+read my notifications out loud when my headphones are connected	NOTIFICATION | IF headphones { SAY <message> }
+when dana texts me reply yes to dana	MESSAGE from=Dana | REPLY yes
+answer the phone	TAP | ; CANNOT answer the phone
+answer calls automatically when I'm driving	BLUETOOTH Mazda on | ; CANNOT answer calls automatically
+when I miss a call send a message that I'll call back later	CALL missed | SMS to=? text=i'll call back later
+send dana a message on whatsapp that I'm late	TAP |  ; CANNOT send dana a message on whatsapp that i'm late
+when I miss a call text them that I'm busy	CALL missed | SMS to=? text=i'm busy
+when Facebook sends me a notification hide it	NOTIFICATION app=Facebook | HIDE 0
+when Wolt sends me a notification turn up the volume	NOTIFICATION app=Wolt | VOLUME media 80
+when Calendar sends me a reminder read it out loud	NOTIFICATION app=Calendar | SAY <message>
+when Slack sends me an alert open Slack	NOTIFICATION app=Slack | OPEN Slack
+when Slack sends me a message read it out loud	NOTIFICATION app=Slack | SAY <message>
+remind me every hour to drink water when I'm at home	EVERY 60 08:00-20:00 daily | IF at=Home { NOTIFY drink water }
+when I'm at home remind me every hour to drink water	EVERY 60 08:00-20:00 daily | IF at=Home { NOTIFY drink water }
+remind me to drink water every hour when I'm at home	EVERY 60 08:00-20:00 daily | IF at=Home { NOTIFY drink water }
+say the time every hour when my headphones are connected	EVERY 60 08:00-20:00 daily | IF headphones { SAY <time> }
+turn up the volume by 10 percent	TAP | ; CANNOT turn up the volume by 10 percent
+turn the volume down by 10	TAP | ; CANNOT turn the volume down by 10
+raise the brightness by 20 percent	TAP | ; CANNOT raise the brightness by 20 percent
+in 2 hours turn off the wifi	TIME 14:00 daily once | WIFI off
+after 3 hours turn off do not disturb	TIME 15:00 daily once | DND off
+turn off notifications from instagram	NOTIFICATION app=Instagram | HIDE 0
+mute notifications from instagram	NOTIFICATION app=Instagram | HIDE 0
+silence notifications from instagram	NOTIFICATION app=Instagram | HIDE 0
+stop notifications from instagram	NOTIFICATION app=Instagram | HIDE 0
+disable instagram notifications at night	NOTIFICATION app=Instagram | IF time=21:00-06:00 { HIDE 0 }
+turn off the wifi in 10 minutes	TAP | WAIT 600 ; WIFI off
+turn off the wifi in 20 minutes	TIME 12:20 daily once | WIFI off
+lock the phone after 5 minutes	TAP | WAIT 300 ; LOCK
+wake me up in 20 minutes	TIME 12:20 daily once | RING
+ring in 5 minutes	TAP | WAIT 300 ; RING
+turn on do not disturb from 10 pm to 7 am	TIME 22:00 daily back 07:00 | DND on
+turn on do not disturb until 7	TAP | DND on ; CANNOT until 7
+turn on do not disturb for 2 hours	TAP | DND on ; CANNOT for 2 hours
+turn on battery saver at 20 percent	BATTERY =20 | BATTERY_SAVER on
+turn on battery saver below 20 percent	BATTERY <20 | BATTERY_SAVER on
+turn on battery saver when there's 15 percent left	BATTERY <15 | BATTERY_SAVER on
+hide it and bring it back after 45 minutes when slack sends a notification	NOTIFICATION app=Slack | HIDE 45
+Every day at 10:00 pm, set the phone to silent, then turn on dark mode, then put it back at 7:00 am	TIME 22:00 daily back 07:00 | RINGER silent ; DARK_MODE on
+Every day at 10:00 pm, turn on do not disturb, then put it back at 7:00 am	TIME 22:00 daily back 07:00 | DND on
+The next time I get home, vibrate	ARRIVE Home once | VIBRATE
+Tomorrow at 7:30 am, vibrate	TIME 07:30 3 once | VIBRATE
+When I connect my headphones, set the media volume to 40 percent, then put it back afterwards	HEADPHONES on back | VOLUME media 40
+When I get home, turn on Wi-Fi, then put it back afterwards	ARRIVE Home back | WIFI on
+When I open YouTube, set the screen to landscape, then put it back afterwards	APP open YouTube back | ROTATE sideways
+When I plug in the charger, keep the screen on, then put it back afterwards	CHARGER on back | TIMEOUT 0
+When a call begins, turn on do not disturb, then vibrate, then put it back afterwards	CALL begins back | DND on ; VIBRATE
+at 10 pm dim the screen and set it back to normal in the morning	TIME 22:00 daily back 07:00 | BRIGHTNESS 20
+at 11 at night turn on do not disturb until 7	TIME 23:00 daily back 07:00 | DND on
+auto reply to messages when I'm driving	MESSAGE | IF bt=Mazda { REPLY  }
+between 9 and 5 reply to whatsapp messages with I'm working	MESSAGE app=WhatsApp | IF time=09:00-17:00 { REPLY I'm working }
+during a call turn the volume up to 100	CALL begins back | VOLUME media 100
+every hour remind me when I'm at home to drink water	EVERY 60 08:00-20:00 daily | IF at=Home { NOTIFY Drink water }
+every night from 10 to 6 do not disturb	TIME 22:00 daily back 06:00 | DND on
+from 9 to 5 on weekdays keep my phone on vibrate	TIME 09:00 1,2,3,4,5 back 17:00 | RINGER vibrate
+in 20 minutes remind me to check the oven	TIME 12:20 daily once | NOTIFY Check the oven
+in two hours remind me to take the pizza out	TIME 14:00 daily once | NOTIFY Take the pizza out
+message my wife	TAP | SMS to=Wife text=
+only on weekdays remind me at 8 to take my pills	TIME 08:00 1,2,3,4,5 | NOTIFY Take my pills
+read out who's calling	CALL rings | SAY <sender>
+remind me every hour when I'm at work to stand up	EVERY 60 08:00-20:00 daily | IF at=Work { NOTIFY Stand up }
+remind me friday at 10 to pay the bill	TIME 10:00 5 | NOTIFY Pay the bill
+remind me to buy milk when I pass by the supermarket	ARRIVE Supermarket | NOTIFY Buy milk
+remind me to buy milk when I'm near the supermarket	ARRIVE Supermarket | NOTIFY Buy milk
+remind me to drink every hour only on weekdays	EVERY 60 08:00-20:00 1,2,3,4,5 | NOTIFY Drink
+remind me to feed the cat every 24 hours	TAP | NOTIFY Feed the cat ; CANNOT every 24 hours
+remind me tomorrow to call the bank	TIME 08:00 3 once | NOTIFY Call the bank
+remind me tonight to take the bins out	TIME 20:00 daily once | NOTIFY Take the bins out
+remind me when I'm at home to drink water	ARRIVE Home | NOTIFY Drink water
+remind me when I'm at my sister's house to give her the keys	ARRIVE Sister's house | NOTIFY Give her the keys
+reply to all messages with "back at 5"	MESSAGE | REPLY Back at 5
+reply to messages that I'm busy between 9 and 5	MESSAGE | IF time=09:00-17:00 { REPLY I'm busy }
+reply to messages with I'm at work when I'm at work	MESSAGE | IF at=Work { REPLY I'm at work }
+reply to texts saying I'm asleep when I'm sleeping	SLEEP bed | REPLY I'm asleep
+send a message to dana that I'm late	TAP | SMS to=Dana text=I'm late
+send a message to my wife	TAP | SMS to=Wife text=
+send my wife a message when I leave work	LEAVE Work | SMS to=Wife text=
+send my wife a text when I leave work	LEAVE Work | SMS to=Wife text=
+tell me saturday at 9 to call mom	TIME 09:00 6 | SAY Call mom
+text dana on whatsapp I'm late	TAP |  ; CANNOT text dana on whatsapp I'm late
+text mom i'll be home late tonight	TAP | SMS to=Mom text=I'll be home late tonight
+text my wife when I leave work	LEAVE Work | SMS to=Wife text=
+the next time i get home remind me to call the plumber	ARRIVE Home once | NOTIFY Call the plumber
+this friday at 3 open zoom	TIME 15:00 5 once | OPEN Zoom
+tomorrow at 6 wake me up	TIME 06:00 3 once | RING
+tomorrow morning turn on the ringer	TIME 08:00 3 once | RINGER normal
+turn on do not disturb until 7 am	TAP | DND on ; CANNOT until 7 am
+turn on wifi only while i'm at home	ARRIVE Home back | WIFI on
+turn the portrait lock on	TAP | ROTATE upright
+turn the rotation lock off	TAP | ROTATE with_phone
+wake me monday at 6	TIME 06:00 1 | RING
+wake me up tomorrow at 6	TAP | ALARM 06:00
+when I don't have wifi turn on mobile data	WIFI any off | DATA on
+when I leave work message my wife	LEAVE Work | SMS to=Wife text=
+when I open youtube turn the rotation lock off	APP open YouTube | ROTATE with_phone
+when I plug in my headphones read my notifications out loud	NOTIFICATION | IF headphones { SAY <message> }
+when I'm away from home turn off wifi	LEAVE Home | WIFI off
+when I'm driving reply to messages with I'm driving	MESSAGE | IF bt=Mazda { REPLY I'm driving }
+when I'm out of battery text mom	BATTERY <20 | SMS to=Mom text=
+when I'm out of the office turn on the ringer	LEAVE Work | RINGER normal
+when dana texts me reply to the message that I'm busy	MESSAGE from=Dana | REPLY I'm busy
+when i get home tomorrow remind me to water the plants	ARRIVE Home once | IF days=3 { NOTIFY Water the plants }
+when i get to the gym turn on dnd and when i leave turn it back off	ARRIVE Gym back | DND on
+when i get to work silence my phone until i leave	ARRIVE Work back | RINGER silent
+when i open the camera set the brightness to 100 and put it back when i close it	APP open Camera back | BRIGHTNESS 100
+when i plug in max brightness and put it back afterwards	CHARGER on back | BRIGHTNESS 100
+when my headphones connect play music	HEADPHONES on | MEDIA play
+when my headphones connect read my messages out loud	MESSAGE | IF headphones { SAY <message> }
+when there's no wifi turn on mobile data	WIFI any off | DATA on
+while i'm at work keep the phone silent	ARRIVE Work back | RINGER silent
+put the ringer at half volume	TAP | VOLUME ring 50
+when I leave work put notifications to the max	LEAVE Work | VOLUME notification 100
+turn the media all the way down	TAP | VOLUME media 0
+set the alarm at full volume	TAP | VOLUME alarm 100
+when mom calls put my ringer on full volume	CALL rings from=Mom | VOLUME ring 100
+when dad calls text him I'm driving, will call you back	CALL rings from=Dad | SMS to=Dad text=I'm driving, will call you back
+when I leave work text Dana please call me and turn on wifi	LEAVE Work | SMS to=Dana text=Please call me ; WIFI on
+text dana I will send you the address	TAP | SMS to=Dana text=I will send you the address
+when I leave work text dana could you please open the door	LEAVE Work | SMS to=Dana text=Could you please open the door
+read me my messages when I'm driving	MESSAGE | IF bt=Mazda { SAY <message> }
+read me new emails out loud when they arrive	EMAIL | SAY <message>
+read me a story when I get home	ARRIVE Home | CANNOT read me a story
+when home-5g disconnects turn on data	WIFI Home-5G off | DATA on
+when the phone joins home-5g turn off data	WIFI Home-5G on | DATA off
+when the phone disconnects from kitchen speaker turn mobile data on	TAP | DATA on ; CANNOT when the phone disconnects from kitchen speaker
+when it joins the starbucks wifi turn off data	TAP | DATA off ; CANNOT when it joins the starbucks wifi
+when I lose my wifi connection turn on data	WIFI any off | DATA on
+while android auto is on turn on do not disturb	ANDROIDAUTO on back | DND on
+as long as I'm connected to android auto keep the volume at 80	ANDROIDAUTO on back | VOLUME media 80
+only when android auto is connected read my messages	MESSAGE | SAY <message> ; CANNOT only when android auto is connected
+when I get home feed the cat and turn on wifi	ARRIVE Home | WIFI on ; CANNOT feed the cat
+when I leave home lock the front door and turn on data	LEAVE Home | DATA on ; CANNOT lock the front door
+when I get to school clock me in and mute the phone	ARRIVE School | RINGER silent ; CANNOT clock me in
+make a two minute timer	TAP | TIMER 120
+record a 20 second voice memo	TAP | RECORD 20
+take a voice note for 20 seconds	TAP | RECORD 20
+record a 10 second video	TAP | CANNOT record a 10 second video
+when I hang up keep playing the music	CALL ends | MEDIA play
+when I hang up the music should carry on	CALL ends | MEDIA play
+when I hang up carry on with the meeting	CALL ends | CANNOT carry on with the meeting
+at 11 pm wifi should turn off	TIME 23:00 daily | WIFI off
+when I get home the ringer should be on	ARRIVE Home | RINGER normal
+when I plug in my headphones spotify should open	HEADPHONES on | OPEN Spotify
+when I start driving the volume should go up	BLUETOOTH Mazda on | VOLUME media 80
+at 7 the alarm should go off	TIME 07:00 daily | RING
+remind me the music should pause	TAP | NOTIFY The music should pause
+get rid of notifications that come from tiktok	NOTIFICATION app=TikTok | HIDE 0
+get rid of my headache	TAP | CANNOT get rid of my headache
+when I get a slack notification dismiss it then bring it back 20 minutes later	NOTIFICATION app=Slack | HIDE 20
+when I get a slack notification hide it and an hour later show it again	NOTIFICATION app=Slack | HIDE 60
+when I get a notification from wolt make it disappear	NOTIFICATION app=Wolt | HIDE 0
+facebook notifications should vanish	NOTIFICATION app=Facebook | HIDE 0
+messages from dana should be read out loud	MESSAGE from=Dana | SAY <message>
+mute the phone when it joins office wifi and put it back when it disconnects	WIFI Office on back | RINGER silent
+hey can you please turn on the flashlight whenever the phone rings after 10 at night	CALL rings | IF time=22:00-23:59 { FLASHLIGHT on }
+every weekday at quarter to seven in the morning read me the time and turn the brightness up to 80 percent	TIME 06:45 1,2,3,4,5 | SAY <time> ; BRIGHTNESS 80
+mute my phone when I arrive at work and unmute it when I leave	ARRIVE Work back | RINGER silent
+when my battery drops below 15 percent turn on battery saver and lower the brightness to 10	BATTERY <15 | BATTERY_SAVER on ; BRIGHTNESS 10
+if Dana calls me turn the ringer up to the max	CALL rings from=Dana | VOLUME ring 100
+send a message to mom saying I got home safely when I arrive home	ARRIVE Home | SMS to=Mom text=I got home safely
+text Dana I'm leaving work now, see you in twenty minutes when I leave the office	LEAVE Work | SMS to=Dana text=I'm leaving work now, see you in twenty minutes
+every half hour remind me to drink some water but not at night	EVERY 30 06:00-21:00 daily | NOTIFY Drink some water
+every 45 minutes between 9 and 5 on weekdays tell me to stand up and stretch	EVERY 45 09:00-17:00 1,2,3,4,5 | SAY Stand up and stretch
+when I connect my headphones open Spotify and set the volume to 40%	HEADPHONES on | OPEN Spotify ; VOLUME media 40
+hide notifications from Facebook while I'm at work	NOTIFICATION app=Facebook | IF at=Work { HIDE 0 }
+tomorrow at 8 am remind me to call the dentist about my appointment on Friday	TIME 08:00 3 once | NOTIFY Call the dentist about my appointment on Friday
+wake me up at 6:30 on sundays	TIME 06:30 7 | RING
+when the alarm goes off start playing music	ALARM rings | MEDIA play
+turn off wifi when I leave the house but only during the day	LEAVE Home 07:00-20:00 | WIFI off
+turn wifi back on when I come back home	ARRIVE Home | WIFI on
+when I get into the car open waze and navigate home	BLUETOOTH Mazda on | OPEN Waze ; NAVIGATE Home
+if my phone connects to the Mazda turn off wifi and play music	BLUETOOTH Mazda on | WIFI off ; MEDIA play
+when I'm driving read out my messages	MESSAGE | IF bt=Mazda { SAY <message> }
+when android auto disconnects turn the volume down to 20	ANDROIDAUTO off | VOLUME media 20
+only once when I get to work tell me to give Yossi the keys	ARRIVE Work once | SAY Give Yossi the keys
+next time I'm home remind me to take the trash out	ARRIVE Home once | NOTIFY Take the trash out
+every day at 22:00 turn on do not disturb and turn it off at 7 in the morning	TIME 22:00 daily back 07:00 | DND on
+when I open Netflix turn the phone sideways and set brightness to full	APP open Netflix | ROTATE sideways ; BRIGHTNESS 100
+while YouTube is open keep the screen on for 10 minutes	APP open YouTube back | TIMEOUT 600
+when I close the camera turn off the flashlight	APP close Camera | FLASHLIGHT off
+after a missed call from mom send her a text saying sorry I missed you I'll call you back in a few minutes	CALL missed from=Mom | SMS to=Mom text=Sorry I missed you I'll call you back in a few minutes
+when the phone rings pause the music	CALL rings | MEDIA pause
+when the call ends resume the music	CALL ends | MEDIA play
+if I get an email with the word invoice in it notify me	EMAIL text=invoice | NOTIFY I get an email with the word invoice in it
+when I receive a text from Dana that contains home open maps	MESSAGE from=Dana text=home | OPEN Maps
+reply to messages from mom with ok while do not disturb is on	MESSAGE from=Mom | IF !dnd { REPLY Ok }
+remind me to turn off the oven in 25 minutes	TIME 12:25 daily once | NOTIFY Turn off the oven
+in one hour turn off bluetooth	TIME 13:00 daily once | BLUETOOTH off
+turn off mobile data for 30 minutes	TAP | DATA off ; WAIT 1800 ; DATA on
+when airplane mode is turned on turn on the flashlight	AIRPLANE on | FLASHLIGHT on
+when I tap the NFC tag on my nightstand turn on do not disturb and set an alarm for 6	NFC | DND on ; ALARM 06:00
+when I connect to the Office wifi put the phone on silent	WIFI Office on | RINGER silent
+when I lose the home wifi turn on mobile data	WIFI Home-5G off | DATA on
+when the phone is fully charged say your phone is charged out loud	BATTERY =100 | SAY Your phone is charged
+take a photo when I tap an nfc tag	NFC | PHOTO both
+on tuesdays and thursdays at half past five remind me to go to the gym with Avi	TIME 17:30 2,4 | NOTIFY Go to the gym with Avi
+copy the text hello world to the clipboard	TAP | COPY Hello world
+open youtube.com every morning at 8	TIME 08:00 daily | URL youtube.com
+when I leave the gym text my wife I'm on my way, do you need anything from the store?	LEAVE Gym | SMS to=Wife text=I'm on my way, do you need anything from the store
+if someone calls between 1 and 3 in the afternoon mute the ringer	CALL rings | IF time=13:00-15:00 { RINGER silent }
+make my phone ring until I stop it when I get a message with the word urgent	MESSAGE text=urgent | RING
+wait 10 seconds then take a picture and vibrate	TAP | WAIT 10 ; PHOTO both ; VIBRATE
+when I arrive at grandma's turn on the wifi and when I leave turn it off	ARRIVE Grandma's back | WIFI on
+set the media volume to 30 percent and the ringer to 100 when I leave work	LEAVE Work | VOLUME media 30 ; VOLUME ring 100
+don't let the phone sleep when it's charging	CHARGER on | TIMEOUT 0
+stop the music at 11:30 tonight	TIME 23:30 daily once | MEDIA pause
+in the morning when I unplug the phone tell me the date	CHARGER off | IF time=05:00-12:00 { SAY <date> }
+dim the screen every evening at 9 except on Saturday	TIME 21:00 1,2,3,4,5,7 | BRIGHTNESS 20
+remind me every morning at 8 to take my pills and to call grandma if she hasn't called when I'm free	TIME 08:00 daily | NOTIFY Take my pills and to call grandma if she hasn't called when I'm free
+order me a pizza when I leave work	LEAVE Work |  ; CANNOT order me a pizza
+when I wake up turn off do not disturb and read me the weather	SLEEP wake | DND off ; CANNOT read me the weather
+every friday at 4 pm remind me when I get home to light the candles	ARRIVE Home | IF days=5 { NOTIFY Light the candles } ; CANNOT at 4 pm
+when the bank app sends a notification that contains withdrawal ring until I stop it	TAP |  ; CANNOT when the bank app ; CANNOT send a notification that contains withdrawal ring until I stop it
+every monday at 8 remind me that the trash is picked up on tuesday	TIME 08:00 1 | NOTIFY The trash is picked up on tuesday
+tomorrow at noon text Dana that the party is on saturday	TIME 12:00 3 once | SMS to=Dana text=The party is on saturday
+on sunday at 10 remind me to check the results from monday	TIME 10:00 7 | NOTIFY Check the results from monday
+every evening at 8 remind me to prepare the bags for tomorrow morning	TIME 20:00 daily | NOTIFY Prepare the bags for tomorrow morning
+when I leave work remind me that tomorrow is a holiday	LEAVE Work | NOTIFY Tomorrow is a holiday
+when I get to work text Dana that we meet on monday	ARRIVE Work | SMS to=Dana text=We meet on monday
+when I get a text from Dana reply that I'm free on sunday	MESSAGE from=Dana | REPLY I'm free on sunday
+when I leave work remind me to buy flowers on fridays	LEAVE Work | IF days=5 { NOTIFY Buy flowers }
+when I leave work text Dana I'm on my way on sundays	LEAVE Work | IF days=7 { SMS to=Dana text=I'm on my way }
+every morning at 7 say today is a good day	TIME 07:00 daily | SAY Today is a good day
+text Dana tomorrow at 9 that we meet on friday	TIME 09:00 3 once | SMS to=Dana text=We meet on friday
+remind me from sunday to thursday at 8 to take my vitamins	TIME 08:00 1,2,3,4,7 | NOTIFY Take my vitamins
+every monday at 8 remind me to call Dana and on friday to call mom	TIME 08:00 1 | NOTIFY Call Dana ; CANNOT on friday ; CANNOT call mom
+on mondays open Spotify and on fridays open Waze	TIME 08:00 1 | OPEN Spotify ; SECOND on fridays open Waze
+remind me on monday and on friday to call mom	TIME 08:00 1,5 | NOTIFY Call mom
+at 8 remind me if it's raining to take an umbrella	TIME 08:00 daily |  ; CANNOT remind me if it's raining to take an umbrella
+reply to texts from Dana saying I'm in a meeting	MESSAGE from=Dana | REPLY I'm in a meeting
+reply to messages from mom with ok while I'm at work	MESSAGE from=Mom | IF at=Work { REPLY Ok }
+answer messages from Dana with thanks, talk to you later	MESSAGE from=Dana | REPLY Thanks, talk to you later
+when Dana texts me reply to the message with ok	MESSAGE from=Dana | REPLY Ok
+at sunset turn on dark mode and turn it off at sunrise	SUNSET 0 daily back 07:00 | DARK_MODE on
+when I get home say welcome home and turn off the lights	ARRIVE Home | SAY Welcome home ; CANNOT turn off the lights
+when I get home tell me to feed the cat and open the window	ARRIVE Home | SAY Feed the cat and open the window
+text Dana I'm home and turn off the lights	TAP | SMS to=Dana text=I'm home ; CANNOT turn off the lights
+text Dana I'm going to eat and open the presents	TAP | SMS to=Dana text=I'm going to eat and open the presents
+text mom good night and sleep well	TAP | SMS to=Mom text=Good night and sleep well
+copy the text of the message	TAP | COPY <message>
+set the ringer to 50	TAP | VOLUME ring 50
+set the alarm to 20	TAP | ALARM 20:00
+could you read me every new text from my wife while I'm driving	MESSAGE from=Wife | IF bt=Mazda { SAY <message> }
+when I leave the house make sure the wifi is off and the bluetooth is on	LEAVE Home | WIFI off ; BLUETOOTH on
+in 10 minutes remind me that the pasta is ready	TAP | WAIT 600 ; NOTIFY The pasta is ready
+if the battery is under 30 percent when I leave home remind me to take the charger	LEAVE Home | IF battery<30 { NOTIFY Take the charger }
+turn the flashlight on for ten seconds when I get a text from mom	MESSAGE from=Mom | FLASHLIGHT on ; WAIT 10 ; FLASHLIGHT off
+don't show me notifications from Instagram between 9 and 5	NOTIFICATION app=Instagram | IF time=09:00-17:00 { HIDE 0 }
+when I get home turn on the wifi and when I leave open Waze	ARRIVE Home | WIFI on ; SECOND when I leave open Waze
+when I get home turn on wifi and when I leave home open Waze	ARRIVE Home | WIFI on ; SECOND when I leave home open Waze
+when I plug in the charger open Spotify and when I unplug it open Waze	CHARGER on | OPEN Spotify ; SECOND when I unplug it open Waze
+at 9 turn on wifi and at 10 turn on bluetooth	TIME 09:00 daily | WIFI on ; SECOND at 10 turn on bluetooth
+at 8 am open Spotify and at 6 pm open Waze	TIME 08:00 daily | OPEN Spotify ; SECOND at 6 pm open Waze
+at 9 am set the ringer to vibrate and at 5 pm open Waze	TIME 09:00 daily | RINGER vibrate ; SECOND at 5 pm open Waze
+when I get to work set the phone to silent, when I leave work open Spotify	ARRIVE Work | RINGER silent ; SECOND when I leave work open Spotify
+when Dana calls set the volume to full and when Mom calls vibrate	CALL rings from=Dana | VOLUME media 100 ; SECOND when Mom calls vibrate
+when I connect to my car open Waze and when I disconnect send Dana a text saying I'm here	BLUETOOTH Mazda on | OPEN Waze ; SECOND when I disconnect send Dana a text saying I'm here
+every day at 7 open Spotify and when I leave home turn off the wifi	TIME 07:00 daily | OPEN Spotify ; SECOND when I leave home turn off the wifi
+when I get home turn on the wifi, then when I leave turn it off	ARRIVE Home back | WIFI on
+at 10 pm turn on do not disturb and at 7 am turn it off	TIME 22:00 daily back 07:00 | DND on
+at 10 pm turn on do not disturb and at 7 am say good morning	TIME 22:00 daily | DND on ; SECOND at 7 am say good morning
+show a notification saying only this once, only once	TAP | NOTIFY Only this once
+when I plug in the charger show a notification saying only this once, only once	CHARGER on once | NOTIFY Only this once
+tomorrow at 8 remind me to call mom, only once	TIME 08:00 3 once | NOTIFY Call mom
+when I get home turn on the wifi and at 11 pm turn it off	ARRIVE Home | WIFI on ; SECOND at 11 pm turn it off
+when I plug in the charger turn on do not disturb and when I unplug it turn it off	CHARGER on back | DND on
+at sunset turn on dark mode and at sunrise turn it off	SUNSET 0 daily back 07:00 | DARK_MODE on
+at 10 turn on do not disturb and at 7 turn off	TIME 10:00 daily back 19:00 | DND on
+when I get home open Spotify and remind me at 8 to call mom	ARRIVE Home | OPEN Spotify ; SECOND remind me at 8 to call mom
+when I get to the gym open Spotify, when I leave text Dana I'm done and when I get home turn on the wifi	ARRIVE Gym | OPEN Spotify ; SECOND when I leave text Dana I'm done and when I get home turn on the wifi
+when the battery is below 20 turn on battery saver and when it is above 80 tell me to unplug	BATTERY <20 | BATTERY_SAVER on ; SECOND when it is above 80 tell me to unplug
+on mondays at 8 open Spotify and on fridays at 9 open Waze	TIME 08:00 1 | OPEN Spotify ; SECOND on fridays at 9 open Waze
+every morning at 7 say good morning and every evening at 10 say good night	TIME 07:00 daily | SAY Good morning ; SECOND every evening at 10 say good night
+when Dana texts me read it and when mom texts me vibrate	MESSAGE from=Dana | SAY <message> ; SECOND when mom texts me vibrate
+when my headphones connect play music and when they disconnect pause it	HEADPHONES on | MEDIA play ; SECOND when they disconnect pause it
+when I open YouTube turn the volume up and when I close it turn it down	APP open YouTube back | VOLUME media 80
+turn on the flashlight and in 5 minutes turn it off	TAP | FLASHLIGHT on ; WAIT 300 ; FLASHLIGHT off
+when I get home say welcome and when I leave say goodbye	ARRIVE Home | SAY Welcome ; SECOND when I leave say goodbye
+at 8 remind me that the meeting is at 9 and open Spotify	TIME 08:00 daily | NOTIFY The meeting is at 9 ; OPEN Spotify
+at 8 say hello and remind me that the meeting is at 9	TIME 08:00 daily | SAY Hello ; NOTIFY The meeting is at 9
+when I get home open Spotify and text Dana call me when you leave	ARRIVE Home | OPEN Spotify ; SMS to=Dana text=Call me when you leave
+every monday at 8 remind me that the trash is picked up on tuesday and open Spotify	TIME 08:00 1 | NOTIFY The trash is picked up on tuesday ; OPEN Spotify
+at 22:00 turn on do not disturb and set an alarm for 7	TIME 22:00 daily | DND on ; ALARM 07:00
+every day at 8 open Spotify and on fridays turn on the wifi	TIME 08:00 daily | OPEN Spotify ; SECOND on fridays turn on the wifi
+when I get home after 8 turn on the wifi and if it's before 8 open Spotify	ARRIVE Home 08:00-23:59 | WIFI on ; IF time=00:00-08:00 { OPEN Spotify }
+at sunset turn on do not disturb for two hours	SUNSET 0 daily | DND on ; CANNOT for two hours
+turn on do not disturb as long as I'm not on a call	TAP | IF !call { DND on }

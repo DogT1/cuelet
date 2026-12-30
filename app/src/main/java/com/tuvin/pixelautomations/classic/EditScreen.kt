@@ -37,17 +37,25 @@ import androidx.compose.ui.unit.dp
 import com.tuvin.pixelautomations.editor.AppViewModel
 import com.tuvin.pixelautomations.editor.Draft
 import com.tuvin.pixelautomations.editor.Editing
+import com.tuvin.pixelautomations.editor.GALLERY
 import com.tuvin.pixelautomations.editor.Gap
 import com.tuvin.pixelautomations.editor.Kind
 import com.tuvin.pixelautomations.editor.RunState
 import com.tuvin.pixelautomations.editor.SearchForSun
+import com.tuvin.pixelautomations.editor.backNote
 import com.tuvin.pixelautomations.editor.details
+import com.tuvin.pixelautomations.editor.gallery
 import com.tuvin.pixelautomations.editor.gaps
 import com.tuvin.pixelautomations.editor.helpFor
+import com.tuvin.pixelautomations.editor.onceNote
 import com.tuvin.pixelautomations.editor.rememberAllow
 import com.tuvin.pixelautomations.editor.runners
+import com.tuvin.pixelautomations.editor.textApp
 import com.tuvin.pixelautomations.model.Automation
+import com.tuvin.pixelautomations.model.PutBack
 import com.tuvin.pixelautomations.model.RunMode
+import com.tuvin.pixelautomations.outside.Outside
+import com.tuvin.pixelautomations.model.Trigger
 import com.tuvin.pixelautomations.setup.I18n
 import com.tuvin.pixelautomations.setup.Permissions
 import com.tuvin.pixelautomations.setup.apart
@@ -89,7 +97,11 @@ fun EditScreen(
         }
     }
 
-    fun leave() { if (editing.kept.changed) asking = Asking.LEAVE else vm.discardDraft() }
+    fun leave() {
+        // Whoever only looked at a ready-made one has nothing to lose.
+        val asItWas = saved == null && vm.tab == GALLERY && gallery(textApp(ctx)).any { (_, ideas) -> ideas.any { Draft.of(it) == draft } }
+        if (editing.kept.changed && !asItWas) asking = Asking.LEAVE else vm.discardDraft()
+    }
     fun save() {
         editing.strict = editing.strict || gaps.isNotEmpty()
         when {
@@ -144,7 +156,7 @@ fun EditScreen(
         }
         if (trigger != null) Section(t(Kind.of(trigger)!!.label), Modifier.goal(editing, Editing.TRIGGER)) {
             red[emptyList()]?.forEach { Wrong(it) }
-            TriggerFields(trigger, editing.triggers, editing.sun) { editing.edit { copy(trigger = it) } }
+            TriggerFields(trigger, editing.triggers, draft.once, editing.sun) { editing.edit { copy(trigger = it) } }
         }
         if (setup.isNotEmpty()) SetupCard(setup, onConnections) { answers++ }
         Section(t("Do")) {
@@ -161,6 +173,14 @@ fun EditScreen(
                     editing.edit { copy(runMode = it) }
                 }
                 if (draft.runMode == RunMode.IMMEDIATELY) OnOff(t("Notify When Run"), draft.notifyWhenRun) { editing.edit { copy(notifyWhenRun = it) } }
+                val back = remember(draft, others, I18n.setting) { draft.backNote(others) }
+                OnOff(t("Only Once"), draft.once) { editing.edit { copy(once = it) } }
+                Small(draft.onceNote(back))
+                if (back != null) {
+                    OnOff(t("Put It Back Afterwards"), draft.putBack != null) { editing.edit { copy(putBack = if (it) PutBack() else null) } }
+                    if (draft.putBack != null && trigger is Trigger.TimeOfDay) TimeField(t("Until"), draft.putBack.minute) { editing.edit { copy(putBack = PutBack(it)) } }
+                    Small(back)
+                }
             }
             Field(t("Name (optional)"), draft.name) { editing.edit { copy(name = it) } }
         }
@@ -177,6 +197,21 @@ fun EditScreen(
             Text(if (running) t("Stop") else t("Run Now"), Modifier.padding(start = 8.dp))
         }
         if (saved != null) {
+            if (remember { Outside.canPin(ctx) }) TextButton(
+                {
+                    LateTaps.ignore() // a second tap would ask for another icon
+                    Outside.pin(ctx, saved)
+                },
+                Modifier.fillMaxWidth(),
+            ) { Text(t("Add to Home Screen")) }
+            val onTile = Outside.tile == saved.id
+            TextButton(
+                {
+                    LateTaps.ignore() // the same button does the opposite next
+                    if (onTile) Outside.clearTile(ctx) else Outside.addTile(ctx, saved)
+                },
+                Modifier.fillMaxWidth(),
+            ) { Text(if (onTile) t("Remove from Quick Settings") else t("Add to Quick Settings")) }
             TextButton({ if (runners(listOf(saved), others).isEmpty()) delete(saved) else asking = Asking.DELETE }, Modifier.fillMaxWidth()) {
                 Text(if (trigger == null) t("Delete") else t("Delete Automation"), color = Color(0xFFE5484D))
             }

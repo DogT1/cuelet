@@ -48,17 +48,18 @@ enum class Outcome { RAN, FAILED, ASKED, SKIPPED }
 fun outcomeOf(result: String): Outcome {
     fun says(vararg texts: String) = texts.any { text -> I18n.startsOf(text).any(result::startsWith) }
     return when {
-        says("Failed: %s") -> Outcome.FAILED
+        says("Failed: %s", "Not put back: %s") -> Outcome.FAILED
         says("Asked to run", "Waiting for a choice in “%s”") -> Outcome.ASKED
         says(
             "Skipped: not at %s", "Stopped after 1 action", "Stopped after %d actions", "Not run: it already started %d times within a minute",
-            "Not run: what started it was forgotten, because Android closed Cuelet meanwhile",
+            "Not run: what started it was forgotten, because Android closed Cuelet meanwhile", "Left as it is, because it was changed meanwhile: %s",
+            "Left as it is, because the sound plays on another device now: %s", "Not put back without Shizuku: %s",
         ) -> Outcome.SKIPPED
         else -> Outcome.RAN
     }
 }
 
-private fun RunLogRow.time(): ZonedDateTime = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault())
+internal fun RunLogRow.time(): ZonedDateTime = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault())
 
 /** “Today”, “Yesterday”, or the date. */
 fun dayTitle(day: LocalDate, today: LocalDate): String = when (day) {

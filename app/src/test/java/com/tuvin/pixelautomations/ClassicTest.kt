@@ -464,6 +464,35 @@ class ClassicTest : Touches() {
 
     // ---- Both designs ----
 
+    /** It opens where something is missing, nothing is kept before it is saved, and then the page shows where it is. */
+    @Test fun aReadyMadeOneIsLookedAtFirst() {
+        start(copy, classic = false)
+        for (classic in listOf(false, true)) {
+            ThemeSettings.setClassic(app, classic)
+            pass(800)
+            val before = saved()
+            if (classic) tap("More")
+            tap("Gallery")
+            assertTrue(shows("Good Night") || nodes().any { node -> node.words().any { it.startsWith("Good Night") } }, "${read()}")
+            fun look() = tap(nodes().flatMap { it.words() }.first { it.startsWith("Drink Water") })
+            look()
+            assertEquals(Trigger.Every(60), draft.trigger)
+            tap(if (classic) "Cancel" else "Close")
+            if (!classic) tap("Don't Add") // nothing is lost, so Classic doesn't ask
+            assertEquals(3, model.tab)
+            assertEquals(before, saved(), "it was only looked at")
+            look()
+            tap(if (classic) "Done" else "Close")
+            if (!classic) {
+                tap("Add")
+                tap("Not Now") // the permission to show notifications
+            }
+            soon("it is kept") { saved().size == before.size + 1 }
+            assertEquals("Drink Water", saved().last().name)
+            assertEquals(1, model.tab, "where it stands from now on")
+        }
+    }
+
     @Test fun theDesignIsChosenInEitherSettings() {
         start(morning, classic = false)
         tap("Settings")
@@ -609,7 +638,7 @@ class ClassicTest : Touches() {
             check(it)
         }
         check("the list")
-        visit(t("Settings"), t("Connections"), t("Done"), t("Android Auto"), t("Back"), t("Back"), t("Run Log"), t("Back"))
+        visit(t("Settings"), t("Connections"), t("Done"), t("Android Auto"), t("Back"), t("Keep Cuelet Running"), t("Back"), t("Back"), t("Run Log"), t("Back"))
         visit(t("Run “%s”", "העתקה"), t("Run Log"), t("Back"))
         visit(t("New Automation"), t("Cancel"), "בוקר", t("Add Action"), t("Send SMS"), t("Charging"), t("On Wi-Fi network"))
         visit("${t("Time")}: ${Clock.text(450)}", t("Cancel"), t("Done"), t("Keep Editing"), t("Run Now"), t("OK"), t("Cancel"), t("Keep Editing"))

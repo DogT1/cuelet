@@ -154,6 +154,22 @@ class AppViewModelTest {
         assertEquals(Hue.GREEN.name, model.editing!!.draft.color, "the next colour")
     }
 
+    /** Its page was open while it ran and turned itself off. Whoever saves that page didn't ask for it to be on again. */
+    @Test fun savingDoesNotTurnItOnAgain() = open { model ->
+        val id = app.repo.save(morning.copy(once = true))
+        until("it is there") { model.names().size == 1 }
+        model.edit(model.automations.value!!.single())
+        app.repo.change(id) { it.copy(enabled = false) }
+        model.type("Evening")
+        model.saveDraft()
+        until("it is saved") { model.names() == listOf("Evening") }
+        assertFalse(model.automations.value!!.single().enabled)
+        model.edit(model.automations.value!!.single())
+        model.editing!!.edit { copy(enabled = true) }
+        model.saveDraft()
+        until("the switch in the editor counts") { model.automations.value!!.single().enabled }
+    }
+
     @Test fun aCopyDoesNotRunByItself() = open { model ->
         val names = listOf("Morning", "Light", "Morning 2", "Light 2")
         app.repo.save(morning)

@@ -3,8 +3,11 @@ package com.tuvin.pixelautomations
 import com.tuvin.pixelautomations.editor.Draft
 import com.tuvin.pixelautomations.editor.Entry
 import com.tuvin.pixelautomations.editor.Kind
+import com.tuvin.pixelautomations.editor.about
 import com.tuvin.pixelautomations.editor.actionCatalog
 import com.tuvin.pixelautomations.editor.conditionCatalog
+import com.tuvin.pixelautomations.editor.gallery
+import com.tuvin.pixelautomations.editor.gaps
 import com.tuvin.pixelautomations.editor.make
 import com.tuvin.pixelautomations.editor.of
 import com.tuvin.pixelautomations.editor.search
@@ -12,10 +15,15 @@ import com.tuvin.pixelautomations.editor.suggestions
 import com.tuvin.pixelautomations.editor.triggerCatalog
 import com.tuvin.pixelautomations.model.Action
 import com.tuvin.pixelautomations.model.Apps
+import com.tuvin.pixelautomations.model.AutomationJson
 import com.tuvin.pixelautomations.model.Condition
 import com.tuvin.pixelautomations.model.Radio
+import com.tuvin.pixelautomations.model.Slot
 import com.tuvin.pixelautomations.model.Trigger
 import com.tuvin.pixelautomations.setup.I18n
+import com.tuvin.pixelautomations.ui.Hue
+import com.tuvin.pixelautomations.ui.Symbols
+import kotlin.test.assertNotNull
 import org.junit.After
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -68,6 +76,25 @@ class CatalogTest {
         assertEquals(listOf("Time of Day"), triggers, "found by its explanation, although the row shows an example")
         I18n.useForTest(true)
         assertEquals(1, found("פנס").size)
+    }
+
+    /** What someone picks in the gallery is whole, apart from what only they can know. */
+    @Test fun readyMadeOnesAreWhole() = inBothLanguages {
+        val ideas = gallery(Apps.MESSAGES).flatMap { it.second }
+        assertEquals(ideas.size, ideas.map { it.name }.toSet().size, "two with the same name")
+        ideas.forEach { a ->
+            assertNotNull(Symbols.named(a.symbol), a.name)
+            assertNotNull(Hue.named(a.color), a.name)
+            assertEquals(a, AutomationJson.decode(AutomationJson.encode(a)), a.name)
+            assertTrue(a.about().isNotBlank(), a.name)
+            val open = when (a.trigger) {
+                is Trigger.Arrive -> listOf(Slot.PLACE)
+                is Trigger.Leave -> listOf(Slot.PLACE, Slot.PHONE)
+                is Trigger.Notification -> listOf(Slot.APPS)
+                else -> if (a.actions.any { it is Action.SendLocation }) listOf(Slot.CONTACT) else emptyList()
+            }
+            assertEquals(open, Draft.of(a).gaps(emptyList()).map { it.slot }, a.name)
+        }
     }
 
     /** A name that isn't in the list any more would silently leave a gap. */

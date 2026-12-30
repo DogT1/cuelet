@@ -42,9 +42,11 @@ class SwipeTest : Touches() {
             assertNull(find("All Shortcuts"), "the page before has gone")
             swipe(700, steps = steps)
             assertEquals(2, model.tab)
+            swipe(700, steps = steps)
+            assertEquals(3, model.tab)
             swipe(700, steps = steps) // there is nothing beyond it
-            assertEquals(2, model.tab)
-            repeat(3) { swipe(-700, steps = steps) }
+            assertEquals(3, model.tab)
+            repeat(4) { swipe(-700, steps = steps) }
             assertEquals(0, model.tab)
             assertEquals(0f, find("All Shortcuts")!!.left - 42f, "in its place")
         }
@@ -204,14 +206,16 @@ class SwipeTest : Touches() {
 
     @Test fun withoutAnimationsItIsThereAtOnce() {
         start(Action.CopyToClipboard("a"), moving = false, trigger = Trigger.Charger(true))
-        for (to in listOf(1, 2, 2)) {
+        for (to in listOf(1, 2, 3, 3)) {
             swipe(500, steps = 6, rest = 200)
             assertEquals(to, model.tab)
         }
         swipe(300, steps = 60, rest = 200)
-        assertEquals(2, model.tab)
-        swipe(-500, steps = 6, rest = 200)
-        assertEquals(1, model.tab)
+        assertEquals(3, model.tab)
+        for (to in listOf(2, 1)) {
+            swipe(-500, steps = 6, rest = 200)
+            assertEquals(to, model.tab)
+        }
         touch(onScreen("No. 9")) { until("the menu") { find("Duplicate") != null } }
     }
 

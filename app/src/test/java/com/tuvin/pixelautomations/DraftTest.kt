@@ -31,6 +31,7 @@ import com.tuvin.pixelautomations.model.AutomationJson
 import com.tuvin.pixelautomations.model.Condition
 import com.tuvin.pixelautomations.model.MenuOption
 import com.tuvin.pixelautomations.model.Place
+import com.tuvin.pixelautomations.model.PutBack
 import com.tuvin.pixelautomations.model.RunMode
 import com.tuvin.pixelautomations.model.SendMode
 import com.tuvin.pixelautomations.model.SendVia
@@ -73,7 +74,7 @@ class DraftTest {
         val steps = actionCatalog().flatMap { g -> g.entries.map { it.make() } } +
             conditionCatalog().flatMap { g -> g.entries.map { Action.If(it.make(), listOf(a), listOf(b)) } }
         (Kind.entries.map { it.make(Apps.MESSAGES) } + Trigger.Manual).forEach { trigger ->
-            val saved = Automation(7, "Name", false, trigger, steps, RunMode.IMMEDIATELY, true, "PINK", "heart")
+            val saved = Automation(7, "Name", false, trigger, steps, RunMode.IMMEDIATELY, true, "PINK", "heart", once = true, putBack = PutBack(90))
             assertEquals(saved, Draft.of(saved).build())
             assertEquals(saved, trip(Draft.of(saved)).build())
             assertEquals(saved, AutomationJson.decode(AutomationJson.encode(saved)))

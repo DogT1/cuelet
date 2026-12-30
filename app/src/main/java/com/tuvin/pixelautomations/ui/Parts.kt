@@ -376,7 +376,7 @@ fun TabBar(tabs: List<Tab>, chosen: Int, onPick: (Int) -> Unit) = Capped {
             val on = i == chosen
             val touch = remember { MutableInteractionSource() }
             Column(
-                Modifier.weight(1f).selectable(on, touch, plainTouch(), role = Role.Tab) { onPick(i) }.heightIn(min = 54.dp).padding(top = 5.dp, bottom = 3.dp),
+                Modifier.weight(1f).align(Alignment.Top).selectable(on, touch, plainTouch(), role = Role.Tab) { onPick(i) }.heightIn(min = 54.dp).padding(top = 5.dp, bottom = 3.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box {
@@ -389,7 +389,7 @@ fun TabBar(tabs: List<Tab>, chosen: Int, onPick: (Int) -> Unit) = Capped {
                     }
                 }
                 Text(
-                    tab.name, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    tab.name, style = MaterialTheme.typography.labelSmall, maxLines = if (' ' in tab.name) 2 else 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                     color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

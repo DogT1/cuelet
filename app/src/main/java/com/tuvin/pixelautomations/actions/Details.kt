@@ -26,11 +26,14 @@ import java.time.format.FormatStyle
 
 /**
  * What started a run, for its steps: a message and who sent it, for example. It is only kept in memory, until the run has
- * ended or the question before it is answered, and never gets into the run log. [reply]: the way back to the sender.
+ * ended or the question before it is answered, and never gets into the run log. [reply]: the way back to the sender. [notice]: the
+ * notification that started it, by Android's key, and [sentAt] the time of its message. [holder]: the automation that puts back afterwards what the steps change, see [Afterwards].
  */
-class Details(private val values: Map<Detail, String> = emptyMap(), val reply: ReplyTo? = null) {
+class Details(private val values: Map<Detail, String> = emptyMap(), val reply: ReplyTo? = null, val notice: String? = null, val holder: Long? = null, val sentAt: Long = 0) {
     /** The same, with [others] where nothing is known yet. */
-    fun orElse(others: Map<Detail, String>) = Details(others + values, reply)
+    fun orElse(others: Map<Detail, String>) = Details(others + values, reply, notice, holder, sentAt)
+
+    fun heldBy(id: Long) = Details(values, reply, notice, id, sentAt)
 
     operator fun contains(detail: Detail) = detail in values
 

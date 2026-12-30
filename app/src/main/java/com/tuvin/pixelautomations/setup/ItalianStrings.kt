@@ -9,7 +9,7 @@ object ItalianStrings {
         "Cancel" to "Annulla",
         "Done" to "Fatto",
         "New Automation" to "Nuova automazione",
-        "Run Log" to "Registro esecuzioni",
+        "Run Log" to "Registro",
         "Connections" to "Connessioni",
         "Permissions" to "Autorizzazioni",
         "Add Action" to "Aggiungi azione",
@@ -215,7 +215,7 @@ object ItalianStrings {
         // Groups and names in the lists
         "Time & routine" to "Orari e routine",
         "Places & travel" to "Luoghi e spostamenti",
-        "Messages & payments" to "Messaggi e pagamenti",
+        "Calls, messages & payments" to "Chiamate, messaggi e pagamenti",
         "Battery & power" to "Batteria e ricarica",
         "Apps & sound" to "App e suoni",
         "Place & camera" to "Luogo e foto",

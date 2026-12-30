@@ -2,7 +2,6 @@ package com.tuvin.pixelautomations
 
 import android.annotation.SuppressLint
 import android.content.Intent
-import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.os.PowerManager
@@ -12,10 +11,8 @@ import android.view.View
 import android.view.ViewTreeObserver
 import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
@@ -27,7 +24,6 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -51,12 +47,15 @@ import androidx.lifecycle.lifecycleScope
 import com.tuvin.pixelautomations.car.CarPage
 import com.tuvin.pixelautomations.classic.ClassicApp
 import com.tuvin.pixelautomations.classic.ClassicEvents
+import com.tuvin.pixelautomations.editor.AlivePage
 import com.tuvin.pixelautomations.editor.AppViewModel
 import com.tuvin.pixelautomations.editor.ConnectionsPage
 import com.tuvin.pixelautomations.editor.DeleteQuestion
+import com.tuvin.pixelautomations.editor.Draft
 import com.tuvin.pixelautomations.editor.EditScreen
 import com.tuvin.pixelautomations.editor.Editing
 import com.tuvin.pixelautomations.editor.EditorEvents
+import com.tuvin.pixelautomations.editor.GALLERY
 import com.tuvin.pixelautomations.editor.Home
 import com.tuvin.pixelautomations.editor.HomeEvents
 import com.tuvin.pixelautomations.editor.HomeState
@@ -65,6 +64,7 @@ import com.tuvin.pixelautomations.editor.Screen
 import com.tuvin.pixelautomations.editor.SettingsPage
 import com.tuvin.pixelautomations.editor.TutorialPage
 import com.tuvin.pixelautomations.editor.gaps
+import com.tuvin.pixelautomations.editor.openSettings
 import com.tuvin.pixelautomations.editor.runners
 import com.tuvin.pixelautomations.model.Automation
 import com.tuvin.pixelautomations.model.sends
@@ -75,6 +75,7 @@ import com.tuvin.pixelautomations.setup.Updates
 import com.tuvin.pixelautomations.setup.t
 import com.tuvin.pixelautomations.ui.Alert
 import com.tuvin.pixelautomations.ui.Answer
+import com.tuvin.pixelautomations.ui.BarsInTheme
 import com.tuvin.pixelautomations.ui.CueletTheme
 import com.tuvin.pixelautomations.ui.LateTaps
 import com.tuvin.pixelautomations.ui.ThemeSettings
@@ -122,7 +123,7 @@ class MainActivity : ComponentActivity() {
                 val json = withContext(Dispatchers.IO) { contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() } }
                 vm.importJson(json)
             }
-            toast(done.fold({ if (it == 1) t("Imported 1 shortcut") else t("Imported %d shortcuts", it) }, { t("Import failed: not a Cuelet file (%s)", it.message) }))
+            toast(done.fold({ if (it == 1) t("Imported 1 shortcut") else t("Imported %d shortcuts", it) }, { t("Import failed: not a Cuelet file, or one from a newer version (%s)", it.message) }))
         }
     }
 
@@ -154,14 +155,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         waitForTheList()
         setContent {
-            // The symbols in Android's own bars go with the app's theme, not with the phone's.
-            val dark = ThemeSettings.isDark(isSystemInDarkTheme())
-            DisposableEffect(dark) {
-                val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
-                enableEdgeToEdge(bars, bars)
-                window.isNavigationBarContrastEnforced = false
-                onDispose {}
-            }
+            BarsInTheme()
             val style = ThemeSettings.style
             LaunchedEffect(style) {
                 setTheme(style)
@@ -233,11 +227,13 @@ class MainActivity : ComponentActivity() {
                             ),
                             remember {
                                 HomeEvents(
-                                    onTab = vm::show, onSettings = { vm.open(Screen.SETTINGS) }, onUnblock = ::askBatteryExemption, onNew = vm::new,
+                                    onTab = vm::show, onSettings = { vm.open(Screen.SETTINGS) }, onUnblock = ::askBatteryExemption,
+                                    onAlive = { vm.open(Screen.ALIVE) }, onNew = vm::new,
                                     onEdit = { if (!again(it)) vm.edit(it) }, onRun = ::run, onStop = { if (!again(it)) vm.stop(it.id) }, onSave = { vm.save(it) },
                                     onDuplicate = { vm.duplicate(it) }, onShare = ::share,
                                     onDelete = { vm.delete(it) }, onUndoDelete = vm::undoDelete, onUndoGone = { vm.deleted = emptyList() },
                                     onFreshShown = { vm.fresh = null }, onHintClosed = { vm.practice = null }, onVoice = { vm.open(Screen.VOICE) },
+                                    onIdea = { vm.begin(Draft.of(it)) },
                                 )
                             },
                         )
@@ -256,7 +252,7 @@ class MainActivity : ComponentActivity() {
                                     onRun = { run(editing.draft.build()) }, onStop = { if (!again(editing.draft.build())) vm.stop(editing.draft.id) },
                                     onHintClosed = { vm.practice = null; vm.heard = null },
                                 ),
-                                vm.practice?.takeIf { it.id == null }, vm.heard,
+                                vm.practice?.takeIf { it.id == null }, vm.heard, idea = vm.tab == GALLERY && editing.base == null,
                             )
                         }
                         Screen.SETTINGS -> {
@@ -264,7 +260,7 @@ class MainActivity : ComponentActivity() {
                             SettingsPage(
                                 refresh, onBack = { vm.close(Screen.SETTINGS) }, onTutorial = { vm.open(Screen.TUTORIAL) },
                                 onConnections = { vm.open(Screen.CONNECTIONS) }, onCar = { vm.open(Screen.CAR) },
-                                onExport = ::exportAll, onImport = ::importSome, onUnblock = ::askBatteryExemption,
+                                onExport = ::exportAll, onImport = ::importSome, onAlive = { vm.open(Screen.ALIVE) }, onUnblock = ::askBatteryExemption,
                             )
                         }
                         Screen.CONNECTIONS -> {
@@ -276,6 +272,13 @@ class MainActivity : ComponentActivity() {
                         Screen.CAR -> {
                             BackHandler { vm.close(Screen.CAR) }
                             CarPage(onBack = { vm.close(Screen.CAR) })
+                        }
+                        Screen.ALIVE -> {
+                            BackHandler { vm.close(Screen.ALIVE) }
+                            AlivePage(
+                                refresh, all.orEmpty(), log.orEmpty(), from = if (Screen.SETTINGS in vm.screens) t("Settings") else t("Automation"),
+                                onBack = { vm.close(Screen.ALIVE) }, onUnblock = ::askBatteryExemption,
+                            )
                         }
                         Screen.VOICE -> {
                             BackHandler { vm.close(Screen.VOICE) }
@@ -329,7 +332,9 @@ class MainActivity : ComponentActivity() {
 
     @SuppressLint("BatteryLife") // personal sideloaded app; the user asked for reliable background triggers
     private fun askBatteryExemption() {
-        startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+        // Some makers left this question out of their Android. Cuelet's own page there has the same setting.
+        runCatching { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }
+            .onFailure { openSettings(this, Permissions.BATTERY) }
     }
 }
 

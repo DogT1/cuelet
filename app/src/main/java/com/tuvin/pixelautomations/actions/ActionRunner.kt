@@ -1,20 +1,26 @@
 package com.tuvin.pixelautomations.actions
 
+import android.app.KeyguardManager
 import android.app.PendingIntent
 import com.tuvin.pixelautomations.setup.Permissions
 import com.tuvin.pixelautomations.setup.t
 import android.app.Notification
 import android.app.NotificationManager
+import android.app.UiModeManager
 import android.bluetooth.BluetoothManager
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.hardware.display.DisplayManager
+import android.graphics.Point
 import android.media.AudioManager
 import android.net.Uri
 import android.net.wifi.WifiManager
+import android.os.PowerManager
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.VibratorManager
@@ -22,11 +28,14 @@ import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
+import android.view.Display
 import android.view.KeyEvent
+import android.view.Surface
 import com.tuvin.pixelautomations.triggers.Locations
 import android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN
 import android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT
 import com.tuvin.pixelautomations.app
+import com.tuvin.pixelautomations.engine.NotifListener
 import com.tuvin.pixelautomations.engine.Notifications
 import com.tuvin.pixelautomations.engine.TAG
 import com.tuvin.pixelautomations.model.Action
@@ -37,6 +46,7 @@ import com.tuvin.pixelautomations.model.RingerMode
 import com.tuvin.pixelautomations.model.SendMode
 import com.tuvin.pixelautomations.model.SendVia
 import com.tuvin.pixelautomations.model.Toggle
+import com.tuvin.pixelautomations.model.Turn
 import com.tuvin.pixelautomations.model.VolumeStream
 import com.tuvin.pixelautomations.model.label
 import com.tuvin.pixelautomations.model.shown
@@ -87,7 +97,7 @@ object ActionRunner {
         val filled = action.texts { text, into -> details.fill(ctx, text, into) }
         report.inserted = filled != action
         try {
-            step(ctx, filled, action, report, depth, details)
+            Afterwards.around(ctx, details.holder, filled) { step(ctx, filled, action, report, depth, details) }
         } catch (e: Exception) {
             throw report.safe(e)
         }
@@ -126,23 +136,9 @@ object ActionRunner {
             )
             check(r.ok) { "Home Assistant → HTTP ${r.code}" }
         }
-        is Action.SetVolume -> {
-            val am = ctx.getSystemService(AudioManager::class.java)
-            val stream = when (action.stream) {
-                VolumeStream.MEDIA -> AudioManager.STREAM_MUSIC
-                VolumeStream.RING -> AudioManager.STREAM_RING
-                VolumeStream.NOTIFICATION -> AudioManager.STREAM_NOTIFICATION
-                VolumeStream.ALARM -> AudioManager.STREAM_ALARM
-            }
-            val max = am.getStreamMaxVolume(stream)
-            am.setStreamVolume(stream, (action.percent.coerceIn(0, 100) / 100.0 * max).roundToInt(), 0)
-        }
+        is Action.SetVolume -> ctx.getSystemService(AudioManager::class.java).run { setStreamVolume(action.stream.type, level(action), 0) }
         is Action.SetRinger -> {
-            ctx.getSystemService(AudioManager::class.java).ringerMode = when (action.mode) {
-                RingerMode.NORMAL -> AudioManager.RINGER_MODE_NORMAL
-                RingerMode.VIBRATE -> AudioManager.RINGER_MODE_VIBRATE
-                RingerMode.SILENT -> AudioManager.RINGER_MODE_SILENT
-            }
+            ctx.getSystemService(AudioManager::class.java).ringerMode = action.mode.type
         }
         is Action.SetDnd -> attempt(report) {
             val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -155,13 +151,14 @@ object ActionRunner {
             } ?: error(t(if (action.on) "Do Not Disturb is still off" else "Do Not Disturb is still on: you, a schedule or another app turned it on"))
         }
         is Action.Flashlight -> Torch.set(ctx, action.mode)
-        is Action.Brightness -> {
-            check(Settings.System.canWrite(ctx)) { t("Allow “Modify system settings” for Cuelet") }
-            val cr = ctx.contentResolver
-            Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
-            Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, (action.percent.coerceIn(1, 100) * 255 / 100))
-            Unit
-        }
+        is Action.Brightness -> set(
+            ctx, Settings.System.SCREEN_BRIGHTNESS_MODE to Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL,
+            Settings.System.SCREEN_BRIGHTNESS to action.percent.coerceIn(1, 100) * 255 / 100,
+        )
+        is Action.RotateScreen ->
+            if (action.way == Turn.WITH_PHONE) set(ctx, Settings.System.ACCELEROMETER_ROTATION to 1)
+            else set(ctx, Settings.System.USER_ROTATION to rotation(ctx, upright = action.way == Turn.UPRIGHT), Settings.System.ACCELEROMETER_ROTATION to 0)
+        is Action.ScreenTimeout -> set(ctx, Settings.System.SCREEN_OFF_TIMEOUT to if (action.seconds == 0) Int.MAX_VALUE else action.seconds * 1000)
         is Action.Speak -> attempt(report) { Speech.say(ctx, action.text) }
         is Action.CopyToClipboard -> ctx.getSystemService(ClipboardManager::class.java)
             .setPrimaryClip(ClipData.newPlainText("Cuelet", action.text))
@@ -192,13 +189,21 @@ object ActionRunner {
                 Toggle.OFF -> false
                 Toggle.TOGGLE -> !radioIsOn(ctx, action.radio)
             }
-            if (ShizukuShell.permitted()) {
+            if (action.radio == Radio.DARK_MODE && darkMode(ctx, on)) {
+                // done, without any help
+            } else if (ShizukuShell.permitted()) {
                 ShizukuShell.run(ShizukuShell.radioCommand(action.radio, on))
+                // Android leaves it off while the phone charges, without a word.
+                if (action.radio == Radio.BATTERY_SAVER && on) attempt(report) {
+                    withTimeoutOrNull(1_000) { while (!radioIsOn(ctx, action.radio)) delay(50) } ?: error(t("Battery Saver stays off while the phone is charging"))
+                }
             } else {
                 // Without Shizuku, Android only lets apps open the switch for the user (one tap). No tap is needed if it is
                 // right already, but the mobile data setting isn't sure to be right: phones with two SIMs keep one per SIM.
                 val right = action.radio != Radio.MOBILE_DATA && radioIsOn(ctx, action.radio) == on
-                startFromBackground(ctx, Intent(radioPanel(action.radio)), action.radio.label, report, lastTapIsYours = !right)
+                // Not every maker has a page for it, and a notification that leads nowhere says nothing.
+                val page = Intent(radioPanel(action.radio)).takeIf { it.resolveActivity(ctx.packageManager) != null } ?: Intent(Settings.ACTION_SETTINGS)
+                startFromBackground(ctx, page, action.radio.label, report, lastTapIsYours = !right)
             }
             Unit
         }
@@ -275,6 +280,18 @@ object ActionRunner {
                 else -> report.notes += t("Nothing to reply to: no message started this")
             }
         }
+        is Action.Ring -> attempt(report) {
+            // The page with its text comes up over the lock screen. Whose notifications hide what they say there doesn't want to read it there either.
+            val secret = report.inserted && ctx.getSystemService(KeyguardManager::class.java).isDeviceLocked &&
+                Settings.Secure.getInt(ctx.contentResolver, "lock_screen_allow_private_notifications", 0) == 0
+            val mute = ctx.getSystemService(AudioManager::class.java).isStreamMute(AudioManager.STREAM_ALARM)
+            Ringing.ring(ctx, if (secret) "" else action.text)
+            if (mute) report.notes += t("Nobody heard it: Do Not Disturb lets no alarms through")
+        }
+        is Action.HideNotification -> attempt(report) {
+            if (details.notice == null) report.notes += t("Nothing to hide: no notification started this")
+            else NotifListener.hide(details.notice, action.minutes, details.sentAt)?.let { report.notes += it }
+        }
         is Action.If -> {
             val branch = if (Conditions.holds(action.condition, Conditions.read(ctx, action.condition))) action.then else action.otherwise
             branch.forEach { run(ctx, it, report, depth, details) }
@@ -295,7 +312,7 @@ object ActionRunner {
     }
 
     /**
-     * For photos, recordings, texts, the location, notifications, speech, Do Not Disturb, alarms and timers: a failure goes
+     * For photos, recordings, texts, the location, notifications, speech, ringing, Do Not Disturb, alarms and timers: a failure goes
      * into the log but doesn't cancel the steps after it, so a text that can't be sent doesn't cost you the photo that follows.
      */
     private suspend inline fun attempt(report: RunReport, step: () -> Unit) {
@@ -316,7 +333,7 @@ object ActionRunner {
      */
     private suspend fun startFromBackground(ctx: Context, intent: Intent, what: String, report: RunReport, lastTapIsYours: Boolean = false) {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (ctx.app.inFront || Settings.canDrawOverlays(ctx) || Permissions.granted(ctx, Permissions.ACCESSIBILITY)) {
+        if (ctx.app.mayOpen || Settings.canDrawOverlays(ctx) || Permissions.granted(ctx, Permissions.ACCESSIBILITY)) {
             ctx.startActivity(intent)
             if (lastTapIsYours) report.notes += t("Opened %s: the last tap is yours", what)
         } else attempt(report) {
@@ -325,21 +342,70 @@ object ActionRunner {
         }
     }
 
+    /** Changes Android's own settings, one after the other. The user has to allow it once. */
+    private fun set(ctx: Context, vararg values: Pair<String, Int>) {
+        check(Settings.System.canWrite(ctx)) { t("Allow “Modify system settings” for Cuelet") }
+        values.forEach { (key, value) -> Settings.System.putInt(ctx.contentResolver, key, value) }
+    }
+
+    /** Android counts the turns from how the screen was built in. That is upright in a phone and sideways in most tablets. */
+    @Suppress("DEPRECATION")
+    internal fun rotation(ctx: Context, upright: Boolean): Int {
+        val display = ctx.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+        val size = Point().also(display::getRealSize)
+        val turned = display.rotation == Surface.ROTATION_90 || display.rotation == Surface.ROTATION_270
+        val builtUpright = (size.x < size.y) != turned
+        return if (upright == builtUpright) Surface.ROTATION_0 else Surface.ROTATION_90
+    }
+
+    /** Whether an app may switch it is up to the phone's maker. Google's phones leave it as it is, and only say so in the system log. */
+    private suspend fun darkMode(ctx: Context, on: Boolean): Boolean {
+        ctx.getSystemService(UiModeManager::class.java).nightMode = if (on) UiModeManager.MODE_NIGHT_YES else UiModeManager.MODE_NIGHT_NO
+        return withTimeoutOrNull(1_500) {
+            while (Conditions.isDark(ctx) != on) delay(50)
+            true
+        } ?: false
+    }
+
     /** The settings panel or page with the switch, for when Shizuku isn't available. */
     private fun radioPanel(radio: Radio): String = when (radio) {
         Radio.WIFI -> Settings.Panel.ACTION_WIFI
         Radio.MOBILE_DATA -> Settings.Panel.ACTION_INTERNET_CONNECTIVITY
         Radio.BLUETOOTH -> Settings.ACTION_BLUETOOTH_SETTINGS
         Radio.AIRPLANE -> Settings.ACTION_AIRPLANE_MODE_SETTINGS
+        Radio.DARK_MODE -> "android.settings.DARK_THEME_SETTINGS"
+        Radio.BATTERY_SAVER -> Settings.ACTION_BATTERY_SAVER_SETTINGS
     }
 
-    private fun radioIsOn(ctx: Context, radio: Radio): Boolean = when (radio) {
+    internal fun radioIsOn(ctx: Context, radio: Radio): Boolean = when (radio) {
         Radio.WIFI -> ctx.getSystemService(WifiManager::class.java).isWifiEnabled
         Radio.BLUETOOTH -> ctx.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true
         Radio.MOBILE_DATA -> Settings.Global.getInt(ctx.contentResolver, "mobile_data", 1) == 1
         Radio.AIRPLANE -> Settings.Global.getInt(ctx.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1
+        Radio.DARK_MODE -> Conditions.isDark(ctx)
+        Radio.BATTERY_SAVER -> ctx.getSystemService(PowerManager::class.java).isPowerSaveMode
     }
 }
+
+/** What Android calls it. */
+internal val RingerMode.type: Int
+    get() = when (this) {
+        RingerMode.NORMAL -> AudioManager.RINGER_MODE_NORMAL
+        RingerMode.VIBRATE -> AudioManager.RINGER_MODE_VIBRATE
+        RingerMode.SILENT -> AudioManager.RINGER_MODE_SILENT
+    }
+
+/** What Android calls it. */
+internal val VolumeStream.type: Int
+    get() = when (this) {
+        VolumeStream.MEDIA -> AudioManager.STREAM_MUSIC
+        VolumeStream.RING -> AudioManager.STREAM_RING
+        VolumeStream.NOTIFICATION -> AudioManager.STREAM_NOTIFICATION
+        VolumeStream.ALARM -> AudioManager.STREAM_ALARM
+    }
+
+/** What Android calls the percent of this [step]: it only knows a few volumes. */
+internal fun AudioManager.level(step: Action.SetVolume): Int = (step.percent.coerceIn(0, 100) / 100.0 * getStreamMaxVolume(step.stream.type)).roundToInt()
 
 /** iOS "Show Notification". */
 object ShowNotificationAction {
@@ -374,6 +440,23 @@ object Torch {
     @Volatile private var watching = false
 
     fun set(ctx: Context, mode: Toggle) {
+        val id = watch(ctx)
+        val target = when (mode) {
+            Toggle.ON -> true
+            Toggle.OFF -> false
+            Toggle.TOGGLE -> !on
+        }
+        ctx.getSystemService(CameraManager::class.java).setTorchMode(id, target)
+        on = target
+    }
+
+    fun isOn(ctx: Context): Boolean {
+        watch(ctx)
+        return on
+    }
+
+    /** Looks out for changes by others from the first time on. Gives the camera that has the light. */
+    private fun watch(ctx: Context): String {
         val cm = ctx.getSystemService(CameraManager::class.java)
         val id = cm.cameraIdList.firstOrNull {
             cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
@@ -387,13 +470,7 @@ object Torch {
             watching = true
             SystemClock.sleep(150) // let the callback report the current state before toggling
         }
-        val target = when (mode) {
-            Toggle.ON -> true
-            Toggle.OFF -> false
-            Toggle.TOGGLE -> !on
-        }
-        cm.setTorchMode(id, target)
-        on = target
+        return id
     }
 }
 

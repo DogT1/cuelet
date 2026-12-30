@@ -16,11 +16,8 @@ class WatchListener : WearableListenerService() {
         if (event.path != WorkoutTrigger.PATH) return
         val e = WorkoutTrigger.decode(event.data) ?: return
         Log.i(TAG, "watch workout ${if (e.started) "start" else "end"} ${e.type}")
-        val ctx = applicationContext
         val workout = t(workoutName(e.type))
         val why = t(if (e.started) "%s started on the watch" else "%s ended on the watch", workout)
-        Engine.scope.launchCatching {
-            Engine.onEvent(ctx, why, Details(mapOf(Detail.WORKOUT to workout))) { a -> (a.trigger as? Trigger.Workout)?.let { WorkoutTrigger.matches(it, e) } == true }
-        }
+        Engine.event(applicationContext, why, Details(mapOf(Detail.WORKOUT to workout))) { t -> t is Trigger.Workout && WorkoutTrigger.matches(t, e) }
     }
 }

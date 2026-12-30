@@ -9,6 +9,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Update
+import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -84,6 +85,9 @@ class AutomationRepository(private val db: AppDb) {
             db.automations().update(AutomationRow(a.id, AutomationJson.encode(a)))
             a.id
         }
+
+    /** Changes the saved one, or leaves it if [how] gives null. Returns whether it was changed. Nobody else can save it in between. */
+    suspend fun change(id: Long, how: (Automation) -> Automation?): Boolean = db.withTransaction { get(id)?.let(how)?.let { save(it) } != null }
 
     suspend fun delete(id: Long) = db.automations().delete(id)
 

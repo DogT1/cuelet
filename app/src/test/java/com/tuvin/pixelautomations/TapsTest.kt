@@ -335,7 +335,8 @@ class TapsTest : Touches() {
     @Test fun aKeyboardGetsToTheEndOfAPage() {
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
         start(Action.Vibrate())
-        for ((page, end) in listOf(Screen.SETTINGS to "Version ", Screen.CONNECTIONS to "Not running. ", Screen.TUTORIAL to "A shortcut does ")) {
+        val ends = listOf(Screen.SETTINGS to "Version ", Screen.CONNECTIONS to "Not running. ", Screen.TUTORIAL to "A shortcut does ", Screen.ALIVE to "“Force stop” ")
+        for ((page, end) in ends) {
             model.open(page)
             pass(800)
             panes().last().view.requestFocus()

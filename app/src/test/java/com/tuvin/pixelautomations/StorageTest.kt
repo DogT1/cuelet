@@ -48,6 +48,18 @@ class StorageTest {
         assertNull(repo.get(id))
     }
 
+    /** The engine and an open page may both want to change something about it. */
+    @Test fun whatIsChangedIsWhatIsSavedNow() = runTest {
+        val id = repo.save(Automation(name = "New", trigger = Trigger.Manual, actions = emptyList()))
+        assertEquals(true, repo.change(id) { it.copy(enabled = false) })
+        assertEquals(true, repo.change(id) { it.copy(name = "Newer") })
+        assertEquals("Newer" to false, repo.get(id)!!.run { name to enabled })
+        assertEquals(false, repo.change(id) { null }, "nothing to do")
+        repo.delete(id)
+        assertEquals(false, repo.change(id) { it.copy(name = "Newest") })
+        assertEquals(emptyList(), repo.all(), "it is gone")
+    }
+
     /** Undo can come for one that is back already. */
     @Test fun whatIsStillThereIsNotRestored() = runTest {
         val id = repo.save(Automation(name = "New", trigger = Trigger.Manual, actions = emptyList()))

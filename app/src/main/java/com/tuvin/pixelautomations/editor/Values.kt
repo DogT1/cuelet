@@ -3,6 +3,7 @@ package com.tuvin.pixelautomations.editor
 import com.tuvin.pixelautomations.model.Action
 import com.tuvin.pixelautomations.model.AlarmEvent
 import com.tuvin.pixelautomations.model.Automation
+import com.tuvin.pixelautomations.model.CallEvent
 import com.tuvin.pixelautomations.model.Condition
 import com.tuvin.pixelautomations.model.Internet
 import com.tuvin.pixelautomations.model.LevelCondition
@@ -15,7 +16,10 @@ import com.tuvin.pixelautomations.model.Slot
 import com.tuvin.pixelautomations.model.SolarEvent
 import com.tuvin.pixelautomations.model.Toggle
 import com.tuvin.pixelautomations.model.Trigger
+import com.tuvin.pixelautomations.model.Turn
 import com.tuvin.pixelautomations.model.VolumeStream
+import com.tuvin.pixelautomations.model.duration
+import com.tuvin.pixelautomations.model.hours
 import com.tuvin.pixelautomations.model.label
 import com.tuvin.pixelautomations.model.offsetLabel
 import com.tuvin.pixelautomations.model.solarOffsets
@@ -41,8 +45,15 @@ fun Trigger.options(slot: Slot): Options<Trigger>? = when (this) {
     is Trigger.BeforeCommute -> if (slot != Slot.BEFORE) null else listOf(0, 5, 10, 15, 30, 60).map {
         (if (it == 0) t("At departure") else t("%d min before", it)) to copy(minutesBefore = it)
     }
+    is Trigger.Every -> if (slot != Slot.LENGTH) null else intervals.and(minutes).map { hours(it) to copy(minutes = it) }
     else -> if (slot == Slot.EVENT) events() else null
 }
+
+/** Each fits a whole number of times into a day, so that they come at the same times every day. */
+private val intervals = listOf(5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360, 480, 720)
+
+/** These and the one that is [set], which was spoken if it is another one. None at all has its own words. */
+private fun List<Int>.and(set: Int) = if (set == 0 || set in this) this else (this + set).sorted()
 
 private fun Trigger.events(): Options<Trigger>? = when (this) {
     is Trigger.Charger -> listOf(t("Is Connected") to copy(connected = true), t("Is Disconnected") to copy(connected = false))
@@ -53,11 +64,16 @@ private fun Trigger.events(): Options<Trigger>? = when (this) {
     is Trigger.LowPowerMode -> listOf(t("Is Turned On") to copy(on = true), t("Is Turned Off") to copy(on = false))
     is Trigger.AirplaneMode -> listOf(t("Is Turned On") to copy(on = true), t("Is Turned Off") to copy(on = false))
     is Trigger.Bluetooth -> listOf(t("Is Connected") to copy(connected = true), t("Is Disconnected") to copy(connected = false))
+    is Trigger.Headphones -> listOf(t("Connect") to copy(connected = true), t("Disconnect") to copy(connected = false))
     is Trigger.WiFi -> listOf(t("Joins") to copy(joins = true), t("Leaves") to copy(joins = false))
     is Trigger.AndroidAuto -> listOf(t("Connects") to copy(connects = true), t("Disconnects") to copy(connects = false))
     is Trigger.Alarm -> listOf(
         t("Goes Off") to copy(event = AlarmEvent.GOES_OFF), t("Is Snoozed") to copy(event = AlarmEvent.SNOOZED),
         t("Is Stopped") to copy(event = AlarmEvent.STOPPED),
+    )
+    is Trigger.Call -> listOf(
+        t("Comes In") to copy(event = CallEvent.RINGS), t("Is Missed") to copy(event = CallEvent.MISSED),
+        t("Begins") to copy(event = CallEvent.BEGINS), t("Is Over") to copy(event = CallEvent.ENDS),
     )
     is Trigger.Sleep -> listOf(t("Bedtime Begins") to copy(phase = SleepPhase.BEDTIME), t("Waking Up") to copy(phase = SleepPhase.WAKING_UP))
     is Trigger.Focus -> listOf(t("When Turning On") to copy(on = true), t("When Turning Off") to copy(on = false))
@@ -83,6 +99,11 @@ fun Action.options(slot: Slot, others: List<Automation>): Options<Action>? = whe
     )
     is Action.SetDnd -> listOf(t("Turn on") to copy(on = true), t("Turn off") to copy(on = false))
     is Action.Flashlight -> toggles { copy(mode = it) }
+    is Action.RotateScreen -> listOf(
+        t("Turns with the phone") to copy(way = Turn.WITH_PHONE), t("Stays upright") to copy(way = Turn.UPRIGHT), t("Stays sideways") to copy(way = Turn.SIDEWAYS),
+    )
+    is Action.ScreenTimeout -> listOf(15, 30, 60, 120, 300, 600, 1800).and(seconds).map { duration(it) to copy(seconds = it) } + (t("Never") to copy(seconds = 0))
+    is Action.HideNotification -> listOf(t("Never") to copy(minutes = 0)) + listOf(10, 30, 60, 120, 240, 480).and(minutes).map { t("After %s", hours(it)) to copy(minutes = it) }
     is Action.Media -> listOf(
         t("Play/Pause") to copy(command = MediaCommand.PLAY_PAUSE), t("Play") to copy(command = MediaCommand.PLAY),
         t("Pause") to copy(command = MediaCommand.PAUSE), t("Next") to copy(command = MediaCommand.NEXT),

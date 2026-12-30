@@ -23,13 +23,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Assignment
+import androidx.compose.material.icons.outlined.AddBox
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Pending
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.outlined.ToggleOn
 import androidx.compose.material.icons.rounded.AlarmOn
+import androidx.compose.material.icons.rounded.AutoAwesomeMotion
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.IosShare
@@ -63,6 +66,7 @@ import com.tuvin.pixelautomations.model.Automation
 import com.tuvin.pixelautomations.model.RunLogRow
 import com.tuvin.pixelautomations.model.Trigger
 import com.tuvin.pixelautomations.model.flatten
+import com.tuvin.pixelautomations.outside.Outside
 import com.tuvin.pixelautomations.setup.bare
 import com.tuvin.pixelautomations.setup.t
 import com.tuvin.pixelautomations.ui.Alert
@@ -85,7 +89,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.delay
 
 /**
- * What the three tabs show. [all] and [log] are null until they are read from the phone. [runs] and [needs]: by the id of an
+ * What the tabs show. [all] and [log] are null until they are read from the phone. [runs] and [needs]: by the id of an
  * automation, how its run is going and which permissions it still lacks. [heldBack]: Android may delay the
  * triggers to save battery. [deleted]: those that Undo brings back. [fresh]: the one to bring into view. [practice]: a
  * first shortcut was just made, and a hint says how to run it.
@@ -100,6 +104,8 @@ class HomeEvents(
     val onTab: (Int) -> Unit,
     val onSettings: () -> Unit,
     val onUnblock: () -> Unit,
+    /** Opens the page with everything else that could stop the automations. */
+    val onAlive: () -> Unit,
     /** Opens the editor for a new one. */
     val onNew: (Trigger?) -> Unit,
     val onEdit: (Automation) -> Unit,
@@ -116,12 +122,14 @@ class HomeEvents(
     val onHintClosed: () -> Unit,
     /** Opens the page where a shortcut is said. */
     val onVoice: () -> Unit = {},
+    /** Opens a ready-made one in the editor. */
+    val onIdea: (Automation) -> Unit = {},
 )
 
 /** What a page's menus can start for one automation, on top of [HomeEvents]. */
 class CardEvents(val home: HomeEvents, val onRename: (Automation) -> Unit, val onIcon: (Automation) -> Unit, val onDelete: (List<Automation>) -> Unit)
 
-/** The three tabs, each with its own page. */
+/** The tabs, each with its own page. */
 @Composable
 fun Home(state: HomeState, events: HomeEvents) {
     val all = state.all.orEmpty()
@@ -155,10 +163,11 @@ fun Home(state: HomeState, events: HomeEvents) {
     ) {
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f)) {
-                SwipedPages(state.tab, count = 3, events.onTab, on = TabSwipes.on && picked == null) { tab ->
+                SwipedPages(state.tab, count = 4, events.onTab, on = TabSwipes.on && picked == null) { tab ->
                     when (tab) {
                         0 -> ShortcutsPage(state, cards, lifts[0], picked, onPicked = ::pick)
                         1 -> AutomationPage(state, cards, lifts[1])
+                        GALLERY -> GalleryPage(events.onIdea)
                         else -> LogPage(state.log, LocalDate.now())
                     }
                 }
@@ -173,12 +182,13 @@ fun Home(state: HomeState, events: HomeEvents) {
         }
     }
 
+    // Meanwhile it may have turned itself off.
     renaming?.let { a ->
-        TypeDialog(t("Rename"), t("Name"), start = a.title.bare(), yes = t("Save"), onClose = { renaming = null }) { events.onSave(a.copy(name = it)) }
+        TypeDialog(t("Rename"), t("Name"), start = a.title.bare(), yes = t("Save"), onClose = { renaming = null }) { events.onSave((find(a.id) ?: a).copy(name = it)) }
     }
     dressing?.let { a ->
         IconSheet(Draft.of(a), onClose = { dressing = null }) { draft ->
-            dressing = a.copy(color = draft.color, symbol = draft.symbol).also(events.onSave)
+            dressing = (find(a.id) ?: a).copy(color = draft.color, symbol = draft.symbol).also(events.onSave)
         }
     }
     if (deleting.isNotEmpty()) DeleteQuestion(deleting, all, onClose = { deleting = emptyList() }) { gone(deleting) }
@@ -194,6 +204,7 @@ private fun Bottom(state: HomeState, events: HomeEvents, chosen: List<Automation
             Tab(t("My Shortcuts"), Icons.Rounded.GridView),
             Tab(t("Automation"), Icons.Rounded.AlarmOn, note = t("Let automations run in the background").takeIf { state.heldBack }),
             Tab(t("Run Log"), Icons.AutoMirrored.Rounded.Assignment),
+            Tab(t("Gallery"), Icons.Rounded.AutoAwesomeMotion),
         )
         TabBar(tabs, state.tab, events.onTab)
         return
@@ -226,6 +237,7 @@ fun DeleteQuestion(list: List<Automation>, all: List<Automation>, onClose: () ->
  * What can be done to one automation. [row]: it stands in the list of those that run by themselves, where a tap opens it and
  * its switch is right there. [running]: a run of it is going on.
  */
+@Composable
 private fun menuFor(a: Automation, cards: CardEvents, row: Boolean, running: Boolean): List<List<MenuItem>> {
     val home = cards.home
     val edit = MenuItem(t("Edit"), Icons.Outlined.Pending) { home.onEdit(a) }
@@ -234,12 +246,24 @@ private fun menuFor(a: Automation, cards: CardEvents, row: Boolean, running: Boo
     val delete = MenuItem(t("Delete"), Icons.Outlined.Delete, danger = true) { cards.onDelete(listOf(a)) }
     if (row) {
         val run = if (running) MenuItem(t("Stop"), Icons.Outlined.Stop) { home.onStop(a) } else MenuItem(t("Run"), Icons.Outlined.PlayArrow) { home.onRun(a) }
-        return listOf(listOf(run, edit, share), listOf(copy), listOf(delete))
+        return listOf(listOf(run, edit, share), listOf(copy), outside(a), listOf(delete))
     }
     val rename = MenuItem(t("Rename"), Icons.Outlined.Edit) { cards.onRename(a) }
     val icon = MenuItem(t("Choose Icon"), Icons.Outlined.Palette) { cards.onIcon(a) }
     val switch = MenuItem(if (a.enabled) t("Turn Off") else t("Turn On"), Icons.Rounded.PowerSettingsNew) { home.onSave(a.copy(enabled = !a.enabled)) }
-    return listOf(listOf(edit, rename, icon, share), listOfNotNull(copy, switch.takeIf { a.trigger != Trigger.Manual }), listOf(delete))
+    return listOf(listOf(edit, rename, icon, share), listOfNotNull(copy, switch.takeIf { a.trigger != Trigger.Manual }), outside(a), listOf(delete))
+}
+
+/** What puts [a] where it runs without opening the app. There is only one tile, so another one can take its place. */
+@Composable
+fun outside(a: Automation): List<MenuItem> {
+    val ctx = LocalContext.current
+    val icons = remember { Outside.canPin(ctx) }
+    return listOfNotNull(
+        MenuItem(t("Add to Home Screen"), Icons.Outlined.AddBox) { Outside.pin(ctx, a) }.takeIf { icons },
+        if (Outside.tile == a.id) MenuItem(t("Remove from Quick Settings"), Icons.Outlined.ToggleOn) { Outside.clearTile(ctx) }
+        else MenuItem(t("Add to Quick Settings"), Icons.Outlined.ToggleOn) { Outside.addTile(ctx, a) },
+    )
 }
 
 /** How a run is going, for a screen reader. */
@@ -295,9 +319,9 @@ fun Empty(icon: ImageVector, title: String, text: String, button: String? = null
     if (button != null) WideButton(button, Modifier.padding(top = 16.dp), onClick)
 }
 
-/** Android may keep the triggers waiting to save battery. This asks to be left out of that. */
+/** Android may keep the triggers waiting to save battery. This asks to be left out of that, and [onMore] shows what else could stop them. */
 @Composable
-fun HeldBack(modifier: Modifier, onUnblock: () -> Unit) = Column(
+fun HeldBack(modifier: Modifier, onUnblock: () -> Unit, onMore: () -> Unit) = Column(
     modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
         .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 2.dp),
 ) {
@@ -306,5 +330,8 @@ fun HeldBack(modifier: Modifier, onUnblock: () -> Unit) = Column(
         t("Android may delay triggers while battery optimisation is on for this app."), Modifier.padding(end = 12.dp, top = 2.dp),
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.End) { BarButton(t("Allow"), strong = true, onClick = onUnblock) }
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.End) {
+        BarButton(t("More"), onClick = onMore)
+        BarButton(t("Allow"), strong = true, onClick = onUnblock)
+    }
 }

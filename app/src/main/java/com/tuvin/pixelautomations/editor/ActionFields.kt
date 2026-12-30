@@ -58,6 +58,9 @@ internal val timerLengths = ((10..60 step 5) + (90..570 step 60) + (1..20).map {
 
 internal fun aboutReply() = t("Answers in the same chat, through the message's own notification. It only works with the triggers “Message” and “Notification”, and a chat gets at most one reply in 5 minutes.")
 
+internal fun aboutRinging() = t("Plays your alarm sound as loud as it gets, also when the phone is on silent, until you tap Stop or unlock the phone. After ten minutes it stops by itself.")
+internal fun aboutHiding() = t("Takes away the notification that started the automation. It only works with triggers that come from one, such as “Message”, “Email” and “Notification”. When it comes back after a time, new messages in the same chat stay hidden until then too, and start no automation before that.")
+
 /** What was typed as an address. Pasted behind the “https://” that already stands in the field, it would have that twice. */
 internal fun address(typed: String) = typed.trim().replace(Regex("^https?://(?=\\w+://)"), "")
 
@@ -80,6 +83,14 @@ fun ActionFields(
         }
         is Action.Speak -> InputRow(t("Text to speak"), a.text, oneLine = false, problem = missing[Slot.TEXT], ready = ready.at(Slot.TEXT), insert = true) { onChange(a.copy(text = it)) }
         is Action.Vibrate -> NoteRow(t("Vibrates for half a second."))
+        is Action.Ring -> {
+            InputRow(t("Text (optional)"), a.text, insert = true) { onChange(a.copy(text = it)) }
+            NoteRow(aboutRinging())
+        }
+        is Action.HideNotification -> {
+            Pick(t("Comes back"), Slot.LENGTH)
+            NoteRow(aboutHiding())
+        }
         is Action.OpenApp -> App(a.app)
         is Action.ForceStop -> {
             App(a.app)
@@ -111,6 +122,8 @@ fun ActionFields(
         }
         is Action.Flashlight -> Pick(t("Flashlight"), Slot.MODE)
         is Action.Brightness -> SliderRow(t("Level"), a.percent, percents.drop(1), { "$it%" }) { onChange(a.copy(percent = it)) }
+        is Action.RotateScreen -> Pick(t("Screen"), Slot.MODE)
+        is Action.ScreenTimeout -> Pick(t("Turns off after"), Slot.LENGTH)
         is Action.Media -> Pick(t("Command"), Slot.COMMAND)
         is Action.Wait -> SliderRow(t("Length"), a.seconds, seconds, ::duration) { onChange(a.copy(seconds = it)) }
         is Action.RunAutomation -> {
@@ -157,7 +170,7 @@ fun ActionFields(
         }
         is Action.CapturePhoto -> {
             Pick(t("Camera"), Slot.CAMERA)
-            NoteRow(t("Takes photos silently in the background and saves them to your gallery.") + " " + t("To run without a tap, it needs the App-trigger accessibility service on."))
+            NoteRow(t("Takes photos silently in the background and saves them to your phone's photos.") + " " + t("To run without a tap, it needs the App-trigger accessibility service on."))
         }
         is Action.RecordAudio -> {
             SliderRow(t("Length"), a.seconds, (3..60).toList(), ::duration) { onChange(a.copy(seconds = it)) }
@@ -198,7 +211,7 @@ fun ActionFields(
             NoteRow(t("Shows a notification with up to 3 buttons (Android's limit). The chosen one runs, then the actions below."))
         }
         is Action.SetRadio -> {
-            Pick(t("Connection"), Slot.RADIO)
+            Pick(t("Switch"), Slot.RADIO)
             Pick(t("Mode"), Slot.MODE)
             NoteRow(t("With Shizuku running this switches by itself. Without it, the switch opens for you to tap."))
         }

@@ -23,7 +23,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
-/** iOS "Arrive" / "Leave": one Play Services geofence per enabled automation. */
+/** iOS "Arrive" / "Leave": one Play Services geofence per enabled automation. It tells both, because what one of them begins the other one ends. */
 object ArriveLeaveTrigger {
 
     fun geofenceId(automationId: Long) = "a$automationId"

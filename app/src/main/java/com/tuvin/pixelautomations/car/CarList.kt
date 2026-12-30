@@ -41,6 +41,7 @@ fun Automation.forTheCar(): Automation = copy(
             is Action.Speak -> it.copy(text = sites(it.text))
             is Action.CopyToClipboard -> it.copy(text = sites(it.text))
             is Action.Reply -> it.copy(text = sites(it.text))
+            is Action.RunAutomation -> it.copy(name = sites(it.name))
             else -> it
         }
     },
@@ -107,7 +108,7 @@ class CarList(private val ctx: Context, private val all: List<Automation>) {
     }
 
     private fun runsAlone(step: Action) = when (step) {
-        is Action.ChooseFromMenu -> false
+        is Action.ChooseFromMenu, is Action.Ring -> false
         // The other apps can't send while the phone is locked, and Telegram always asks for the chat.
         is Action.SendLocation -> step.via == SendVia.SMS
         is Action.SetRadio, is Action.ForceStop -> shizuku

@@ -136,4 +136,7 @@ fun HeardCard(heard: Understood, onClose: () -> Unit, modifier: Modifier = Modif
 }
 
 val Understood.remarks: List<String>
-    get() = listOfNotNull(missed.takeIf { it.isNotEmpty() }?.let { t("Not in it, because I can't do that: “%s”", it.joinToString("”, “")) }) + notes
+    get() = listOfNotNull(
+        missed.takeIf { it.isNotEmpty() }?.let { t("Not in it, because I can't do that: “%s”", it.joinToString("”, “")) },
+        second?.let { t("Not in it, because it needs a shortcut of its own: “%s”. Make that one next.", it) },
+    ) + notes

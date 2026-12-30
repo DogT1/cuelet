@@ -14,7 +14,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.tuvin.pixelautomations.App
-import com.tuvin.pixelautomations.actions.Torch
 import com.tuvin.pixelautomations.app
 import com.tuvin.pixelautomations.engine.Engine
 import com.tuvin.pixelautomations.engine.RunResult
@@ -52,7 +51,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The pages that open over the three tabs. */
-enum class Screen { EDITOR, SETTINGS, CONNECTIONS, CAR, TUTORIAL, VOICE }
+enum class Screen { EDITOR, SETTINGS, CONNECTIONS, CAR, TUTORIAL, VOICE, ALIVE }
 
 /** How an automation's run is going or, if it was started here, how it ended. */
 enum class RunState { RUNNING, DONE, FAILED }
@@ -161,10 +160,8 @@ class AppViewModel(application: Application, private val saved: SavedStateHandle
 
     private fun made(it: Understood) {
         if (screens.lastOrNull() != Screen.VOICE) return // they went back meanwhile
-        val all = automations.value.orEmpty()
-        edit(Kept(it.draft.copy(color = nextColor(all))))
+        begin(it.draft.copy(color = nextColor(automations.value.orEmpty())))
         heard = it
-        editing?.run { draft.gaps(all).firstOrNull()?.let(::show) }
     }
 
     // ---- The editor ----
@@ -179,6 +176,12 @@ class AppViewModel(application: Application, private val saved: SavedStateHandle
     }
 
     private fun nextColor(all: List<Automation>) = Hue.after(all.maxByOrNull { it.id }?.look?.hue).name
+
+    /** One that isn't new to the person who wants it, such as a ready-made one. It opens where something is missing. */
+    fun begin(draft: Draft) {
+        edit(Kept(draft))
+        editing?.show(draft.gaps(automations.value.orEmpty()).firstOrNull() ?: return)
+    }
 
     fun edit(a: Automation) {
         edit(Kept(Draft.of(a), a))
@@ -235,10 +238,14 @@ class AppViewModel(application: Application, private val saved: SavedStateHandle
 
     fun saveDraft() {
         val a = editing?.draft?.build() ?: return
+        val base = editing?.base
         val lesson = practice
         if (Screen.VOICE in screens) telling.done()
+        if (tab == GALLERY) show(if (a.trigger == Trigger.Manual) 0 else 1) // where it is from now on
         close(screens.takeWhile { it != Screen.EDITOR && it != Screen.VOICE }) {
-            val id = repo.save(a)
+            // It may have turned itself off since it was opened, and stays so, unless its switch was used here.
+            val kept = base != null && a.enabled == base.enabled && a.trigger != Trigger.Manual && repo.change(a.id) { a.copy(enabled = it.enabled) }
+            val id = if (kept) a.id else repo.save(a)
             if (a.id == 0L) numbered(id)
             lesson?.id = id
             fresh = id
@@ -365,9 +372,6 @@ class AppViewModel(application: Application, private val saved: SavedStateHandle
     fun stop(id: Long) {
         Engine.stop(getApplication(), id)
         ends.remove(id)
-        // The guided shortcut stops before its last step, and nobody would know how to put out the light.
-        val lesson = practice ?: return
-        if (id == (lesson.id ?: 0L)) viewModelScope.launch(Dispatchers.IO) { runCatching { Torch.set(getApplication(), Toggle.OFF) } }
     }
 
     // ---- Files ----

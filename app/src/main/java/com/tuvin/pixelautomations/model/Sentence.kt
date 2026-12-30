@@ -14,7 +14,7 @@ enum class Slot(val label: String) {
     // Actions and conditions
     TEXT("Text"), URL("Web address"), METHOD("Method"), SERVICE("Service"), ENTITY("Entity"), STREAM("Sound"), MODE("Mode"),
     LENGTH("Length"), COMMAND("Command"), AUTOMATION("Shortcut"), CONTACT("Contact"), PHONE("Phone number"), CAMERA("Camera"),
-    RADIO("Connection"), CHOICES("Choices"), CONDITION("Condition"),
+    RADIO("Switch"), CHOICES("Choices"), CONDITION("Condition"),
 }
 
 /** Part of a sentence: plain words, or with a [slot] a value that can be tapped. [blank]: nothing is chosen yet. */

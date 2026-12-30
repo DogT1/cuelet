@@ -37,7 +37,7 @@ object Permissions {
     const val ACCESSIBILITY = "special:accessibility"
     /** Do Not Disturb access: change ringer mode, Do Not Disturb, ring/notification volume. */
     const val DND_ACCESS = "special:dnd_access"
-    /** "Modify system settings": screen brightness. */
+    /** "Modify system settings": screen brightness, rotation and timeout. */
     const val WRITE_SETTINGS = "special:write_settings"
     /** Shizuku running and this app allowed in it: Wi-Fi/Bluetooth/data/airplane switches, force-stop. */
     const val SHIZUKU = "special:shizuku"
@@ -60,10 +60,11 @@ object Permissions {
         // Silent is a kind of Do Not Disturb to Android. Vibrate isn't, and any app may switch to it.
         is Action.SetRinger -> if (a.mode == RingerMode.VIBRATE) emptyList() else listOf(DND_ACCESS)
         is Action.SetVolume -> if (a.stream == VolumeStream.RING || a.stream == VolumeStream.NOTIFICATION) listOf(DND_ACCESS) else emptyList()
-        is Action.Brightness -> listOf(WRITE_SETTINGS)
+        is Action.Brightness, is Action.RotateScreen, is Action.ScreenTimeout -> listOf(WRITE_SETTINGS)
         // SetRadio / ForceStop work without Shizuku too (they open the switch for a tap), so not listed as needed.
         is Action.HomeAssistant -> listOf(HOME_ASSISTANT)
-        is Action.ShowNotification, is Action.ChooseFromMenu -> listOf(POST_NOTIFICATIONS)
+        is Action.ShowNotification, is Action.ChooseFromMenu, is Action.Ring -> listOf(POST_NOTIFICATIONS)
+        is Action.HideNotification -> listOf(NOTIFICATION_ACCESS)
         // Anti-theft actions run from the background/lock screen, so location must be "all the time".
         is Action.SendLocation -> listOf(FINE_LOCATION, BACKGROUND_LOCATION) + when {
             a.via == SendVia.SMS -> listOf(SEND_SMS)
@@ -81,7 +82,8 @@ object Permissions {
     fun needed(c: Condition): List<String> = when (c) {
         // The check runs from the background service. Android tells the name of a network only to apps that may know the place.
         is Condition.AtPlace, is Condition.WifiIs -> listOf(FINE_LOCATION, BACKGROUND_LOCATION)
-        is Condition.BluetoothConnected -> listOf(NEARBY)
+        // Headphones: without it a car or a speaker counts as some, and private messages would be read out there.
+        is Condition.BluetoothConnected, is Condition.Headphones -> listOf(NEARBY)
         is Condition.AppInFront -> listOf(ACCESSIBILITY)
         else -> emptyList()
     }
@@ -169,7 +171,8 @@ object Permissions {
     fun isInApp(permission: String) = permission == HOME_ASSISTANT
 
     fun needed(t: Trigger): List<String> = when (t) {
-        is Trigger.Bluetooth -> listOf(NEARBY)
+        // Headphones: without it a car or a speaker starts it too.
+        is Trigger.Bluetooth, is Trigger.Headphones -> listOf(NEARBY)
         // Reading a network's name needs location; "any network" works without it.
         is Trigger.WiFi -> if (t.networks.isEmpty()) emptyList() else listOf(FINE_LOCATION, BACKGROUND_LOCATION)
         // Geofences and the commute check run in the background.
@@ -179,6 +182,8 @@ object Permissions {
         // Sleep works from Do Not Disturb/Mode changes, which need no special access.
         is Trigger.Email, is Trigger.Message, is Trigger.Notification, is Trigger.Alarm,
         is Trigger.Transaction, is Trigger.SoundRecognition -> listOf(NOTIFICATION_ACCESS)
+        // Anyone may know that there is a call, but only the notification says that one rings, and whose it is.
+        is Trigger.Call -> if (t.event.named) listOf(NOTIFICATION_ACCESS) else emptyList()
         is Trigger.App -> listOf(ACCESSIBILITY)
         else -> emptyList()
     }

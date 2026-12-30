@@ -10,6 +10,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -22,8 +25,9 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.car.app.connection.CarConnection
 import androidx.lifecycle.Observer
+import com.tuvin.pixelautomations.actions.Conditions
 import com.tuvin.pixelautomations.actions.Details
-import com.tuvin.pixelautomations.model.Automation
+import com.tuvin.pixelautomations.model.CallEvent
 import com.tuvin.pixelautomations.model.Detail
 import com.tuvin.pixelautomations.model.Trigger
 import com.tuvin.pixelautomations.triggers.AirplaneModeTrigger
@@ -56,6 +60,25 @@ class AutomationService : Service() {
             }
         }
     }
+    private val call = StateTracker<Boolean>()
+    private val callObserver = AudioManager.OnModeChangedListener { mode ->
+        val on = Conditions.isCall(mode)
+        if (call.changed(on)) {
+            fire(t(if (on) "Call began" else "Call ended")) { t -> t is Trigger.Call && t.event == if (on) CallEvent.BEGINS else CallEvent.ENDS }
+        }
+    }
+    private val headphones = StateTracker<Boolean>()
+    /** It is told at once what is there already, which is no news. */
+    private val soundObserver = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(added: Array<AudioDeviceInfo>) = look()
+        override fun onAudioDevicesRemoved(removed: Array<AudioDeviceInfo>) = look()
+        private fun look() {
+            val on = getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { Conditions.isHeadphones(this@AutomationService, it) }
+            if (headphones.changed(on)) {
+                fire(t(if (on) "Headphones connected" else "Headphones disconnected")) { t -> t is Trigger.Headphones && t.connected == on }
+            }
+        }
+    }
     private var wifiCallback: ConnectivityManager.NetworkCallback? = null
 
     override fun onCreate() {
@@ -70,6 +93,11 @@ class AutomationService : Service() {
         listenWifi()
         listenFocus()
         carConnection = CarConnection(this).also { it.type.observeForever(carObserver) }
+        getSystemService(AudioManager::class.java).run {
+            call.changed(Conditions.isCall(mode)) // the one that is going on already is no news
+            addOnModeChangedListener(mainExecutor, callObserver)
+            registerAudioDeviceCallback(soundObserver, null)
+        }
         Log.i(TAG, "service started")
     }
 
@@ -93,16 +121,17 @@ class AutomationService : Service() {
         receivers.forEach { runCatching { unregisterReceiver(it) } }
         wifiCallback?.let { runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) } }
         carConnection?.type?.removeObserver(carObserver)
+        getSystemService(AudioManager::class.java).run {
+            removeOnModeChangedListener(callObserver)
+            unregisterAudioDeviceCallback(soundObserver)
+        }
         super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     /** Fires every enabled automation whose trigger passes [matches]. */
-    private fun fire(why: String, details: Details = Details(), matches: (Trigger) -> Boolean) {
-        val ctx = applicationContext
-        Engine.scope.launchCatching { Engine.onEvent(ctx, why, details) { a: Automation -> matches(a.trigger) } }
-    }
+    private fun fire(why: String, details: Details = Details(), matches: (Trigger) -> Boolean) = Engine.event(applicationContext, why, details, matches)
 
     /**
      * [fromOtherProcess]: the broadcast comes from a system app other than Android's core (e.g. the Bluetooth
