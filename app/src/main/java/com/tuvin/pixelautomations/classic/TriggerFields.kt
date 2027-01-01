@@ -29,18 +29,26 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.tuvin.pixelautomations.editor.SunSearch
+import com.tuvin.pixelautomations.editor.about
+import com.tuvin.pixelautomations.editor.aboutCalendars
 import com.tuvin.pixelautomations.editor.aboutCalls
 import com.tuvin.pixelautomations.editor.aboutIntervals
 import com.tuvin.pixelautomations.editor.aboutNotifications
 import com.tuvin.pixelautomations.editor.appLabel
+import com.tuvin.pixelautomations.editor.asksForAllDay
+import com.tuvin.pixelautomations.editor.choices
+import com.tuvin.pixelautomations.editor.picking
 import com.tuvin.pixelautomations.editor.currentNetwork
 import com.tuvin.pixelautomations.editor.options
 import com.tuvin.pixelautomations.editor.paired
 import com.tuvin.pixelautomations.editor.sunPlace
 import com.tuvin.pixelautomations.editor.textApp
 import com.tuvin.pixelautomations.editor.twinNote
+import com.tuvin.pixelautomations.editor.week
 import com.tuvin.pixelautomations.model.Apps
 import com.tuvin.pixelautomations.model.BtDevice
+import com.tuvin.pixelautomations.model.CalendarEvent
+import com.tuvin.pixelautomations.model.EventFilter
 import com.tuvin.pixelautomations.model.Slot
 import com.tuvin.pixelautomations.model.TimeWindow
 import com.tuvin.pixelautomations.model.Trigger
@@ -48,6 +56,7 @@ import com.tuvin.pixelautomations.model.workoutName
 import com.tuvin.pixelautomations.model.workoutTypes
 import com.tuvin.pixelautomations.setup.apart
 import com.tuvin.pixelautomations.setup.t
+import com.tuvin.pixelautomations.triggers.Agenda
 
 /**
  * Everything that can be set about a trigger. [before]: those it was before, the last one at the end. What a choice hides comes back with
@@ -147,6 +156,13 @@ fun TriggerFields(trigger: Trigger, before: List<Trigger>, once: Boolean, sun: S
             if (trigger.types.isEmpty()) Small(t("Any workout"))
             Small(t("Needs the Cuelet app on your Galaxy Watch (installed from the PC)."))
         }
+        is Trigger.Calendar -> {
+            if (trigger.event == CalendarEvent.BEFORE) {
+                Label(t("How long before"))
+                Chips(trigger.options(Slot.BEFORE).orEmpty(), trigger, onChange)
+            }
+            Events(trigger.which, { about(trigger) }) { onChange(trigger.copy(which = it)) }
+        }
         is Trigger.BatteryLevel ->
             Amount(t("Level"), trigger.percent, (1..99).toList(), { "$it%" }, MaterialTheme.typography.headlineSmall) { onChange(trigger.copy(percent = it)) }
         is Trigger.Bluetooth -> {
@@ -230,6 +246,22 @@ private fun Words(label: String, words: List<String>, none: String, keyboard: Ke
         }
         TextButton(::next, enabled = typed.isNotBlank()) { Text(t("Add")) }
     }
+}
+
+/** Which events count, for an If if it [asks]. [says]: the line below that, about what comes next. */
+@Composable
+fun Events(which: EventFilter, says: Agenda.() -> String, asks: Boolean = false, onChange: (EventFilter) -> Unit) {
+    val week = week()
+    val choices = week.choices(which.calendars)
+    val picking = picking(which, asks, onChange)
+    Field(t("Title or place contains"), which.contains, hint = t("Anything"), onChange = picking.word)
+    Label(t("Calendars"))
+    Picks(choices.map { listOfNotNull(it.ref.name, it.account).joinToString(" · ") to it.ref }, choices.filter { it.chosen }.map { it.ref }) { onChange(which.copy(calendars = it)) }
+    if (which.calendars.isEmpty()) Small(t("My calendars") + ": " + t("Those you can add events to"))
+    if (week.asksForAllDay(which)) Check(t("All-day and free events"), which.allDay, onChange = picking.allDay)
+    val line = if (week.ask != null) t("Allow Calendar to see which event comes next.") else week.agenda?.says() ?: week.says
+    Small(line)
+    if (week.ask != null) OutlinedButton(week.ask) { Text(t("Allow")) } else if (aboutCalendars() !in line) Small(aboutCalendars())
 }
 
 /** Lets [pick] show the paired Bluetooth devices and those that are [chosen]. [onAsk]: what to say while the permission to see them is missing. */

@@ -15,6 +15,7 @@ import com.tuvin.pixelautomations.model.Action
 import com.tuvin.pixelautomations.model.Automation
 import com.tuvin.pixelautomations.model.BtDevice
 import com.tuvin.pixelautomations.model.Condition
+import com.tuvin.pixelautomations.model.EventFilter
 import com.tuvin.pixelautomations.model.Place
 import com.tuvin.pixelautomations.model.Radio
 import com.tuvin.pixelautomations.model.Toggle
@@ -96,6 +97,18 @@ class SentencesTest {
         listOf("Not in it, because it needs a shortcut of its own: “when I leave open Waze”. Make that one next."),
         read("When I get home, vibrate, and when I leave open Waze").remarks,
     )
+
+    /** A day off has no hours: without those that last all day, none of them would ever be found. */
+    @Test fun aVacationLastsAllDay() {
+        fun which(said: String, known: Known = englishPhone) = (read(said, known).draft.trigger as Trigger.Calendar).which
+        assertEquals(EventFilter("vacation", allDay = true), which("While I'm on vacation, turn on do not disturb"))
+        assertEquals(EventFilter("חופשה", allDay = true), which("כשאני בחופשה תפעיל נא לא להפריע", hebrewPhone))
+        assertEquals(EventFilter("dentist"), which("After my dentist appointment, turn off do not disturb"))
+    }
+
+    /** Nobody knows here what a “train” is, so the person is told what became of it. */
+    @Test fun aGuessedEventIsSaid() =
+        assertEquals(listOf("“train” is taken for an event in your calendar."), read("An hour before my train, open Maps").notes)
 
     /** What an AI app may answer with has to work, or the detour is for nothing. */
     @Test fun whatAnAiMaySayIsUnderstood() {

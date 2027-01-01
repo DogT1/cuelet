@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import com.tuvin.pixelautomations.model.AppRef
 import com.tuvin.pixelautomations.model.Apps
 import com.tuvin.pixelautomations.model.BtDevice
+import com.tuvin.pixelautomations.model.CalendarEvent
 import com.tuvin.pixelautomations.model.CallEvent
 import com.tuvin.pixelautomations.model.Place
 import com.tuvin.pixelautomations.model.Slot
@@ -88,6 +89,7 @@ fun Trigger.picker(slot: Slot, onChange: (Trigger) -> Unit): Picker? = when {
     this is Trigger.App && slot == Slot.APPS -> { close -> AppSheet(apps, many = true, close) { onChange(copy(apps = it)) } }
     this is Trigger.Notification && slot == Slot.APPS -> { close -> AppSheet(apps, many = true, close) { onChange(copy(apps = it, any = false)) } }
     this is Trigger.Workout && slot == Slot.WORKOUT -> { close -> WorkoutSheet(types, close) { onChange(copy(types = it)) } }
+    this is Trigger.Calendar && slot == Slot.CALENDARS -> { close -> CalendarSheet(which.calendars, close) { onChange(copy(which = which.copy(calendars = it))) } }
     else -> null
 }
 
@@ -177,6 +179,10 @@ fun TriggerFields(
         is Trigger.Workout -> {
             ValueRow(t("Workout type"), trigger.types.joinToString { t(workoutName(it)) }.ifEmpty { t("Any workout") }) { onOpen(Slot.WORKOUT) }
             NoteRow(t("Needs the Cuelet app on your Galaxy Watch (installed from the PC)."))
+        }
+        is Trigger.Calendar -> {
+            if (trigger.event == CalendarEvent.BEFORE) MenuRow(t("How long before"), trigger.options(Slot.BEFORE).orEmpty(), trigger, onPick = onChange)
+            EventRows(trigger.which, ready, onOpen, { about(trigger) }) { onChange(trigger.copy(which = it)) }
         }
         is Trigger.BatteryLevel -> SliderRow(t("Level"), trigger.percent, (1..99).toList(), { "$it%" }) { onChange(trigger.copy(percent = it)) }
         is Trigger.Bluetooth -> Devices(trigger.devices) { onChange(trigger.copy(devices = it)) }

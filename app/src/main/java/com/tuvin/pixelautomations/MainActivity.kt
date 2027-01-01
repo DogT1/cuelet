@@ -64,6 +64,7 @@ import com.tuvin.pixelautomations.editor.Screen
 import com.tuvin.pixelautomations.editor.SettingsPage
 import com.tuvin.pixelautomations.editor.TutorialPage
 import com.tuvin.pixelautomations.editor.gaps
+import com.tuvin.pixelautomations.editor.needs
 import com.tuvin.pixelautomations.editor.openSettings
 import com.tuvin.pixelautomations.editor.runners
 import com.tuvin.pixelautomations.model.Automation
@@ -194,7 +195,7 @@ class MainActivity : ComponentActivity() {
         val all by vm.automations.collectAsState()
         if (all == null) return // they would fade in instead of being there
         val log by vm.log.collectAsState()
-        val needs = remember(all, refresh) { Permissions.missing(this, all.orEmpty()) }
+        val needs = needs(all.orEmpty(), refresh)
         // Two that wait for a yes: one to run, which would send a message, and one to delete, which others still run.
         var sending by remember { mutableStateOf<Automation?>(null) }
         var deleting by remember { mutableStateOf<Automation?>(null) }

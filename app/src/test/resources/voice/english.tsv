@@ -486,7 +486,7 @@ remind me to water the plants every other day	TAP | NOTIFY water the plants ; CA
 remind me to take my pills twice a day	EVERY 720 08:00-20:00 daily | NOTIFY take my pills
 remind me to pay the rent every month	TAP | NOTIFY pay the rent ; CANNOT every month
 say good night at 10 and turn off the wifi at 11	TIME 10:00 daily | SAY good night ; SECOND turn off the wifi at 11
-wake me at 7 on weekdays and at 9 on weekends	TIME 07:00 1,2,3,4,5 | RING ; CANNOT at 9 on weekends
+wake me at 7 on weekdays and at 9 on weekends	TIME 07:00 1,2,3,4,5 | RING ; SECOND at 9 on weekends
 remind me to pay the rent on the 1st at 9	TIME 09:00 daily | NOTIFY pay the rent ; CANNOT on the 1st
 remind me on the 15th at 10 to pay the bill	TIME 10:00 daily | NOTIFY pay the bill ; CANNOT on the 15th
 remind me on may 5th at 10 to call mom	TIME 10:00 daily | NOTIFY call mom ; CANNOT on may 5th
@@ -750,7 +750,7 @@ every monday at 8 remind me that the trash is picked up on tuesday	TIME 08:00 1 
 tomorrow at noon text Dana that the party is on saturday	TIME 12:00 3 once | SMS to=Dana text=The party is on saturday
 on sunday at 10 remind me to check the results from monday	TIME 10:00 7 | NOTIFY Check the results from monday
 every evening at 8 remind me to prepare the bags for tomorrow morning	TIME 20:00 daily | NOTIFY Prepare the bags for tomorrow morning
-when I leave work remind me that tomorrow is a holiday	LEAVE Work | NOTIFY Tomorrow is a holiday
+when I leave work remind me that tomorrow is a holiday	LEAVE Work once | NOTIFY Tomorrow is a holiday
 when I get to work text Dana that we meet on monday	ARRIVE Work | SMS to=Dana text=We meet on monday
 when I get a text from Dana reply that I'm free on sunday	MESSAGE from=Dana | REPLY I'm free on sunday
 when I leave work remind me to buy flowers on fridays	LEAVE Work | IF days=5 { NOTIFY Buy flowers }
@@ -820,3 +820,397 @@ every day at 8 open Spotify and on fridays turn on the wifi	TIME 08:00 daily | O
 when I get home after 8 turn on the wifi and if it's before 8 open Spotify	ARRIVE Home 08:00-23:59 | WIFI on ; IF time=00:00-08:00 { OPEN Spotify }
 at sunset turn on do not disturb for two hours	SUNSET 0 daily | DND on ; CANNOT for two hours
 turn on do not disturb as long as I'm not on a call	TAP | IF !call { DND on }
+put my phone on silent when a meeting starts	EVENT begins | RINGER silent
+Whenever a meeting starts, start a 30-minute timer.	EVENT begins | TIMER 1800
+I'd like my phone to switch to vibrate as soon as an event on my calendar starts	EVENT begins | RINGER vibrate
+Once a meeting begins, pause my music.	EVENT begins | MEDIA pause
+when my standup starts open zoom	EVENT begins text=standup | OPEN Zoom
+meeting starts, ringer off	EVENT begins | RINGER silent
+Could you please turn on Do Not Disturb every time an appointment starts?	EVENT begins | DND on
+When it's time for my yoga class, open Spotify.	EVENT begins text=yoga | OPEN Spotify
+every time something on my calendar starts read me the title out loud	EVENT begins | SAY <event>
+When a meeting begins, set the phone to vibrate and the media volume to 10.	EVENT begins | RINGER vibrate ; VOLUME media 10
+at the start of my dentist appointment text Dana I'm at the dentist	EVENT begins text=dentist | SMS to=Dana text=I'm at the dentist
+When a meeting starts, silence my phone and dim the lights in my office.	EVENT begins | RINGER silent ; CANNOT dim the lights in my office
+When my meeting ends, turn the ringer back on.	EVENT ends | RINGER normal
+can you turn off do not disturb when the meeting's over	EVENT ends | DND off
+Automatically open Slack after every meeting	EVENT ends | OPEN Slack
+As soon as my doctor's appointment is over, text Mark I'm on my way.	EVENT ends text=doctor | SMS to=Mark text=I'm on my way
+when a meeting finishes remind me to write up my notes	EVENT ends | NOTIFY write up my notes
+when i get out of a meeting take my phone off silent	EVENT ends | RINGER normal
+Remind me 15 minutes before every meeting.	EVENT before 15 | NOTIFY <event>
+5 minutes before a meeting, open Zoom	EVENT before 5 | OPEN Zoom
+Half an hour before an appointment at the hospital, open Waze.	EVENT before 30 text=hospital | OPEN Waze
+An hour before anything on my calendar with the word flight in it, remind me to grab my passport.	EVENT before 60 text=flight | NOTIFY grab my passport
+before a meeting put my phone on vibrate	EVENT before 10 | RINGER vibrate
+Please let me know a day before my interview.	EVENT before 1440 text=interview | NOTIFY <event>
+say the name of the meeting out loud five minutes before it starts	EVENT before 5 | SAY <event>
+buzz my phone 2 min before every meeting	EVENT before 2 | VIBRATE
+1 hour before an appointment say time to get ready	EVENT before 60 | SAY time to get ready
+While I'm in a meeting, keep my phone on vibrate.	EVENT begins back | RINGER vibrate
+DND on during all my meetings	EVENT begins back | DND on
+When an appointment starts, put my phone on silent until it ends.	EVENT begins back | RINGER silent
+make sure bluetooth is off during my therapy appointments	EVENT begins text=therapy back | BLUETOOTH off
+when a meeting starts turn on do not disturb and set the brightness to 10 percent then put everything back once it's done	EVENT begins back | DND on ; BRIGHTNESS 10
+If Dana texts me while I'm in a meeting, reply I'll get back to you soon.	MESSAGE from=Dana | IF event=now { REPLY I'll get back to you soon }
+when I plug in my phone turn the ringer on unless I'm in a meeting	CHARGER on | IF !event=now { RINGER normal }
+Every morning at 8, open Waze if I have an appointment today, otherwise open Spotify.	TIME 08:00 daily | IF event=today { OPEN Waze } ELSE { OPEN Spotify }
+Every night at 10, if I have a meeting tomorrow, set an alarm for 6:30	TIME 22:00 daily | IF event=tomorrow { ALARM 06:30 }
+when I wake up and my calendar is empty say enjoy your day	SLEEP wake | IF !event=today { SAY enjoy your day }
+Weekdays at 7:30 am, if my calendar says vacation, turn on Do Not Disturb.	TIME 07:30 1,2,3,4,5 | IF event=today text=vacation { DND on }
+When I get home, if I have no meetings tomorrow, open Netflix	ARRIVE Home | IF !event=tomorrow { OPEN Netflix }
+when I leave work tell me what's next on my calendar	LEAVE Work | SAY <next>
+Show me my next meeting every weekday at 8:30 am.	TIME 08:30 1,2,3,4,5 | NOTIFY <next>
+read me my next appointment	TAP | SAY <next>
+When I turn off my alarm, open my calendar.	ALARM stopped | OPEN Calendar
+remind me at 2:45 this afternoon that the meeting got moved to 3	TIME 14:45 daily once | NOTIFY the meeting got moved to 3
+Text Mark the meeting starts in five minutes	TAP | SMS to=Mark text=the meeting starts in five minutes
+pop my phone on silent as soon as a meeting starts	EVENT begins | RINGER silent
+Meeting starts, phone on vibrate	EVENT begins | RINGER vibrate
+at the start of every meeting turn on do not disturb	EVENT begins | DND on
+as soon as my lecture starts turn the brightness down to 20 percent	EVENT begins text=lecture | BRIGHTNESS 20
+when it's time for the vet open waze	EVENT begins text=vet | OPEN Waze
+whenever a meeting begins pause the music	EVENT begins | MEDIA pause
+When my dentist appointment starts, text Dana I'm in the chair now.	EVENT begins text=dentist | SMS to=Dana text=I'm in the chair now
+read me the title out loud every time something in my diary starts	EVENT begins | SAY <event>
+start a 50 minute timer when my tutorial begins	EVENT begins text=tutorial | TIMER 3000
+Can you open Zoom and set the media volume to 70 when a meeting starts?	EVENT begins | OPEN Zoom ; VOLUME media 70
+vibrate once when my lesson starts	EVENT begins text=lesson | VIBRATE
+the minute a meeting ends turn the ringer back on	EVENT ends | RINGER normal
+take my phone off do not disturb when the meeting's over	EVENT ends | DND off
+when my shift ends text mam to put the kettle on	EVENT ends text=shift | SMS to=Mam text=put the kettle on
+After the dentist, remind me to book my next check-up.	EVENT ends text=dentist | NOTIFY book my next check-up
+when choir finishes turn the torch on	EVENT ends text=choir | FLASHLIGHT on
+once my meeting's over open slack and add a follow up to my calendar	EVENT ends | OPEN Slack ; CANNOT add a follow up to my calendar
+remind me half an hour before everything in my calendar	EVENT before 30 | NOTIFY <event>
+5 mins before a meeting open zoom	EVENT before 5 | OPEN Zoom
+let me know before my hospital appointment	EVENT before 10 text=hospital | NOTIFY <event>
+45 min before the barber: open Maps	EVENT before 45 text=barber | OPEN Maps
+the day before a hairdresser appointment remind me	EVENT before 1440 text=hairdresser | NOTIFY <event>
+quarter of an hour before my lab starts say grab your laptop	EVENT before 15 text=lab | SAY grab your laptop
+an hour before swimming remind me to pack the goggles	EVENT before 60 text=swimming | NOTIFY pack the goggles
+20 minutes before a meeting open waze and let everyone who's coming know i'm on my way	EVENT before 20 | OPEN Waze ; CANNOT let everyone who's coming know i'm on my way
+put my phone on vibrate when school starts and leave it like that till it finishes	EVENT begins text=school back | RINGER vibrate
+do not disturb while i'm in meetings	EVENT begins back | DND on
+could you put my phone on silent when my appointment starts and then back to normal once it's finished	EVENT begins back | RINGER silent
+I'd like my phone on silent during my doctor's appointment, please.	EVENT begins text=doctor back | RINGER silent
+mobile on silent during mass	EVENT begins text=mass back | RINGER silent
+every night at nine if there's nothing in my diary tomorrow say you can have a lie in	TIME 21:00 daily | IF !event=tomorrow { SAY you can have a lie in }
+If Dana messages me and I'm in a meeting, reply I'll get back to you shortly.	MESSAGE from=Dana | IF event=now { REPLY I'll get back to you shortly }
+when i go to bed if my calendar says exam tomorrow set an alarm for 6:30	SLEEP bed | IF event=tomorrow text=exam { ALARM 06:30 }
+open gmail when i stop my alarm if i have a meeting	ALARM stopped | IF event=today { OPEN Gmail }
+When I wake up, if my calendar is empty today open Netflix, otherwise open Slack.	SLEEP wake | IF !event=today { OPEN Netflix } ELSE { OPEN Slack }
+monday to friday at half seven in the morning if i've the dentist today remind me to floss	TIME 07:30 1,2,3,4,5 | IF event=today text=dentist { NOTIFY floss }
+when i get home and i'm not in a meeting take the phone off silent	ARRIVE Home | IF !event=now { RINGER normal }
+read out my next appointment	TAP | SAY <next>
+show me my next appointment when i leave work	LEAVE Work | NOTIFY <next>
+every morning at eight tell me what's next in my diary	TIME 08:00 daily | SAY <next>
+when i get to work open my calendar and slack	ARRIVE Work | OPEN Calendar ; OPEN Slack
+Tomorrow morning at 8, remind me that the meeting's been moved to 11.	TIME 08:00 3 once | NOTIFY the meeting's been moved to 11
+when mark texts me reply i'm at the dentist i'll ring you later	MESSAGE from=Mark | REPLY i'm at the dentist i'll ring you later
+when my shift starts put my phone on vibrate	EVENT begins text=shift | RINGER vibrate
+Turn on Do Not Disturb whenever a meeting starts.	EVENT begins | DND on
+as soon as my demo starts open zoom	EVENT begins text=demo | OPEN Zoom
+once my study group starts pause the music	EVENT begins text=study group | MEDIA pause
+When my next meeting starts, text Mark "can't talk right now"	EVENT begins once | SMS to=Mark text=can't talk right now
+can you mute my phone when study hall starts please	EVENT begins text=study hall | RINGER silent
+Night shift starts: ringer off, Wi-Fi on	EVENT begins text=night shift | RINGER silent ; WIFI on
+When my shift ends, turn the ringer back on and add my hours to the calendar.	EVENT ends text=shift | RINGER normal ; CANNOT add my hours to the calendar
+turn off do not disturb after the faculty meeting	EVENT ends text=faculty | DND off
+whenever a meeting wraps up open slack	EVENT ends | OPEN Slack
+When class lets out, turn the sound on and open Instagram.	EVENT ends text=class | RINGER normal ; OPEN Instagram
+half an hour before a client visit open waze	EVENT before 30 text=client visit | OPEN Waze
+remind me an hour before my midterm	EVENT before 60 text=midterm | NOTIFY <event>
+Before a meeting, please set my phone to vibrate.	EVENT before 10 | RINGER vibrate
+remind me to pack my badge 45 minutes before my shift	EVENT before 45 text=shift | NOTIFY pack my badge
+5 min before any appointment, tell me out loud what it is	EVENT before 5 | SAY <event>
+keep my phone on silent during class	EVENT begins text=class back | RINGER silent
+DND on while I'm in a meeting	EVENT begins back | DND on
+during my shifts put the phone on vibrate and turn the wifi off	EVENT begins text=shift back | RINGER vibrate ; WIFI off
+When an appointment starts, silence my phone until it's over.	EVENT begins back | RINGER silent
+every night at 9 if i have a shift tomorrow set an alarm for 5 am otherwise set it for 8 am	TIME 21:00 daily | IF event=tomorrow text=shift { ALARM 05:00 } ELSE { ALARM 08:00 }
+If Dana texts me while I'm in a meeting, reply "I'll call you later".	MESSAGE from=Dana | IF event=now { REPLY I'll call you later }
+when i wake up and my calendar is empty say enjoy your day off	SLEEP wake | IF !event=today { SAY enjoy your day off }
+Weekdays at 6 a.m., if my calendar says vacation, turn on Do Not Disturb.	TIME 06:00 1,2,3,4,5 | IF event=today text=vacation { DND on }
+When I get home, turn the ringer on unless I'm in a meeting.	ARRIVE Home | IF !event=now { RINGER normal }
+tell me what my next appointment is	TAP | SAY <next>
+When I plug in my phone, show me what's coming up next on my calendar.	CHARGER on | NOTIFY <next>
+Whenever any meeting starts, kindly put my mobile on vibrate.	EVENT begins | RINGER vibrate
+cut the sound of my phone as soon as an appointment begins	EVENT begins | RINGER silent
+when the standup starts open zoom	EVENT begins text=standup | OPEN Zoom
+When my presentation begins, start a timer of 20 minutes.	EVENT begins text=presentation | TIMER 1200
+turn on the don't disturb when my next meeting starts	EVENT begins once | DND on
+say me the name of the meeting when it is starting	EVENT begins | SAY <event>
+Meeting starts: pause the music, phone on silent.	EVENT begins | MEDIA pause ; RINGER silent
+in the end of every meeting return the sound to normal	EVENT ends | RINGER normal
+Once my class gets over, turn off Do Not Disturb please.	EVENT ends text=class | DND off
+As soon as the interview is over, send an SMS to Dana: I'm done, you can call me.	EVENT ends text=interview | SMS to=Dana text=I'm done, you can call me
+after every meeting remind me to write the protocol	EVENT ends | NOTIFY write the protocol
+remind me quarter of hour before every meeting	EVENT before 15 | NOTIFY <event>
+Half an hour before the physiotherapy I need a reminder.	EVENT before 30 text=physiotherapy | NOTIFY <event>
+before each appointment give me a short vibration	EVENT before 10 | VIBRATE
+1 hour before my train: open Maps.	EVENT before 60 text=train | OPEN Maps
+5 min before a meeting, open Zoom and write to all participants that I come soon.	EVENT before 5 | OPEN Zoom ; CANNOT write to all participants that I come soon
+one day before an exam remind me to learn	EVENT before 1440 text=exam | NOTIFY learn
+I would like that my phone is on silent during my meetings.	EVENT begins back | RINGER silent
+while I am having a meeting keep do not disturb on	EVENT begins back | DND on
+As long as I'm in an appointment, the phone should only vibrate.	EVENT begins back | RINGER vibrate
+when the lesson starts put the media volume on zero and after it finish put it back like before	EVENT begins text=lesson back | VOLUME media 0
+when Dana sends me a message and I am in a meeting answer I will call you later	MESSAGE from=Dana | IF event=now { REPLY I will call you later }
+Monday to Friday at 8:00, if I have no meeting, open Spotify.	TIME 08:00 1,2,3,4,5 | IF !event=today { OPEN Spotify }
+Every evening at 21:00, if I have a meeting tomorrow, set the alarm on 6:30, otherwise on 7:45.	TIME 21:00 daily | IF event=tomorrow { ALARM 06:30 } ELSE { ALARM 07:45 }
+When I stop the alarm and my calendar says home office, open Slack.	ALARM stopped | IF event=today text=home office { OPEN Slack }
+when I go to sleep and my calendar is empty tomorrow say you can sleep long	SLEEP bed | IF !event=tomorrow { SAY you can sleep long }
+please tell me which appointment I have next	TAP | SAY <next>
+When I put the phone on the charger, show me what comes next in my calendar.	CHARGER on | NOTIFY <next>
+tomorrow morning at 9 remind me to cancel the appointment at the dentist	TIME 09:00 3 once | NOTIFY cancel the appointment at the dentist
+an hour before my train open Maps	EVENT before 60 text=train | OPEN Maps
+when my gig is over turn the ringer on	EVENT ends text=gig | RINGER normal
+send an SMS to Dana: I'm on my way	TAP | SMS to=Dana text=I'm on my way
+when I leave work, text Dana: I'm done, you can call me	LEAVE Work | SMS to=Dana text=I'm done, you can call me
+tell me what's next on my calendar	TAP | SAY <next>
+during meetings vibrate, afterwards back to normal	EVENT begins back | RINGER vibrate
+vibrate while I'm in class	EVENT begins text=class back | RINGER vibrate
+when I'm in a meeting vibrate	EVENT begins back | RINGER vibrate
+vibrate when a meeting starts	EVENT begins | VIBRATE
+while I'm at work vibrate once	ARRIVE Work | VIBRATE
+while I'm in a meeting mute my phone and put it back after	EVENT begins back | RINGER silent
+while I'm in a meeting put the ringer on silent and when it's over put it back	EVENT begins back | RINGER silent
+when my timer ends vibrate	TAP | VIBRATE ; CANNOT when my timer ends
+Remind me to call Dana before the meeting at 7 am	TIME 07:00 daily | NOTIFY Call Dana before the meeting
+Remind me at 7 am to call Dana before the meeting	TIME 07:00 daily | NOTIFY Call Dana before the meeting
+In an hour remind me to call Dana after the meeting	TIME 13:00 daily once | NOTIFY Call Dana after the meeting
+Remind me in 10 minutes to eat before my class	TAP | WAIT 600 ; NOTIFY Eat before my class
+Remind me tomorrow to call Dana before the meeting	TIME 08:00 3 once | NOTIFY Call Dana before the meeting
+Remind me to call Dana before every meeting	EVENT before 10 | NOTIFY Call Dana
+when I get home remind me to call Dana before the meeting	ARRIVE Home | NOTIFY Call Dana before the meeting
+remind me 10 minutes before my meeting at 3 pm	EVENT before 10 | NOTIFY <event>
+remind me 10 minutes before my 3 pm meeting	EVENT before 10 | NOTIFY <event>
+10 minutes before my 10:30 dentist appointment tell me to leave	EVENT before 10 text=dentist | SAY Leave
+when my 10 o'clock meeting ends set the ringer to normal	EVENT ends | RINGER normal
+when my meeting with Dana at 3 ends text Dana thanks	EVENT ends text=Dana | SMS to=Dana text=Thanks
+silence my phone during the 9 o'clock meeting	EVENT begins back | RINGER silent
+Remind me to call Dana and cancel the appointment tomorrow at 9 am	TIME 09:00 3 once | NOTIFY Call Dana and cancel the appointment
+Remind me to call Dana and cancel the appointment tonight at 9	TIME 21:00 daily once | NOTIFY Call Dana and cancel the appointment
+remind me to pack my bag and my football shoes tomorrow at 7	TIME 07:00 3 once | NOTIFY Pack my bag and my football shoes
+when Dana calls and there's a meeting today vibrate	CALL rings from=Dana | IF event=today { VIBRATE }
+when I wake up and the calendar is empty today open Netflix	SLEEP wake | IF !event=today { OPEN Netflix }
+remind me to call Dana 10 minutes after the meeting	EVENT ends | WAIT 600 ; NOTIFY Call Dana
+10 minutes after my meeting with Dana remind me to write the minutes	EVENT ends text=Dana | WAIT 600 ; NOTIFY Write the minutes
+vibrate 10 minutes after the class	EVENT ends text=class | WAIT 600 ; VIBRATE
+set a timer for 15 minutes after the meeting	EVENT ends | TIMER 900
+remind me 10 minutes after the meeting	EVENT ends | WAIT 600 ; NOTIFY <event>
+turn off do not disturb 5 minutes after the exam ends	EVENT ends text=exam | WAIT 300 ; DND off
+wake me up an hour before my first meeting	TAP | RING  ; CANNOT an hour before my first meeting
+when tomorrow's exam starts mute my phone	EVENT begins text=exam once | IF days=3 { RINGER silent }
+when today's meeting ends text Dana I'm free	EVENT ends once | SMS to=Dana text=I'm free
+when tonight's concert starts mute my phone	EVENT begins text=concert once | IF time=17:00-06:00 { RINGER silent }
+when Monday's meeting starts mute my phone	EVENT begins | IF days=1 { RINGER silent }
+when Dana's meeting starts mute my phone	EVENT begins text=Dana | RINGER silent
+if today's meeting ends open Waze	EVENT ends once | OPEN Waze
+if my meeting today is over open Waze	EVENT ends once | OPEN Waze
+remind me before Friday's party to buy wine	EVENT before 10 text=party | IF days=5 { NOTIFY Buy wine }
+remind me the day before tomorrow's exam	EVENT before 1440 text=exam once | IF days=2 { NOTIFY <event> }
+remind me of today's meeting an hour before	EVENT before 60 once | NOTIFY <event>
+remind me about tomorrow's meeting at 8	TIME 08:00 daily | NOTIFY Tomorrow's meeting
+5 minutes before the meeting mute my phone and 5 minutes after the meeting turn the ringer on	EVENT before 5 | RINGER silent ; SECOND 5 minutes after the meeting turn the ringer on
+remind me to take my pills at 8 and call Dana after the meeting	TIME 08:00 daily | NOTIFY Take my pills ; CANNOT call Dana after the meeting
+if I have a meeting at 9 wake me up at 7	TIME 07:00 daily | IF event=today { RING  }
+if I have a meeting tomorrow at 8 wake me up at 6	TIME 08:00 daily | IF event=tomorrow { ALARM 06:00 }
+if I have an exam tomorrow at 8 remind me at 9 pm to study	TIME 21:00 daily | IF event=tomorrow text=exam { NOTIFY Study }
+at 9 pm if I have a meeting tomorrow at 8 set an alarm for 6	TIME 21:00 daily | IF event=tomorrow { ALARM 06:00 }
+wake me up at 7 if I have a meeting at 9	TIME 07:00 daily | IF event=today { RING  }
+wake me up at 7 if I have a meeting	TIME 07:00 daily | IF event=today { RING  }
+wake me up at 7 unless I have a day off	TIME 07:00 daily | IF !event=today text=day off { RING  }
+wake me up at 7 unless my calendar says vacation	TIME 07:00 daily | IF !event=today text=vacation { RING  }
+if I have class wake me up at 7	TIME 07:00 daily | IF event=today text=class { RING  }
+wake me up tomorrow at 7 if I have a meeting	TIME 07:00 3 once | IF event=today { RING  }
+if I have a meeting tomorrow wake me up at 7	TAP | IF event=tomorrow { ALARM 07:00 }
+set an alarm for 7 if I have a meeting	TIME 07:00 daily | IF event=today { RING  }
+at 10 pm set an alarm for 7 unless I have a day off tomorrow	TIME 22:00 daily | IF !event=tomorrow text=day off { ALARM 07:00 }
+when I go to bed set an alarm for 7 if I have a meeting tomorrow	SLEEP bed | IF event=tomorrow { ALARM 07:00 }
+wake me up at 7 if I have class, otherwise at 9	TIME 07:00 daily | IF event=today text=class { RING  } ELSE { ALARM 09:00 }
+if I have class wake me up at 7 otherwise wake me up at 9	TIME 07:00 daily | IF event=today text=class { RING  } ELSE { ALARM 09:00 }
+wake me up at 7 unless I'm on vacation, else at 10	TIME 07:00 daily | IF !event=today text=vacation { RING  } ELSE { ALARM 10:00 }
+every weekday at 8:30 open Slack before the standup	TIME 08:30 1,2,3,4,5 | OPEN Slack ; CANNOT before the standup
+open Slack at 8:30 before the standup	TIME 08:30 daily | OPEN Slack ; CANNOT before the standup
+open Slack before the standup at 8:30	EVENT before 10 text=standup | OPEN Slack
+at 7 text Mom before class that I'm leaving	TIME 07:00 daily | SMS to=Mom text=I'm leaving ; CANNOT before class
+text Dana before the meeting at 3 that I'm late	EVENT before 10 | SMS to=Dana text=I'm late
+open Zoom before my 3 pm meeting	EVENT before 10 | OPEN Zoom
+at 9 open Slack before the standup and mute my phone	TIME 09:00 daily | OPEN Slack ; RINGER silent ; CANNOT before the standup
+at 9 open Slack before the standup if I'm at home	TIME 09:00 daily | IF at=Home { OPEN Slack } ; CANNOT before the standup
+remind me at 7 before class to pack my bag	TIME 07:00 daily | NOTIFY Pack my bag ; CANNOT before class
+every Tuesday evening say pack your bag before class	TIME 19:00 2 | SAY Pack your bag before class
+every evening tell me to pack my bag before class	TIME 19:00 daily | SAY Pack my bag before class
+every Friday remind me to buy flowers after the party	TIME 08:00 5 | NOTIFY Buy flowers after the party
+every evening turn on do not disturb before class	EVENT before 10 text=class | IF time=17:00-23:00 { DND on }
+this evening after the party turn off the wifi	EVENT ends text=party once | IF time=17:00-06:00 { WIFI off }
+tonight when I get home turn on the flashlight	ARRIVE Home 17:00-06:00 once | FLASHLIGHT on
+tomorrow evening after the party turn off the wifi	EVENT ends text=party once | IF time=17:00-23:00 { IF days=3 { WIFI off } }
+set an alarm for 6 and remind me to feed the cat while we are on vacation tonight at 9	TIME 21:00 daily once | IF event=today text=vacation { ALARM 06:00 ; NOTIFY Feed the cat }
+every morning at 7 read me today's meetings	TIME 07:00 daily | SAY <next>
+every morning at 7 tell me what I have today	TIME 07:00 daily | SAY <next>
+every evening at 9 tell me tomorrow's meetings	TIME 21:00 daily | SAY <next>
+every evening at 9 tell me what I have tomorrow	TIME 21:00 daily | SAY <next>
+every evening at 9 tell me my first meeting tomorrow	TIME 21:00 daily | SAY <next>
+every evening at 9 read me my schedule for tomorrow	TIME 21:00 daily | SAY <next>
+tell me tomorrow at 9 what I have to do	TIME 09:00 3 once | SAY What I have to do
+say my meetings are over	TAP | SAY My meetings are over
+every night at 10 tell me if I have a meeting tomorrow	TIME 22:00 daily | IF event=tomorrow { NOTIFY <next> }
+every morning at 7 tell me if I have a dentist appointment today	TIME 07:00 daily | IF event=today text=dentist { NOTIFY Dentist }
+every evening at 8 tell me if I have a meeting tomorrow, otherwise say nothing planned	TIME 20:00 daily | IF event=tomorrow { NOTIFY <next> } ELSE { SAY Nothing planned }
+wake me up at 7 but if I have a meeting wake me up at 6	TIME 06:00 daily | IF event=today { RING  } ELSE { ALARM 07:00 }
+wake me up at 8, or at 6 if I have an exam	TIME 06:00 daily | IF event=today text=exam { RING  } ELSE { ALARM 08:00 }
+wake me up at 8 but at 6 if I have an exam	TIME 06:00 daily | IF event=today text=exam { RING  } ELSE { ALARM 08:00 }
+set an alarm for 8 but if I have an exam make it 6	TIME 06:00 daily | IF event=today text=exam { RING  } ELSE { ALARM 08:00 }
+every day wake me at 8, or at 6 if I have an exam	TIME 06:00 daily | IF event=today text=exam { RING  } ELSE { ALARM 08:00 }
+wake me up at 7, but if it's the weekend at 9	TIME 07:00 daily | IF days=6,7 { ALARM 09:00 } ELSE { RING  }
+wake me up at 9 if I have nothing planned, otherwise at 7	TIME 07:00 daily | IF !event=today { ALARM 09:00 } ELSE { RING  }
+if I have a flight set an alarm for 6, otherwise for 7	TIME 06:00 daily | IF event=today text=flight { RING  } ELSE { ALARM 07:00 }
+every morning at 7 wake me up, but if my calendar is empty let me sleep until 9	TIME 07:00 daily | RING  ; CANNOT if my calendar is empty let me sleep until 9
+every day at 8 turn the ringer on, but if I have a meeting leave it off	TIME 08:00 daily | RINGER normal ; CANNOT if I have a meeting leave it off
+every morning at 7 turn on Bluetooth and if I have a meeting do the dishes	TIME 07:00 daily | BLUETOOTH on ; CANNOT if I have a meeting do the dishes
+when I have a flight wake me up at 4	TIME 04:00 daily | IF event=today text=flight { RING  }
+wake me up at 7 when I have a meeting	TIME 07:00 daily | IF event=today { RING  }
+on days when I have a morning shift wake me up at 5	TIME 05:00 daily | IF event=today text=morning shift { RING  }
+if I have an early shift set my alarm for 5	TIME 05:00 daily | IF event=today text=early shift { RING  }
+if I have a meeting with Dana at 9 am wake me up at 7 am	TIME 07:00 daily | IF event=today text=Dana { RING  }
+if I have a meeting at 7 am wake me up at 6	TIME 06:00 daily | IF event=today { RING  }
+if I have a lecture at 2 pm silence my phone at 1:55	TIME 13:55 daily | IF event=today text=lecture { RINGER silent }
+if I have an exam at 9 am remind me at 8 pm to study	TIME 20:00 daily | IF event=today text=exam { NOTIFY Study }
+remind me tomorrow at 10 to ask Dana when the concert begins	TIME 10:00 3 once | NOTIFY Ask Dana when the concert begins
+remind me every day at 10 to check when the meeting starts	TIME 10:00 daily | NOTIFY Check when the meeting starts
+remind me to take my pills when the meeting starts	EVENT begins | NOTIFY Take my pills
+I have a dentist appointment at 5, remind me an hour before	EVENT before 60 text=dentist | NOTIFY <event>
+I have a dentist appointment tomorrow at 5 pm, remind me an hour before	EVENT before 60 text=dentist once | IF days=3 { NOTIFY <event> }
+on Monday I have an exam at 9, wake me up two hours before	EVENT before 120 text=exam | IF days=1 { RING  }
+when I have a meeting, silence my phone 10 minutes before	EVENT before 10 | RINGER silent
+when I have a meeting remind me 10 minutes before to open the notes	EVENT before 10 | NOTIFY Open the notes
+remind me an hour before if I have a meeting	EVENT before 60 | NOTIFY <event>
+an hour before the exam remind me to leave and after the exam remind me to call Mom	EVENT before 60 text=exam | NOTIFY Leave ; SECOND after the exam remind me to call Mom
+at 8 open Spotify, and after class open Waze	TIME 08:00 daily | OPEN Spotify ; SECOND after class open Waze
+remind me to drink water before and after the lesson	EVENT ends text=lesson | NOTIFY Drink water ; CANNOT before and
+when the Monday meeting ends turn on wifi	EVENT ends | IF days=1 { WIFI on }
+before my Tuesday piano lesson remind me to take the notes	EVENT before 10 text=piano | IF days=2 { NOTIFY Take the notes }
+silence my phone when the eight thirty class starts	EVENT begins text=class | RINGER silent
+after the one o'clock meeting turn the ringer on	EVENT ends | RINGER normal
+after the one thirty class turn the ringer on	EVENT ends text=class | RINGER normal
+after my 4 o'clock therapy session turn the ringer on	EVENT ends text=therapy | RINGER normal
+after the doctor's appointment turn the ringer on	EVENT ends text=doctor | RINGER normal
+ten minutes before my dentist's appointment open Waze	EVENT before 10 text=dentist | OPEN Waze
+when I get home before midnight turn on wifi	ARRIVE Home 06:00-23:59 | WIFI on
+when someone calls after midnight mute the phone	CALL rings | IF time=00:00-06:00 { RINGER silent }
+if it's before midnight turn on wifi	TAP | IF time=06:00-23:59 { WIFI on }
+every morning at 8 tell me when my first meeting is	TIME 08:00 daily | SAY <next>
+when I leave home tell me where my first meeting is	LEAVE Home | SAY <next>
+at 6 am if I have something in my calendar read it to me	TIME 06:00 daily | IF event=today { SAY <next> }
+at 9 pm if I have a meeting tomorrow tell me	TIME 21:00 daily | IF event=tomorrow { NOTIFY <next> }
+every night at 10 tell me what meetings I have tomorrow	TIME 22:00 daily | SAY What meetings I have tomorrow
+every night at 9 remind me to pack my bag for tomorrow	TIME 21:00 daily | NOTIFY Pack my bag for tomorrow
+every day at 9 remind me that the meeting is tomorrow	TIME 09:00 daily | NOTIFY The meeting is tomorrow
+when my phone is at 100 percent tell me to unplug it	BATTERY =100 | SAY Unplug it
+when my phone drops below 20 percent turn on battery saver	BATTERY <20 | BATTERY_SAVER on
+a day before the exam on Monday remind me to study	EVENT before 1440 text=exam | IF days=7 { NOTIFY Study }
+an hour before the exam on Monday remind me to study	EVENT before 60 text=exam | IF days=1 { NOTIFY Study }
+I have an exam on Monday, wake me up at 6	TIME 06:00 1 once | RING  ; CANNOT I have an exam on Monday
+I have a flight tomorrow at 10, remind me tonight at 9 to pack	TIME 21:00 daily once | NOTIFY Pack ; CANNOT I have a flight tomorrow at 10
+I have a meeting at 9, wake me up at 7	TAP | ALARM 07:00 ; CANNOT I have a meeting at 9
+my flight is tomorrow at 10, remind me at 6 to leave	TIME 06:00 3 once | NOTIFY Leave ; CANNOT my flight is tomorrow at 10
+tomorrow I have an exam so wake me up at 6	TAP | ALARM 06:00 ; CANNOT tomorrow I have an exam
+I have a meeting at 9, remind me to print the slides	EVENT begins | NOTIFY Print the slides
+wake me up at 6:30 a.m. tomorrow	TAP | ALARM 06:30
+every night set an alarm for 7 a.m. tomorrow	TIME 22:00 daily | ALARM 07:00
+text Dana tomorrow at 9 a.m. that we meet on Friday	TIME 09:00 3 once | SMS to=Dana text=We meet on Friday
+remind me to leave when the meeting ends at 7 am	TIME 07:00 daily | NOTIFY Leave when the meeting ends
+wake me up at 7, but at 9 on weekends	TIME 07:00 1,2,3,4,5 | RING  ; SECOND at 9 on weekends
+wake me up at 7 but on Fridays at 9	TIME 07:00 1,2,3,4,6,7 | RING  ; SECOND on Fridays at 9
+wake me up at 7 on weekdays and 9 on weekends	TIME 07:00 1,2,3,4,5 | RING  ; SECOND at 9 on weekends
+wake me up at 7 during the week and at 9 on the weekend	TIME 07:00 1,2,3,4,5 | RING  ; SECOND at 9 on the weekend
+wake me up at 7, at 8 on Fridays and at 9 on weekends	TIME 07:00 1,2,3,4 | RING  ; SECOND at 8 on Fridays, at 9 on weekends
+wake me up every day at 7 but tomorrow at 8	TIME 07:00 daily | RING  ; SECOND tomorrow at 8
+every weekday at 7 am wake me up, but on Fridays at 9	TIME 07:00 1,2,3,4 | RING  ; SECOND on Fridays at 9
+set an alarm for 7 on weekdays	TIME 07:00 1,2,3,4,5 | RING 
+set an alarm for 7, but for 9 on weekends	TIME 07:00 1,2,3,4,5 | RING  ; SECOND at 9 on weekends
+open Slack at 8, but at 10 on Fridays	TIME 08:00 1,2,3,4,6,7 | OPEN Slack ; SECOND at 10 on Fridays
+open Slack at 8 and at 10 on Fridays	EVERY 120 08:00-10:00 5 | OPEN Slack
+remind me at 8 to take my pills, but at 10 on weekends	TIME 08:00 1,2,3,4,5 | NOTIFY Take my pills ; SECOND at 10 on weekends
+remind me to drink at 8, 10 on weekdays	TIME 08:00 1,2,3,4,5 | NOTIFY Drink ; CANNOT 10
+text Mom every day at 8 that I'm fine, but at 10 on Saturday	TIME 08:00 1,2,3,4,5,7 | SMS to=Mom text=I'm fine ; SECOND at 10 on Saturday
+turn on the flashlight at sunset but at 8 on Fridays	SUNSET 0 1,2,3,4,6,7 | FLASHLIGHT on ; SECOND at 8 on Fridays
+mute my phone during the week at 10	TIME 10:00 1,2,3,4,5 | RINGER silent
+wake me up at 7 Monday to Thursday, 8 on Friday and 9 on weekends	TIME 07:00 1,2,3,4 | RING  ; SECOND at 8 on Friday, at 9 on weekends
+text Dana at 8: I'm on my way	TIME 08:00 daily | SMS to=Dana text=I'm on my way
+text Dana tomorrow at 8: happy birthday	TIME 08:00 3 once | SMS to=Dana text=Happy birthday
+remind me: call Mom at 8	TIME 08:00 daily | NOTIFY Call Mom
+remind me every Monday at 9: put out the bins	TIME 09:00 1 | NOTIFY Put out the bins
+remind me at 8 to call Dana: she has the keys	TIME 08:00 daily | NOTIFY Call Dana: she has the keys
+reminder for tomorrow at 8: buy milk	TIME 08:00 3 once | NOTIFY Buy milk
+remind me 10 minutes before a meeting: take your notes	EVENT before 10 | NOTIFY Take your notes
+remind me at 8 that the meeting is on Friday	TIME 08:00 daily | NOTIFY The meeting is on Friday
+remind me at 8 that the meeting is at 10 on Friday	TIME 08:00 daily | NOTIFY The meeting is at 10 on Friday
+remind me tonight that the exam is tomorrow at 9	TIME 20:00 daily once | NOTIFY The exam is tomorrow at 9
+remind me when I get home that the party is on Friday	ARRIVE Home | NOTIFY The party is on Friday
+at 8 text Dana that the party is on Friday at 10	TIME 08:00 daily | SMS to=Dana text=The party is on Friday at 10
+remind me at 8 that my exam is tomorrow	TIME 08:00 daily once | NOTIFY My exam is tomorrow
+When I get home turn on wifi, and remind me at 8 to take my pills, but at 10 on weekends	ARRIVE Home | WIFI on ; SECOND remind me at 8 to take my pills, but at 10 on weekends
+when I get home reply “I'll call you back” and turn on wifi only if I have a meeting today	ARRIVE Home | IF event=today { REPLY I'll call you back ; WIFI on }
+every day at 8 say good morning and if I have an exam today say good luck	TIME 08:00 daily | SAY Good morning ; IF event=today text=exam { SAY Good luck }
+at 8 text Dana I'm on my way and turn on wifi if there is a meeting tomorrow	TIME 08:00 daily | IF event=tomorrow { SMS to=Dana text=I'm on my way ; WIFI on }
+wake me every morning at 7 but not on the weekend	TIME 07:00 1,2,3,4,5 | RING 
+wake me up at 7 every day but don't wake me on weekends	TIME 07:00 1,2,3,4,5 | RING 
+wake me up at 7 every day, never on Sundays	TIME 07:00 1,2,3,4,5,6 | RING 
+wake me up at 7, and on Sundays never	TIME 07:00 1,2,3,4,5,6 | RING 
+every day at 8 open Slack except on the weekend	TIME 08:00 1,2,3,4,5 | OPEN Slack
+every day at 8 open Slack apart from weekends	TIME 08:00 1,2,3,4,5 | OPEN Slack
+when I get home turn on wifi but not on the weekend	ARRIVE Home | IF days=1,2,3,4,5 { WIFI on }
+Set an alarm for seven every day except Friday, on Friday make it eight thirty	TIME 07:00 1,2,3,4,6,7 | RING  ; SECOND on Friday at eight thirty
+wake me up at 7 every day except on Friday when it should be 8	TIME 07:00 1,2,3,4,6,7 | RING  ; SECOND on Friday at 8
+every day at 6 open Spotify, except Wednesday when it should be 7:30	TIME 06:00 1,2,4,5,6,7 | OPEN Spotify ; SECOND on Wednesday at 7:30
+at 7:30 open Waze Monday to Thursday and on Friday do it at 8	TIME 07:30 1,2,3,4 | OPEN Waze ; SECOND on Friday at 8
+open gmail at noon but on mondays do it at 9	TIME 12:00 2,3,4,5,6,7 | OPEN Gmail ; SECOND on mondays at 9
+remind me to feed the cat at 5 every day only on Thursdays make it 4 cause I go out	TIME 17:00 1,2,3,5,6,7 | NOTIFY Feed the cat ; SECOND on Thursdays at 4
+remind me to take my pills at eight in the morning, on weekends at ten	TIME 08:00 1,2,3,4,5 | NOTIFY Take my pills ; SECOND on weekends at ten
+wake me up at 5:30 on Thursday, the rest of the week at 7:15	TIME 05:30 4 | RING  ; SECOND the rest of the week at 7:15
+wake me up at 5 on Mondays and at 7 on the other days	TIME 05:00 1 | RING  ; SECOND at 7 on the other days
+open Slack at 10 on Fridays, otherwise at 9	TIME 10:00 5 | OPEN Slack ; SECOND otherwise at 9
+wake me at 7 and at 7:30	TAP | ALARM 07:00 ; ALARM 07:30
+wake me at 7 and at 7:30 and at 8	TAP | ALARM 07:00 ; ALARM 07:30 ; ALARM 08:00
+wake me at 7 and at 7:30 open Waze	TAP | ALARM 07:00 ; SECOND at 7:30 open Waze
+wake me up at 7 and remind me at 8 to take my pills	TAP | ALARM 07:00 ; SECOND remind me at 8 to take my pills
+wake me at 7 and when I leave home open Waze	TAP | ALARM 07:00 ; SECOND when I leave home open Waze
+Wake me up at 7 and when I have a meeting mute my phone	TAP | ALARM 07:00 ; SECOND when I have a meeting mute my phone
+set an alarm for 6 and remind me to pack for the flight tonight	TAP | ALARM 06:00 ; SECOND remind me to pack for the flight tonight
+I need to get up at quarter to six on Mondays and Wednesdays	TIME 05:45 1,3 | RING 
+I want to wake up at 7 tomorrow	TAP | ALARM 07:00
+get me up at half past five on Thursday	TIME 05:30 4 | RING 
+text Dana Thursday at 5 that the movie starts at 9 on Saturday	TIME 17:00 4 | SMS to=Dana text=The movie starts at 9 on Saturday
+text Mom tonight that I am late	TIME 20:00 daily once | SMS to=Mom text=I am late
+Text Mom when I get to work, and also text Dana when I leave work that I'm on the way	ARRIVE Work | SMS to=Mom text= ; SECOND text Dana when I leave work that I'm on the way
+when my alarm stops ringing say good morning	ALARM stopped | SAY Good morning
+an hour before someone's birthday remind me to buy a present	EVENT before 60 text=birthday | NOTIFY Buy a present
+Every time Dana calls text her that I'll call back tomorrow	CALL rings from=Dana | SMS to=Dana text=I'll call back tomorrow
+When I get a message while driving reply that I'll answer tomorrow	MESSAGE | IF bt=Mazda { REPLY I'll answer tomorrow }
+At 8 say today is going to be a great day	TIME 08:00 daily | SAY Today is going to be a great day
+Every day at 4 remind me that the bank closes at 5, and at 1 on Fridays	TIME 16:00 daily | NOTIFY The bank closes at 5, and at 1 on Fridays
+Remind me at 8 that practice is on Monday at 5 and on Wednesday at 6	TIME 08:00 daily | NOTIFY Practice is on Monday at 5 and on Wednesday at 6
+Wake me up at 7, but if I'm sick at 9	TAP | ALARM 07:00 ; CANNOT if I'm sick at 9
+Wake me up at 7, or at 6 if there's traffic	TAP | ALARM 07:00 ; CANNOT if there's traffic at 6
+Wake me up at 7 but if it's Friday at 9	TIME 07:00 daily | IF days=5 { ALARM 09:00 } ELSE { RING  }
+wake me at 7 unless it's the weekend	TIME 07:00 daily | IF days=1,2,3,4,5 { RING  }
+I have a team meeting every Thursday at 10, remind me at 9:45	TIME 09:45 4 | NOTIFY  ; CANNOT I have a team meeting every Thursday at 10
+I have practice on Tuesdays and Thursdays, remind me at 5 to pack my shoes	TIME 17:00 2,4 | NOTIFY Pack my shoes ; CANNOT I have practice on Tuesdays and Thursdays
+I have class every Monday, wake me up at 7	TIME 07:00 1 | RING  ; CANNOT I have class every Monday
+I have an exam next Friday, wake me up at 7	TIME 07:00 5 once | RING  ; CANNOT I have an exam next Friday
+We have a wedding this weekend, remind me at 10 to iron my shirt	TIME 10:00 6,7 once | NOTIFY Iron my shirt ; CANNOT We have a wedding this weekend
+When my phone is at 20 percent turn on battery saver	BATTERY <20 | BATTERY_SAVER on
+When my phone has 20 percent left turn on battery saver	BATTERY <20 | BATTERY_SAVER on
+I have a meeting at 5, remind me an hour before and text Dana	EVENT before 60 | NOTIFY <event> ; SMS to=Dana text=
+wake me up at 6 if I have a meeting before 9	TIME 06:00 daily | IF event=today { RING  } ; CANNOT before 9
+wake me up at 6 if I have a meeting before 9, otherwise at 7:30	TIME 06:00 daily | IF event=today { RING  } ELSE { ALARM 07:30 } ; CANNOT before 9
+turn on Do Not Disturb and set an alarm for 6:30 if Dana texts me while I'm in a meeting	MESSAGE from=Dana | IF event=now { DND on ; ALARM 06:30 }
+Monday at 8 open Gmail, Wednesday at 8 open Slack, and Friday at 3 play something on Spotify	TIME 08:00 1 | OPEN Gmail ; SECOND Wednesday at 8 open Slack, and Friday at 3 play something on Spotify
+when I start charging at night turn on do not disturb and in the morning at 6:45 turn it off again	CHARGER on | IF time=21:00-06:00 { DND on } ; SECOND at 6:45 in the morning turn it off again
+when I go to sleep turn off bluetooth and when I wake up turn it on and say good morning	SLEEP bed back | BLUETOOTH off ; SECOND when I wake up say good morning
+when I get home next, remind me to call Mom	ARRIVE Home once | NOTIFY Call Mom
+remind me to stretch at eleven, remind me to eat at one and remind me to go home at six	TIME 11:00 daily | NOTIFY Stretch ; SECOND remind me to eat at one and remind me to go home at six

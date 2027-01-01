@@ -196,6 +196,13 @@ sealed interface Trigger {
     @SerialName("nfc")
     data class Nfc(val tagId: String, val name: String) : Trigger
 
+    /**
+     * An event in the phone's calendar begins, ends, or begins in [minutes]. iOS has nothing like it. Of events that overlap or follow one another
+     * without a break, only the last one ends.
+     */
+    @Serializable
+    @SerialName("calendar")
+    data class Calendar(val event: CalendarEvent = CalendarEvent.BEGINS, val minutes: Int = 10, val which: EventFilter = EventFilter()) : Trigger
 }
 
 @Serializable
@@ -233,6 +240,23 @@ enum class CallEvent(val named: Boolean) { RINGS(true), MISSED(true), BEGINS(fal
 /** iOS also has "Wind Down Begins"; Android exposes no wind-down signal, so it is not offered. */
 @Serializable
 enum class SleepPhase { BEDTIME, WAKING_UP }
+
+@Serializable
+enum class CalendarEvent { BEGINS, ENDS, BEFORE }
+
+@Serializable
+enum class CalendarDay { NOW, TODAY, TOMORROW }
+
+/**
+ * Which events in the phone's calendars count. [contains]: a word in the title or the place. [calendars]: none are all those to which events can
+ * be added. [allDay]: also what lasts a whole day, and what is marked as free. In a calendar that is only followed, such as holidays, that always counts.
+ */
+@Serializable
+data class EventFilter(val contains: String = "", val calendars: List<CalendarRef> = emptyList(), val allDay: Boolean = false)
+
+/** A calendar on this phone. Another phone has the same one under another number, and knows it by its [name]. */
+@Serializable
+data class CalendarRef(val id: Long, val name: String)
 
 object Apps {
     const val GMAIL = "com.google.android.gm"
@@ -516,6 +540,8 @@ sealed interface Condition {
     @Serializable @SerialName("time_between") data class TimeBetween(val window: TimeWindow = TimeWindow(8 * 60, 20 * 60)) : Condition
     @Serializable @SerialName("dnd_on") data class DndOn(val yes: Boolean = true) : Condition
     @Serializable @SerialName("weekday") data class Weekday(val days: Set<Int> = setOf(7, 1, 2, 3, 4)) : Condition
+    /** With [yes] false: there is no such event. */
+    @Serializable @SerialName("calendar") data class InCalendar(val day: CalendarDay = CalendarDay.NOW, val yes: Boolean = true, val which: EventFilter = EventFilter()) : Condition
 
     // Power & device
     @Serializable @SerialName("battery_saver") data class BatterySaver(val on: Boolean = true) : Condition
@@ -568,6 +594,13 @@ private fun Condition.pieces(): Sentence = when (this) {
     is Condition.TimeBetween -> say("time is %s", Piece(window.label(), Slot.HOURS))
     is Condition.DndOn -> vary(Slot.EVENT, if (yes) 0 else 1, listOf("Do Not Disturb is on", "Do Not Disturb is off"))
     is Condition.Weekday -> say("today is %s", if (days.isEmpty()) Piece(t("Day of week"), Slot.DAYS, blank = true) else Piece(dayLabel(days), Slot.DAYS))
+    is Condition.InCalendar -> vary(
+        Slot.EVENT, day.ordinal * 2 + if (yes) 0 else 1,
+        listOf(
+            "the calendar has an event now", "the calendar has no event now", "the calendar has an event today", "the calendar has no event today",
+            "the calendar has an event tomorrow", "the calendar has no event tomorrow",
+        ),
+    ) + holding(" with “%s”", which.contains) + which.only()
     is Condition.BatterySaver -> vary(Slot.EVENT, if (on) 0 else 1, listOf("battery saver is on", "battery saver is off"))
     is Condition.Airplane -> vary(Slot.EVENT, if (on) 0 else 1, listOf("airplane mode is on", "airplane mode is off"))
     is Condition.DarkMode -> vary(Slot.EVENT, if (on) 0 else 1, listOf("dark mode is on", "dark mode is off"))
@@ -614,6 +647,10 @@ fun everyStep(actions: List<Action>, all: List<Automation>, seen: MutableSet<Lon
     if (a !is Action.RunAutomation) listOf(a)
     else if (seen.add(a.automationId)) everyStep(all.find { it.id == a.automationId }?.actions.orEmpty(), all, seen) else emptyList()
 }
+
+/** The calendars that were chosen for its trigger and for its Ifs. */
+fun Automation.calendars(all: List<Automation>): List<CalendarRef> =
+    (everyStep(actions, all).map { ((it as? Action.If)?.condition as? Condition.InCalendar)?.which } + (trigger as? Trigger.Calendar)?.which).flatMap { it?.calendars.orEmpty() }
 
 /** Whether running it sends someone a message without another tap. */
 fun Automation.sends(all: List<Automation>): Boolean = everyStep(actions, all).any {
@@ -708,6 +745,7 @@ fun Trigger.end(until: Int = PutBack().minute): Trigger? = when (this) {
     is Trigger.Focus -> copy(on = !on)
     is Trigger.App -> if (opened && !closed) copy(opened = false, closed = true) else null
     is Trigger.Workout -> copy(starts = !starts)
+    is Trigger.Calendar -> if (event == CalendarEvent.ENDS) null else copy(event = CalendarEvent.ENDS)
     else -> null
 }
 
@@ -769,6 +807,7 @@ fun hours(minutes: Int): String = when {
     minutes % 60 != 0 -> t("%d min", minutes)
     minutes == 60 -> t("1 hour")
     minutes == 120 -> t("2 hours")
+    minutes == 24 * 60 -> t("1 day")
     else -> t("%d hours", minutes / 60)
 }
 
@@ -843,7 +882,20 @@ fun Trigger.sentence(once: Boolean = false): Sentence = when (this) {
         val which = if (types.isEmpty()) t("a workout") else types.joinToString { t(workoutName(it)) }
         vary(Slot.EVENT, if (starts) 0 else 1, listOf("When %s starts on the watch", "When %s ends on the watch"), Piece(which, Slot.WORKOUT))
     }
+    is Trigger.Calendar -> {
+        val ahead = Piece(hours(minutes), Slot.BEFORE)
+        val word = Piece(which.contains, Slot.WORDS)
+        when {
+            which.contains.isBlank() ->
+                if (event == CalendarEvent.BEFORE) say("%s before a calendar event", ahead)
+                else vary(Slot.EVENT, event.ordinal, listOf("When a calendar event begins", "When a calendar event ends"))
+            event == CalendarEvent.BEFORE -> say("%s before a calendar event with “%s”", ahead, word)
+            else -> vary(Slot.EVENT, event.ordinal, listOf("When a calendar event with “%s” begins", "When a calendar event with “%s” ends"), word)
+        } + which.only()
+    }
 }
+
+private fun EventFilter.only(): Sentence = if (calendars.isEmpty()) emptyList() else say(" (%s)", Piece(calendars.joinToString { it.name }, Slot.CALENDARS))
 
 /** iOS-style summary, e.g. "At 07:30, daily" or "When charger is connected". */
 fun Trigger.label(once: Boolean = false): String = sentence(once).text()

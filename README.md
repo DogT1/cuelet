@@ -20,15 +20,17 @@ Auto, what the car's screen shows of your shortcuts.
   Wear OS workout** (iOS Apple Watch Workout, via the companion app in `wear/`).
 - **Triggers that iOS doesn't have:** a **notification** from the apps you choose, or from any app if it contains a word you
   typed; a **phone call** that comes in, is missed, begins or ends, also from certain people only; **headphones** that connect or
-  disconnect; and a **regular interval**, such as every hour between 9 and 5.
-- **Gallery:** 22 ready-made shortcuts and automations to look at, change and add.
+  disconnect; a **regular interval**, such as every hour between 9 and 5; and an event in your phone's **calendar** that begins,
+  ends or is about to begin.
+- **Gallery:** 25 ready-made shortcuts and automations to look at, change and add.
 - **Shortcuts that run with a tap**, shown as cards with their own icon and colour, next to the automations that wait for
   a trigger. Search them, copy them, or share one as a file. Delete has an Undo.
 - **Start a shortcut without opening Cuelet:** from an icon of its own on the home screen, from the list that comes with a long
   press on Cuelet's icon, or from one tile in Quick Settings.
 - **Run After Confirmation** or **Run Immediately**, with **Notify When Run**, like iOS.
 - **Put It Back Afterwards:** when the reason is over, the settings go back by themselves. "When I arrive at work, set the ringer
-  to vibrate", and when you leave, the phone rings again. What you change yourself meanwhile stays.
+  to vibrate", and when you leave, the phone rings again. Or it is quiet during your meetings. What you change yourself meanwhile
+  stays.
 - **Only Once:** the automation turns itself off after its trigger has made it run, for tomorrow's early start, for example.
 - **Actions:** show notification, open app / URL, get the contents of a URL (webhooks), Home Assistant service, set volume /
   ringer / Do Not Disturb, flashlight, brightness, screen rotation and timeout, speak text, clipboard, send SMS, reply to a
@@ -37,8 +39,8 @@ Auto, what the car's screen shows of your shortcuts.
   **Send Location** (text or share a Maps link to a contact over SMS / WhatsApp / Telegram), **Capture Photo** and
   **Record Audio** (saved to the phone). Wi-Fi / Bluetooth / mobile data / Airplane / Dark Mode / Battery Saver toggles use
   [Shizuku](https://shizuku.rikka.app/) when available, and otherwise open the switch for you to tap.
-- **Details in your texts:** insert who wrote, what they wrote, the app, the place, the time or the battery level into what
-  a step says, shows or sends, such as “**Sender** wrote: **Message**”.
+- **Details in your texts:** insert who wrote, what they wrote, the app, the place, the time, the battery level or your next event
+  into what a step says, shows or sends, such as “**Sender** wrote: **Message**”.
 - **An editor like the iPhone's:** each step is a sentence, and you tap the blue words in it to change them. With a
   search for actions, Undo and Redo, and a Run button to try it out.
 - **Shortcuts by Voice** (experimental, off until you switch it on in Settings): say or type "When I plug in the charger, turn on
@@ -52,7 +54,7 @@ Auto, what the car's screen shows of your shortcuts.
 - A **Run Log** that says what ran, what failed, and why.
 - **Light / Dark / AMOLED** themes, and the design of the first versions as a choice (**Classic**).
 - English and Hebrew (right-to-left) in full. In Russian, German, French, Spanish and Italian, most menus and most names of
-  triggers and actions are translated. The rest is in English, also what came with 0.7.0.
+  triggers and actions are translated. The rest is in English, also what came with 0.7.0 and 0.8.0.
 - Clear **"Needs setup"** prompts for the permission each automation needs, requested only when used.
 - **Keep Cuelet Running** in Settings: a checklist of what could stop automations on your phone, with the maker's own settings
   for Samsung, Xiaomi, Oppo, vivo, Huawei and others.
@@ -94,6 +96,12 @@ once and allow Physical activity.
   inserted, such as the sender or the message. The text is kept in memory until that run is over, or until you answer or
   swipe away the question that comes first. Cuelet never saves it, and the run log only has a generic reason ("Message
   (WhatsApp)"). It leaves the phone only if a step of yours sends it.
+- **Calendar:** Android gives the permission for all calendars on the phone at once, and Cuelet asks for it only when a shortcut needs
+  it. It only reads them, and never adds or changes anything. Titles and places are kept in memory only until a run is over, or until
+  you answer the question that comes first, and the run log only says "Calendar event began". They leave the phone only if a step of
+  yours sends them. So that each event starts a shortcut only once, Cuelet saves the event's number, its times and a checksum of title
+  and times, but not the title. A calendar that you choose is saved by its name, which can be your email address, and goes along if you
+  share that shortcut.
 - With **Reply**, the chat app itself sends the answer, through the message's own notification. It doesn't answer your own
   messages, answers groups only if you allow it, and each chat at most once in 5 minutes.
 - If you switch on shortcuts in Android Auto, then Android Auto and the Google app on your phone get what the car shows of
@@ -132,8 +140,8 @@ hardware/service needs, per-brand background steps, and what's tested — is in 
 - Developed and tested on a Pixel 10 Pro XL (Android 17 beta), a Galaxy S23 FE (One UI) and a Galaxy Watch7.
 - **Shizuku** doesn't run on the Android 17 beta yet ([upstream issue](https://github.com/RikkaApps/Shizuku/issues/2180));
   until it's fixed, the radio toggles open the relevant settings switch instead of flipping it.
-- What came with 0.7.0 is checked with tests and on the Android 17 emulator. Phone calls on a Galaxy, real headphones, and icons
-  and the tile on the phones of other makers haven't been tried yet.
+- What came with 0.7.0 and 0.8.0 is checked with tests and on emulators. Phone calls on a Galaxy, real headphones, icons and the
+  tile on the phones of other makers, and real Google, Outlook and Samsung calendars haven't been tried yet.
 - **Capture Photo** and **Record Audio** save to the phone. To run without a tap, also on a locked phone, they need
   the App-trigger accessibility service on: Android allows the camera and microphone in the background only that way.
   Try it once on your phone, since phone makers can add limits of their own.

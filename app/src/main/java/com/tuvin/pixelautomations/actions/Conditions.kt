@@ -23,6 +23,7 @@ import com.tuvin.pixelautomations.model.Condition
 import com.tuvin.pixelautomations.model.Internet
 import com.tuvin.pixelautomations.model.RingerMode
 import com.tuvin.pixelautomations.setup.Permissions
+import com.tuvin.pixelautomations.triggers.CalendarTrigger
 import com.tuvin.pixelautomations.triggers.Locations
 import com.tuvin.pixelautomations.triggers.WifiTrigger
 import java.time.LocalDateTime
@@ -61,6 +62,8 @@ data class PhoneState(
     val foregroundApp: String? = null,
     /** 0..99, rolled fresh for each If; Chance(p) holds when it's below p. */
     val roll: Int = 0,
+    /** Whether the calendar has what a condition asks for. Null if it couldn't be read. */
+    val planned: Boolean? = false,
 )
 
 object Geo {
@@ -109,11 +112,13 @@ object Conditions {
         is Condition.Locked -> s.locked == c.yes
         is Condition.AppInFront -> (s.foregroundApp == c.app.pkg) == c.yes
         is Condition.Chance -> s.roll < c.percent
+        is Condition.InCalendar -> (s.planned == true) == c.yes
     }
 
-    /** Reads what [c] needs: a location fix is only requested for a place check. */
+    /** Reads what [c] needs: a location fix is only requested for a place check, and the calendar is only read if it asks for that. */
     suspend fun read(ctx: Context, c: Condition): PhoneState {
         val state = read(ctx)
+        if (c is Condition.InCalendar) return state.copy(planned = CalendarTrigger.isPlanned(ctx, c))
         if (c !is Condition.AtPlace) return state
         val fix = Locations.current(ctx, timeoutMs = 15_000)
         return state.copy(here = fix?.let { Fix(it.latitude, it.longitude, it.accuracy) })

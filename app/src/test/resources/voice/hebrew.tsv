@@ -580,7 +580,7 @@
 תסתיר התראות מאינסטגרם שכתוב בהן לייק	NOTIFICATION app=Instagram text=לייק | HIDE 0
 תסתיר התראות מפייסבוק ואינסטגרם	NOTIFICATION app=Facebook+Instagram | HIDE 0
 תעביר שיר	TAP | MEDIA next
-תעיר אותי ב-7 בימי חול וב-9 בסוף שבוע	TIME 07:00 1,2,3,4,7 | RING  ; CANNOT וב-9 בסוף שבוע
+תעיר אותי ב-7 בימי חול וב-9 בסוף שבוע	TIME 07:00 1,2,3,4,7 | RING  ; SECOND ב-9 בסוף שבוע
 תעיר אותי בעוד חצי שעה	TIME 12:30 daily once | RING
 תעלה את הבהירות ב-20 אחוז	TAP |  ; CANNOT תעלה את הבהירות ב-20 אחוז
 תעלה את הבהירות ל-20 אחוז	TAP | BRIGHTNESS 20
@@ -699,3 +699,359 @@
 כשהסוללה מתחת ל-20 תפעיל חיסכון בסוללה וכשהיא מעל 80 תגיד לי לנתק	BATTERY <20 | BATTERY_SAVER on ; SECOND כשהיא מעל 80 תגיד לי לנתק
 בשקיעה תפעיל נא לא להפריע לשעתיים	SUNSET 0 daily | DND on ; CANNOT לשעתיים
 תפעיל נא לא להפריע כל עוד אני לא בשיחה	TAP | IF !call { DND on }
+כשמתחילה פגישה תעביר את הטלפון לשקט	EVENT begins | RINGER silent
+אפשר שהטלפון יעבור לרטט כל פעם שמתחילה לי ישיבה?	EVENT begins | RINGER vibrate
+ברגע שהפגישה מתחילה העבר למצב נא לא להפריע	EVENT begins | DND on
+תפתח לי זום כשמתחילה ישיבת צוות	EVENT begins text=צוות | OPEN Zoom
+תחילת פגישה - מצב שקט	EVENT begins | RINGER silent
+בתחילת כל ישיבה תעצרי את המוזיקה	EVENT begins | MEDIA pause
+תודיע לי כשמתחיל אירוע ביומן	EVENT begins | NOTIFY <event>
+כשמתחיל התור לפיזיותרפיה שים את הטלפון על שקט בבקשה	EVENT begins text=פיזיותרפיה | RINGER silent
+כשהפגישה שלי מתחילה תשלח הודעה לדנה שאני בישיבה	EVENT begins | SMS to=דנה text=אני בישיבה
+מתי שמתחילה פגישה תקריא לי את הכותרת שלה	EVENT begins | SAY <event>
+אם מתחילה לי פגישה תעבירי לרטט ותכבי בלוטוס	EVENT begins | RINGER vibrate ; BLUETOOTH off
+כשמתחיל אירוע עם המילה יוגה, תפתח ספוטיפיי ותשים את הווליום של המדיה על 40	EVENT begins text=יוגה | OPEN Spotify ; VOLUME media 40
+כשנגמרת הפגישה תחזיר את הצלצול	EVENT ends | RINGER normal
+בסיום כל אירוע ביומן תכבה את מצב נא לא להפריע	EVENT ends | DND off
+אחרי כל פגישה תפתח לי את סלאק	EVENT ends | OPEN Slack
+תזכיר לי לכתוב סיכום כשנגמרת ישיבת הנהלה	EVENT ends text=הנהלה | NOTIFY לכתוב סיכום
+כשאני יוצאת מפגישה תדליק ווייפיי ותעביר לצלצול רגיל	EVENT ends | WIFI on ; RINGER normal
+כשהישיבה מסתיימת תחזיר לצלצול ותקבע לי פגישת המשך	EVENT ends | RINGER normal ; CANNOT תקבע לי פגישת המשך
+עשר דקות לפני כל פגישה תזכיר לי	EVENT before 10 | NOTIFY <event>
+תזכיר לי על פגישות רבע שעה לפני	EVENT before 15 | NOTIFY <event>
+לפני פגישה תשים את הטלפון על רטט	EVENT before 10 | RINGER vibrate
+30 דק' לפני תור לרופא - תזכורת	EVENT before 30 text=רופא | NOTIFY <event>
+5 דקות לפני ישיבה תגיד לי איזו ישיבה יש לי	EVENT before 5 | SAY <event>
+שעה לפני פגישה בחיפה תפתח ווייז	EVENT before 60 text=חיפה | OPEN Waze
+דקה לפני שמתחילה פגישה תן לי רטט קצר	EVENT before 1 | VIBRATE
+שעתיים לפני הטיסה שרשומה לי ביומן תזכיר לי לקחת דרכון	EVENT before 120 text=טיסה | NOTIFY לקחת דרכון
+אני רוצה ש20 דקות לפני פגישה הטלפון יגיד לי לצאת לדרך	EVENT before 20 | SAY לצאת לדרך
+בזמן פגישות אני רוצה את הטלפון על שקט	EVENT begins back | RINGER silent
+כשאני בפגישה תשימי על רטט	EVENT begins back | RINGER vibrate
+במהלך ישיבת תקציב תעביר לשקט ותוריד את הבהירות ל-20	EVENT begins text=תקציב back | RINGER silent ; BRIGHTNESS 20
+כשמתחילה פגישה הפעל נא לא להפריע עד שהיא נגמרת	EVENT begins back | DND on
+כשיש לי ישיבה תשתיק את הטלפון ואחריה תחזיר אותו למצב הקודם	EVENT begins back | RINGER silent
+כל ערב בתשע, אם יש לי פגישה מחר תכוון שעון מעורר ל-6:30, ואם לא תכוון ל-8:00	TIME 21:00 daily | IF event=tomorrow { ALARM 06:30 } ELSE { ALARM 08:00 }
+כשדנה שולחת לי הודעה ואני בפגישה תענה לה שאני בישיבה	MESSAGE from=דנה | IF event=now { REPLY אני בישיבה }
+כשאני מתעורר, אם היומן שלי ריק היום, תגיד לי יום רגוע	SLEEP wake | IF !event=today { SAY יום רגוע }
+כל יום חול ב-7 בבוקר אם יש לי פגישה תגיד לי להתלבש יפה	TIME 07:00 1,2,3,4,7 | IF event=today { SAY להתלבש יפה }
+כשאני יוצא מהעבודה ויש לי מחר תור לרופא תזכיר לי להכין מסמכים	LEAVE Work | IF event=tomorrow text=רופא { NOTIFY להכין מסמכים }
+כשאני מכבה את השעון המעורר, אם כתוב לי ביומן חופש תשים את הטלפון על שקט	ALARM stopped | IF event=today text=חופש { RINGER silent }
+כשאני מגיעה הביתה אם אין לי פגישה תפתחי ספוטיפיי	ARRIVE Home | IF !event=now { OPEN Spotify }
+תגיד לי מה הפגישה הבאה שלי	TAP | SAY <next>
+כשאני יוצא מהבית תקריא לי את האירוע הבא ביומן	LEAVE Home | SAY <next>
+בימי עבודה בשמונה וחצי בבוקר תראה לי מה הפגישה הבאה	TIME 08:30 1,2,3,4,7 | NOTIFY <next>
+כשאני הולך לישון תפתח לי את היומן	SLEEP bed | OPEN יומן
+מחר ב-9 בבוקר תזכיר לי לקבוע תור לרופא	TIME 09:00 3 once | NOTIFY לקבוע תור לרופא
+אם מארק שולח לי הודעה תענה לו אני בפגישה אחזור אליך	MESSAGE from=מארק | REPLY אני בפגישה אחזור אליך
+כשמתחילה פגישה תעביר לשקט	EVENT begins | RINGER silent
+תעבירי לי את הטלפון לרטט כשמתחילה ישיבה	EVENT begins | RINGER vibrate
+כל פעם שמתחיל אירוע ביומן תפעיל נא לא להפריע	EVENT begins | DND on
+ברגע שההרצאה מתחילה תשים את הטלפון על שקט	EVENT begins text=הרצאה | RINGER silent
+פגישת זום מתחילה - לפתוח את זום	EVENT begins text=זום | OPEN Zoom
+אני רוצה שהמוזיקה תיעצר מתי שמתחילה לי פגישה	EVENT begins | MEDIA pause
+כשמתחיל אימון תדליק בלוטוס ותפתח ספוטיפיי	WORKOUT start ANY | BLUETOOTH on ; OPEN Spotify
+כאשר מתחיל תור בקופת חולים, העבר את הטלפון לרטט.	EVENT begins text=קופת חולים | RINGER vibrate
+כשמתחיל משהו ביומן תגיד לי מה זה	EVENT begins | SAY <event>
+בתחילת ישיבת צוות תפתח לי את סלאק בבקשה	EVENT begins text=צוות | OPEN Slack
+כשמתחילה אסיפת הורים תשלח לדנה הודעה אני באסיפה	EVENT begins text=אסיפת הורים | SMS to=דנה text=אני באסיפה
+איך שמתחילה השמירה תעביר למצב שקט ותוריד את הבהירות ל 10	EVENT begins text=שמירה | RINGER silent ; BRIGHTNESS 10
+אפשר בבקשה לכבות את נא לא להפריע כשהישיבה נגמרת	EVENT ends | DND off
+אחרי שנגמר החוג תזכיר לי לאסוף את הילדים	EVENT ends text=חוג | NOTIFY לאסוף את הילדים
+בסוף ההרצאה תפתח לי ווטסאפ	EVENT ends text=הרצאה | OPEN WhatsApp
+ברגע שנגמרת המשמרת תשלח לדנה הודעה אני בדרך הביתה	EVENT ends text=משמרת | SMS to=דנה text=אני בדרך הביתה
+כשמסתיימת פגישה תחזיר צליל ותמחק אותה מהיומן	EVENT ends | RINGER normal ; CANNOT תמחק אותה מהיומן
+עשר דקות לפני פגישה תזכיר לי	EVENT before 10 | NOTIFY <event>
+תזכירי לי חצי שעה לפני תור לרופא ילדים	EVENT before 30 text=רופא ילדים | NOTIFY <event>
+שעה לפני התור למספרה תזכיר לי לצאת מהבית	EVENT before 60 text=מספרה | NOTIFY לצאת מהבית
+רבע שעה לפני כל אירוע ביומן תקריא לי את הכותרת שלו	EVENT before 15 | SAY <event>
+לפני פגישה תעביר לרטט	EVENT before 10 | RINGER vibrate
+תזכורת 20 דק' לפני כל ישיבה	EVENT before 20 | NOTIFY <event>
+שעתיים לפני הטיסה תזכיר לי לקחת דרכון	EVENT before 120 text=טיסה | NOTIFY לקחת דרכון
+שלושת רבעי שעה לפני תור לרופא תפתחי לי את ווייז	EVENT before 45 text=רופא | OPEN Waze
+יום לפני מבחן תזכיר לי לחזור על החומר	EVENT before 1440 text=מבחן | NOTIFY לחזור על החומר
+תעשה שבזמן פגישות הטלפון יהיה על שקט	EVENT begins back | RINGER silent
+כל עוד אני בפגישה, תשאיר את הטלפון על רטט.	EVENT begins back | RINGER vibrate
+כשאני באמצע ישיבה תפעיל נא לא להפריע	EVENT begins back | DND on
+כשמתחילה פגישה תשתיק את הטלפון ואחרי שהיא נגמרת תחזיר למה שהיה	EVENT begins back | RINGER silent
+שים את הטלפון על שקט מתחילת השיעור ועד הסוף	EVENT begins text=שיעור back | RINGER silent
+כל בוקר בשבע אם יש לי פגישה היום תזכיר לי ללבוש חולצה מכופתרת	TIME 07:00 daily | IF event=today { NOTIFY ללבוש חולצה מכופתרת }
+כל ערב בתשע אם יש לי משהו ביומן מחר תכוון שעון מעורר ל 6 וחצי	TIME 21:00 daily | IF event=tomorrow { ALARM 06:30 }
+כשדנה שולחת הודעה ואני בפגישה תענה לה אחזור אלייך עוד מעט	MESSAGE from=דנה | IF event=now { REPLY אחזור אלייך עוד מעט }
+כשאני מתעורר, אם היומן שלי ריק היום, תעביר את הטלפון לשקט.	SLEEP wake | IF !event=today { RINGER silent }
+כשאני מכבה את השעון המעורר ויש לי פגישה תפתח לי את היומן	ALARM stopped | IF event=today { OPEN יומן }
+כשאני מגיעה הביתה תפתח נטפליקס אם אין לי פגישות מחר	ARRIVE Home | IF !event=tomorrow { OPEN Netflix }
+מראשון עד חמישי בשבע וחצי בבוקר אם כתוב לי ביומן חופש תפעיל נא לא להפריע	TIME 07:30 1,2,3,4,7 | IF event=today text=חופש { DND on }
+כל בוקר ב 7:30 תקריא לי מה הדבר הבא שיש לי ביומן	TIME 07:30 daily | SAY <next>
+כשאני יוצא מהעבודה תראה לי את האירוע הבא בלוח השנה	LEAVE Work | NOTIFY <next>
+הערב בשמונה תזכיר לי שהפגישה מחר בתשע	TIME 20:00 daily once | NOTIFY הפגישה מחר בתשע
+כשאני מגיע לעבודה תזכיר לי לקבוע תור לרופא	ARRIVE Work | NOTIFY לקבוע תור לרופא
+תעביר לרטט כשמתחילה לי פגישה	EVENT begins | RINGER vibrate
+עם תחילת המשמרת, השתק את הטלפון	EVENT begins text=משמרת | RINGER silent
+כל פעם שמתחיל שיעור תפעיל נא לא להפריע	EVENT begins text=שיעור | DND on
+תחילת ישיבת צוות - טלפון על שקט	EVENT begins text=צוות | RINGER silent
+כשההרצאה מתחילה, תוריד את הבהירות ל-20 אחוז ותכבה בלוטות'.	EVENT begins text=הרצאה | BRIGHTNESS 20 ; BLUETOOTH off
+כשתתחיל הפגישה הבאה שלי תעצור את המוזיקה	EVENT begins once | MEDIA pause
+איך שנגמרת פגישה עם לקוח תפתח לי Waze	EVENT ends text=לקוח | OPEN Waze
+מתי שנגמרת המשמרת תפתח לי ספוטיפיי	EVENT ends text=משמרת | OPEN Spotify
+ברגע שהישיבה הסתיימה, תזכיר לי לשלוח סיכום	EVENT ends | NOTIFY לשלוח סיכום
+בסיום פגישה להחזיר צלצול רגיל ולקבוע לי פגישת המשך לשבוע הבא.	EVENT ends | RINGER normal ; CANNOT לקבוע לי פגישת המשך לשבוע הבא
+תזכירי לי רבע שעה לפני כל פגישה	EVENT before 15 | NOTIFY <event>
+שעה וחצי לפני משמרת לילה תזכיר לי לאכול משהו	EVENT before 90 text=משמרת לילה | NOTIFY לאכול משהו
+לפני אסיפת הורים, נא להזכיר לי להדפיס את הציונים	EVENT before 10 text=אסיפת הורים | NOTIFY להדפיס את הציונים
+תפתח ווייז 40 דקות לפני פגישה בתל אביב	EVENT before 40 text=תל אביב | OPEN Waze
+יום לפני מבחן: תזכורת לחזור על החומר	EVENT before 1440 text=מבחן | NOTIFY לחזור על החומר
+20 דק' לפני התור לרופא שיניים תקפיץ לי תזכורת	EVENT before 20 text=רופא שיניים | NOTIFY <event>
+אני רוצה שהטלפון יהיה על שקט בזמן פגישות	EVENT begins back | RINGER silent
+שאני בהרצאה תשים נא לא להפריע	EVENT begins text=הרצאה back | DND on
+כל עוד אני במשמרת תשאיר את הטלפון על רטט	EVENT begins text=משמרת back | RINGER vibrate
+כשמתחילה ישיבה תשתיק את הטלפון, ובסוף תחזיר למצב הקודם.	EVENT begins back | RINGER silent
+כל ערב בתשע אם יש לי מחר משמרת תשים לי שעון מעורר לחמש וחצי בבוקר	TIME 21:00 daily | IF event=tomorrow text=משמרת { ALARM 05:30 }
+בימי חול ב-7:00, אם היומן ריק, תגיד לי: היום אין פגישות	TIME 07:00 1,2,3,4,7 | IF !event=today { SAY היום אין פגישות }
+כשאני מתעורר אם אין לי פגישות תגיד אפשר להמשיך לישון	SLEEP wake | IF !event=today { SAY אפשר להמשיך לישון }
+כשדנה שולחת לי הודעה ואני במיטינג, תענה לה: אחזור אלייך עוד מעט	MESSAGE from=דנה | IF event=now { REPLY אחזור אלייך עוד מעט }
+כל בוקר ב-6:30, אם כתוב לי ביומן חופש, תשתיק את הטלפון.	TIME 06:30 daily | IF event=today text=חופש { RINGER silent }
+תגידי לי מה הפגישה הבאה שלי	TAP | SAY <next>
+כשאני מגיעה לעבודה, תראה לי מה הדבר הבא ביומן	ARRIVE Work | NOTIFY <next>
+תזכיר לי הערב בתשע לקבוע תור לרופא	TIME 21:00 daily once | NOTIFY לקבוע תור לרופא
+אני מבקשת שכאשר מתחילה פגישה הטלפון יעבור לרטט, תודה.	EVENT begins | RINGER vibrate
+מתי שמתחיל שיעור תשים לי את הטלפון על שקט	EVENT begins text=שיעור | RINGER silent
+כשהדיילי מתחיל, תפעיל טיימר ל-15 דקות	EVENT begins text=דיילי | TIMER 900
+תחילת מיטינג: לעצור מוזיקה, לעבור למצב שקט	EVENT begins | MEDIA pause ; RINGER silent
+כשהפגישה הבאה שלי מתחילה תשים בבקשה את הטלפון על שקט	EVENT begins once | RINGER silent
+כל פעם שמתחיל לי משהו ביומן תגיד לי מה זה	EVENT begins | SAY <event>
+כשנגמר אירוע ביומן תחזיר את הצלצול	EVENT ends | RINGER normal
+איך שנגמר המבחן תפתח לי אינסטגרם	EVENT ends text=מבחן | OPEN Instagram
+אחרי אסיפת הורים תשלח הודעה לדנה: סיימתי, אני בדרך הביתה	EVENT ends text=אסיפת הורים | SMS to=דנה text=סיימתי, אני בדרך הביתה
+כשנגמר מיטינג תבטל נא לא להפריע ותשלח תודה לכל המשתתפים	EVENT ends | DND off ; CANNOT תשלח תודה לכל המשתתפים
+חצי שעה לפני התור לרופא עיניים תזכיר לי לקחת את המשקפיים	EVENT before 30 text=רופא עיניים | NOTIFY לקחת את המשקפיים
+5 דק' לפני כל מיטינג - לפתוח זום	EVENT before 5 | OPEN Zoom
+תזכיר לי לפני כל פגישה	EVENT before 10 | NOTIFY <event>
+רבע שעה לפני החוג תגיד בקול: ילדים, יוצאים	EVENT before 15 text=חוג | SAY ילדים, יוצאים
+תזכיר לי לקחת דרכון שעתיים לפני הטיסה	EVENT before 120 text=טיסה | NOTIFY לקחת דרכון
+תזכיר לי יום לפני יום הולדת לקנות מתנה	EVENT before 1440 text=יום הולדת | NOTIFY לקנות מתנה
+אפשר שהטלפון יהיה על שקט בזמן ישיבות?	EVENT begins back | RINGER silent
+תשאיר אותי על נא לא להפריע כל עוד אני במיטינג	EVENT begins back | DND on
+בזמן דף יומי תעביר לרטט, ובסוף תחזיר למה שהיה.	EVENT begins text=דף יומי back | RINGER vibrate
+כשאני בקונצרט תוריד את הבהירות ל 30 אחוז ותשתיק את הטלפון עד שזה נגמר	EVENT begins text=קונצרט back | BRIGHTNESS 30 ; RINGER silent
+מראשון עד חמישי ב-7:30 בבוקר, אם יש לי מיטינג, תפתח ווייז	TIME 07:30 1,2,3,4,7 | IF event=today { OPEN Waze }
+כל ערב בתשע אם היומן שלי ריק מחר תגיד לי אפשר לישון עד מאוחר	TIME 21:00 daily | IF !event=tomorrow { SAY אפשר לישון עד מאוחר }
+כשדנה שולחת לי הודעה ואני בפגישה, תענה לה: אני בפגישה, אחזור אלייך	MESSAGE from=דנה | IF event=now { REPLY אני בפגישה, אחזור אלייך }
+כשאני מתעורר אם כתוב לי ביומן חופש תשים את הטלפון על שקט	SLEEP wake | IF event=today text=חופש { RINGER silent }
+כשאני יוצא מהעבודה, תראה לי מה הדבר הבא ביומן	LEAVE Work | NOTIFY <next>
+תזכיר לי מחר ב-9 בבוקר לקבוע פגישה עם המורה	TIME 09:00 3 once | NOTIFY לקבוע פגישה עם המורה
+שאני מגיע הביתה תדליק וואיי פיי	ARRIVE בית | WIFI on
+כל יום ב-8 תזכיר לי שאני צריך לקחת תרופה	TIME 08:00 daily | NOTIFY אני צריך לקחת תרופה
+כשאני מגיע לעבודה נא להזכיר לי להדפיס	ARRIVE עבודה | NOTIFY להדפיס
+נא להפעיל נא לא להפריע כשמתחילה פגישה	EVENT begins | DND on
+בזמן פגישות תרטיט	EVENT begins back | RINGER vibrate
+כשמתחילה פגישה תרטיט	EVENT begins | VIBRATE
+בזמן פגישות תרטיט פעם אחת	EVENT begins | VIBRATE
+בזמן פגישות תעביר לרטט ואחרי זה תחזיר לקדמותו	EVENT begins back | RINGER vibrate
+הטלפון ירטיט בזמן פגישות	EVENT begins back | RINGER vibrate
+תזכיר לי לקחת מחברת לפני השיעור ב-8	TIME 08:00 daily | NOTIFY לקחת מחברת לפני השיעור
+תזכיר לי לקחת מחברת לפני השיעור בשמונה	TIME 08:00 daily | NOTIFY לקחת מחברת לפני השיעור
+תזכיר לי ב-7 לקחת מחברת לפני השיעור	TIME 07:00 daily | NOTIFY לקחת מחברת לפני השיעור
+בעוד שעה תזכיר לי להתקשר לדנה אחרי הפגישה	TIME 13:00 daily once | NOTIFY להתקשר לדנה אחרי הפגישה
+תזכיר לי בעוד 5 דקות לאכול לפני השיעור	TAP | WAIT 300 ; NOTIFY לאכול לפני השיעור
+תזכיר לי מחר להתקשר לדנה לפני הפגישה	TIME 08:00 3 once | NOTIFY להתקשר לדנה לפני הפגישה
+תזכיר לי להתקשר לדנה לפני הפגישה	EVENT before 10 | NOTIFY להתקשר לדנה
+תזכיר לי שעה לפני התור לרופא בתשע	EVENT before 60 text=רופא | NOTIFY <event>
+תזכיר לי שעה לפני פגישת צוות ב-8	EVENT before 60 text=צוות | NOTIFY <event>
+כשהפגישה ב-8 מתחילה תשתיק את הטלפון	EVENT begins | RINGER silent
+בזמן הפגישה של 10 תשתיק את הטלפון	EVENT begins back | RINGER silent
+תשלח הודעה ל-0501234567 שאני בדרך הביתה	TAP | SMS to=0501234567 text=אני בדרך הביתה
+תשלח הודעה לאמא ב-5 שאני יוצא מהעבודה	TIME 17:00 daily | SMS to=⁨אמא⁩ text=אני יוצא מהעבודה
+תזכיר לי ב-8 שאני בתורנות	TIME 08:00 daily | NOTIFY אני בתורנות
+תזכיר לי להתקשר לדנה עשר דקות אחרי הפגישה	EVENT ends | WAIT 600 ; NOTIFY להתקשר לדנה
+עשר דקות אחרי שהפגישה נגמרת תרטוט	EVENT ends | WAIT 600 ; VIBRATE
+תפעיל טיימר ל-15 דקות אחרי אסיפת הורים	EVENT ends text=אסיפת הורים | TIMER 900
+תזכיר לי עשר דקות אחרי הפגישה	EVENT ends | WAIT 600 ; NOTIFY <event>
+עשר דקות לפני פגישת הבוקר תרטוט	EVENT before 10 text=בוקר | VIBRATE
+כשהמבחן של מחר מתחיל תשתיק את הטלפון	EVENT begins text=מבחן once | IF days=3 { RINGER silent }
+כשהפגישה של היום נגמרת תשלח לדנה הודעה שאני פנוי	EVENT ends once | SMS to=דנה text=אני פנוי
+כשהפגישה מחר מתחילה תשתיק את הטלפון	EVENT begins once | IF days=3 { RINGER silent }
+מחר כשהפגישה מתחילה תשתיק את הטלפון	EVENT begins once | IF days=3 { RINGER silent }
+כשהפגישה של יום ראשון מתחילה תשתיק את הטלפון	EVENT begins | IF days=7 { RINGER silent }
+מחר אחרי הפגישה תפתח סלאק	EVENT ends once | IF days=3 { OPEN Slack }
+היום אחרי הפגישה תזכיר לי להתקשר לדנה	EVENT ends once | NOTIFY להתקשר לדנה
+הערב אחרי המסיבה תכבה וויי פיי	EVENT ends text=מסיבה once | IF time=17:00-06:00 { WIFI off }
+מחר בערב אחרי הפגישה תשתיק את הטלפון	EVENT ends once | IF time=17:00-23:00 { IF days=3 { RINGER silent } }
+בסוף הפגישה של מחר תפעיל צלצול	EVENT ends once | IF days=3 { RINGER normal }
+תזכיר לי לפני הפגישה של היום להתקשר לדנה	EVENT before 10 once | NOTIFY להתקשר לדנה
+תזכיר לי לפני הפגישה של מחר	EVENT before 10 once | IF days=3 { NOTIFY <event> }
+תזכיר לי עשר דקות אחרי תחילת השיעור לבדוק נוכחות	EVENT begins text=שיעור | WAIT 600 ; NOTIFY לבדוק נוכחות
+עשר דקות אחרי תחילת הפגישה תשלח לדנה הודעה שאני בפגישה	EVENT begins | WAIT 600 ; SMS to=דנה text=אני בפגישה
+רבע שעה אחרי סוף הפגישה תפתח וייז	EVENT ends | WAIT 900 ; OPEN Waze
+אחרי סיום הפגישה תפתח סלאק	EVENT ends | OPEN Slack
+אחרי סוף השיעור תשלח לאמא הודעה שסיימתי	EVENT ends text=שיעור | SMS to=אמא text=סיימתי
+תזכיר לי עשר דקות לפני השיעור לבדוק נוכחות	EVENT before 10 text=שיעור | NOTIFY לבדוק נוכחות
+תזכיר לי עשר דקות לפני שיעור לשון	EVENT before 10 text=לשון | NOTIFY <event>
+תזכיר לי לפני החוג להביא בקבוק מים	EVENT before 10 text=חוג | NOTIFY להביא בקבוק מים
+תזכיר לי שעה לפני הטיסה לארוז	EVENT before 60 text=טיסה | NOTIFY לארוז
+תזכיר לי שעה לפני הטיסה ללונדון	EVENT before 60 text=לונדון | NOTIFY <event>
+תזכיר לי שעה לפני הטיסה של מחר לארוז	EVENT before 60 text=טיסה once | IF days=3 { NOTIFY לארוז }
+תזכיר לי לפני התור להביא מסמכים	EVENT before 10 | NOTIFY להביא מסמכים
+תזכיר לי שעתיים ורבע לפני הטיסה	EVENT before 135 text=טיסה | NOTIFY <event>
+תזכיר לי שעה ועשר דקות לפני הפגישה	EVENT before 70 | NOTIFY <event>
+תזכיר לי עשר דקות לפני הקורס	EVENT before 10 text=קורס | NOTIFY <event>
+כשהקורס מתחיל תשתיק את הטלפון	EVENT begins text=קורס | RINGER silent
+כשהפגישה מתחילה תשתיק את הטלפון ועשר דקות אחרי הפגישה תפעיל צלצול	EVENT begins | RINGER silent ; SECOND עשר דקות אחרי הפגישה תפעיל צלצול
+5 דקות לפני הפגישה תשתיק את הטלפון ו-5 דקות אחרי הפגישה תחזיר את הצלצול	EVENT before 5 | RINGER silent ; SECOND 5 דקות אחרי הפגישה תחזיר את הצלצול
+אם יש לי פגישה ב-9 תעיר אותי ב-7	TIME 07:00 daily | IF event=today { RING  }
+אם יש לי פגישה מחר ב-8 תעיר אותי ב-6	TIME 08:00 daily | IF event=tomorrow { ALARM 06:00 }
+תעיר אותי ב-7 אם יש לי פגישה ב-9	TIME 07:00 daily | IF event=today { RING  }
+תעיר אותי ב-7 אם יש לי פגישה	TIME 07:00 daily | IF event=today { RING  }
+תעיר אותי ב-7 אלא אם יש לי חופש	TIME 07:00 daily | IF !event=today text=חופש { RING  }
+אם יש לי שיעור תעיר אותי ב-7	TIME 07:00 daily | IF event=today text=שיעור { RING  }
+תעיר אותי מחר ב-7 אם יש לי פגישה	TIME 07:00 3 once | IF event=today { RING  }
+אם יש לי פגישה מחר תעיר אותי ב-7	TAP | IF event=tomorrow { ALARM 07:00 }
+תכוון שעון מעורר ל-7 אם יש לי פגישה	TIME 07:00 daily | IF event=today { RING  }
+אם יש לי מבחן מחר ב-8 תזכיר לי ב-9 בערב ללמוד	TIME 21:00 daily | IF event=tomorrow text=מבחן { NOTIFY ללמוד }
+אם יש לי שיעור תעיר אותי ב-7, אחרת ב-9	TIME 07:00 daily | IF event=today text=שיעור { RING  } ELSE { ALARM 09:00 }
+תעיר אותי ב-7 אם יש לי שיעור, ואם לא ב-9	TIME 07:00 daily | IF event=today text=שיעור { RING  } ELSE { ALARM 09:00 }
+אם יש לי שיעור תעיר אותי ב-7 ואם לא תעיר אותי ב-9	TIME 07:00 daily | IF event=today text=שיעור { RING  } ELSE { ALARM 09:00 }
+כל ערב ב-10 אם יש לי פגישה מחר תכוון שעון מעורר ל-7, ואם לא ל-9	TIME 22:00 daily | IF event=tomorrow { ALARM 07:00 } ELSE { ALARM 09:00 }
+כל יום ב-8:30 תפתח סלאק לפני הפגישה	TIME 08:30 daily | OPEN Slack ; CANNOT לפני הפגישה
+תפתח סלאק ב-8:30 לפני הפגישה	TIME 08:30 daily | OPEN Slack ; CANNOT לפני הפגישה
+ב-7 תשלח לאמא הודעה לפני השיעור שאני יוצא	TIME 07:00 daily | SMS to=אמא text=אני יוצא ; CANNOT לפני השיעור
+תשלח לדנה הודעה לפני הפגישה ב-3 שאני מאחר	EVENT before 10 | SMS to=דנה text=אני מאחר
+ב-9 תפתח סלאק לפני הפגישה ותשתיק את הטלפון	TIME 09:00 daily | OPEN Slack ; RINGER silent ; CANNOT לפני הפגישה
+ב-9 תפתח סלאק לפני הפגישה אם אני בבית	TIME 09:00 daily | IF at=בית { OPEN Slack } ; CANNOT לפני הפגישה
+תזכיר לי ב-7 לפני השיעור לארוז את התיק	TIME 07:00 daily | NOTIFY לארוז את התיק ; CANNOT לפני השיעור
+כל ערב תגיד לי לארוז את התיק לפני השיעור	TIME 19:00 daily | SAY לארוז את התיק לפני השיעור
+כל ערב תזכיר לי לפני השיעור לארוז את התיק	EVENT before 10 text=שיעור | IF time=17:00-23:00 { NOTIFY לארוז את התיק }
+הערב כשאני מגיע הביתה תדליק פנס	ARRIVE בית 17:00-06:00 once | FLASHLIGHT on
+כל בוקר בשבע תקריא לי את הפגישות של היום	TIME 07:00 daily | SAY <next>
+כל בוקר בשבע תגיד לי מה יש לי היום	TIME 07:00 daily | SAY <next>
+כל ערב בתשע תגיד לי מה הפגישות של מחר	TIME 21:00 daily | SAY <next>
+כל ערב בתשע תגיד לי מה יש לי מחר	TIME 21:00 daily | SAY <next>
+כל ערב בתשע תגיד לי מתי הפגישה הראשונה מחר	TIME 21:00 daily | SAY <next>
+תגיד לי את הפגישות של מחר	TAP | SAY <next>
+תגיד לי מחר ב-9 מה יש לי לעשות	TIME 09:00 3 once | SAY מה יש לי לעשות
+כל ערב בעשר תגיד לי אם יש לי פגישה מחר	TIME 22:00 daily | IF event=tomorrow { NOTIFY <next> }
+כל בוקר בשבע תגיד לי אם יש לי תור לרופא היום	TIME 07:00 daily | IF event=today text=רופא { NOTIFY רופא }
+תזכיר לי הערב לארוז לטיסה של מחר	TIME 19:00 daily once | NOTIFY לארוז לטיסה של מחר
+תזכיר לי על המבחן של מחר ב-8 בערב	TIME 20:00 daily | NOTIFY המבחן של מחר
+תעיר אותי בשבע אבל אם יש לי פגישה תעיר אותי בשש	TIME 06:00 daily | IF event=today { RING  } ELSE { ALARM 07:00 }
+תעיר אותי בשמונה, או בשש אם יש לי מבחן	TIME 06:00 daily | IF event=today text=מבחן { RING  } ELSE { ALARM 08:00 }
+תעיר אותי בשמונה ואם יש לי מבחן אז בשש	TIME 06:00 daily | IF event=today text=מבחן { RING  } ELSE { ALARM 08:00 }
+תעיר אותי בשבע ואם אין לי כלום ביומן אז בתשע	TIME 07:00 daily | IF !event=today { ALARM 09:00 } ELSE { RING  }
+תעיר אותי בתשע אם אין לי כלום ביומן ואם לא בשעה 7	TIME 07:00 daily | IF !event=today { ALARM 09:00 } ELSE { RING  }
+תעיר אותי בשבע, או בתשע אם זה סוף שבוע	TIME 07:00 daily | IF days=5,6 { ALARM 09:00 } ELSE { RING  }
+אם היומן ריק תעיר אותי בעשר אחרת בשבע וחצי	TIME 07:30 daily | IF !event=today { ALARM 10:00 } ELSE { RING  }
+אם יש לי טיסה תכוון שעון לשש, אחרת לשבע	TIME 06:00 daily | IF event=today text=טיסה { RING  } ELSE { ALARM 07:00 }
+כל בוקר בשבע תעיר אותי אבל אם היומן ריק תן לי לישון עד תשע	TIME 07:00 daily | RING  ; CANNOT אם היומן ריק תן לי לישון עד תשע
+כל יום בשמונה תפעיל צלצול אבל אם יש לי פגישה תשאיר אותו ככה	TIME 08:00 daily | RINGER normal ; CANNOT אם יש לי פגישה תשאיר אותו ככה
+כשיש לי משמרת בוקר תעיר אותי בחמש	TIME 05:00 daily | IF event=today text=משמרת בוקר { RING  }
+תעיר אותי בשבע כשיש לי פגישה	TIME 07:00 daily | IF event=today { RING  }
+בימים שיש לי משמרת בוקר תעיר אותי בחמש	TIME 05:00 daily | IF event=today text=משמרת בוקר { RING  }
+אם יש לי משמרת בוקר תכוון שעון לחמש	TIME 05:00 daily | IF event=today text=משמרת בוקר { RING  }
+כשיש לי פגישה ב-9 תעיר אותי ב-7	TIME 07:00 daily | IF event=today { RING  }
+תזכיר לי מחר בעשר לשאול את דנה כשהקונצרט מתחיל	TIME 10:00 3 once | NOTIFY לשאול את דנה כשהקונצרט מתחיל
+כשאני יוצא מהבית תזכיר לי שיש אסיפת הורים מחר	LEAVE בית once | NOTIFY יש אסיפת הורים מחר
+כשאני מגיע לעבודה תזכיר לי שיש ארוחה הערב	ARRIVE עבודה once | NOTIFY יש ארוחה הערב
+יש לי תור לרופא ב 17:00 תזכיר לי שעה לפני	EVENT before 60 text=רופא | NOTIFY <event>
+יש לי תור לרופא מחר ב 17:00 תזכיר לי שעה לפני	EVENT before 60 text=רופא once | IF days=3 { NOTIFY <event> }
+יש לי מבחן ביום שני, תזכיר לי יום לפני	EVENT before 1440 text=מבחן | IF days=7 { NOTIFY <event> }
+כשיש לי פגישה תשתיק את הטלפון עשר דקות לפני	EVENT before 10 | RINGER silent
+אם יש לי פגישה תזכיר לי רבע שעה לפני	EVENT before 15 | NOTIFY <event>
+כשהשיעור מתחיל תעביר לשקט ואחרי השיעור תחזיר צלצול	EVENT begins text=שיעור back | RINGER silent
+כשהפגישה מתחילה תשתיק את הטלפון ובסיומה תחזיר את הצלצול	EVENT begins back | RINGER silent
+תשתיק את הטלפון כשהפגישה מתחילה ובסוף הפגישה תחזיר את הצלצול	EVENT begins back | RINGER silent
+כשהשיעור מתחיל תעביר לשקט ואחרי השיעור תזכיר לי להתקשר לאמא	EVENT begins text=שיעור | RINGER silent ; SECOND אחרי השיעור תזכיר לי להתקשר לאמא
+שעה לפני המבחן תזכיר לי לצאת ואחרי המבחן תזכיר לי להתקשר לאמא	EVENT before 60 text=מבחן | NOTIFY לצאת ; SECOND אחרי המבחן תזכיר לי להתקשר לאמא
+שעה לפני המבחן תזכיר לי לצאת, ואחרי המבחן תזכיר לי להתקשר לאמא	EVENT before 60 text=מבחן | NOTIFY לצאת ; SECOND אחרי המבחן תזכיר לי להתקשר לאמא
+בשמונה תפתח ספוטיפיי ואחרי השיעור תפתח וויז	TIME 08:00 daily | OPEN Spotify ; SECOND אחרי השיעור תפתח וויז
+בשמונה תפתח ספוטיפיי, וכשהשיעור מתחיל תשתיק את הטלפון	TIME 08:00 daily | OPEN Spotify ; SECOND כשהשיעור מתחיל תשתיק את הטלפון
+כשאני יוצא מהעבודה תשלח לדנה הודעה שאני בדרך, וכשאגיע אתקשר	LEAVE עבודה | SMS to=דנה text=אני בדרך, וכשאגיע אתקשר
+תזכיר לי לשתות מים לפני ואחרי השיעור	EVENT ends text=שיעור | NOTIFY לשתות מים ; CANNOT לפני
+כשאני מגיע הביתה לפני חצות תדליק וויי פיי	ARRIVE בית 06:00-23:59 | WIFI on
+כשמישהו מתקשר אחרי חצות תשתיק את הטלפון	CALL rings | IF time=00:00-06:00 { RINGER silent }
+כל בוקר בשבע תגיד לי באיזו שעה הפגישה הראשונה שלי	TIME 07:00 daily | SAY <next>
+ברבע לשמונה תקריא לי את הפגישה הראשונה שלי היום	TIME 07:45 daily | SAY <next>
+בשש בבוקר אם יש לי משהו ביומן תקריא לי	TIME 06:00 daily | IF event=today { SAY <next> }
+בתשע בערב אם יש לי פגישה מחר תגיד לי	TIME 21:00 daily | IF event=tomorrow { NOTIFY <next> }
+כל לילה בעשר תגיד לי אילו פגישות יש לי מחר	TIME 22:00 daily | SAY אילו פגישות יש לי מחר
+כשהטלפון מגיע ל 100 אחוז תגיד לי לנתק מהמטען	BATTERY =100 | SAY לנתק מהמטען
+כשהטלפון יורד מתחת ל 20 אחוז תפעיל חיסכון בסוללה	BATTERY <20 | BATTERY_SAVER on
+יום לפני המבחן ביום שני תזכיר לי ללמוד	EVENT before 1440 text=מבחן | IF days=7 { NOTIFY ללמוד }
+שעה לפני המבחן ביום שני תזכיר לי ללמוד	EVENT before 60 text=מבחן | IF days=1 { NOTIFY ללמוד }
+יש לי מבחן ביום שני, תעיר אותי בשש	TIME 06:00 1 once | RING  ; CANNOT יש לי מבחן ביום שני
+יש לי טיסה מחר בעשר, תזכיר לי הלילה בתשע לארוז	TIME 21:00 daily once | NOTIFY לארוז ; CANNOT יש לי טיסה מחר בעשר
+יש לי פגישה בתשע תעיר אותי בשבע	TAP | ALARM 07:00 ; CANNOT יש לי פגישה בתשע
+הטיסה שלי מחר בעשר, תזכיר לי בשש לצאת	TIME 06:00 3 once | NOTIFY לצאת ; CANNOT הטיסה שלי מחר בעשר
+מחר יש לי מבחן אז תעיר אותי בשש	TAP | ALARM 06:00 ; CANNOT מחר יש לי מבחן
+יש לי פגישה בתשע, תזכיר לי להדפיס את המצגת	EVENT begins | NOTIFY להדפיס את המצגת
+תעיר אותי בשבע, אבל בתשע בסוף שבוע	TIME 07:00 1,2,3,4,7 | RING  ; SECOND בתשע בסוף שבוע
+תעיר אותי בשבע ובשבת בתשע	TIME 07:00 1,2,3,4,5,7 | RING  ; SECOND בשבת בתשע
+תעיר אותי ב-7, ב-8 בשישי וב-9 בשבת	TIME 07:00 1,2,3,4,7 | RING  ; SECOND ב-8 בשישי, ב-9 בשבת
+כל יום תעיר אותי בשבע, אבל בשישי בתשע	TIME 07:00 1,2,3,4,6,7 | RING  ; SECOND בשישי בתשע
+כל יום בשבע תעיר אותי אבל מחר בשמונה	TIME 07:00 daily | RING  ; SECOND מחר בשמונה
+תכוון שעון לשבע כל יום	TIME 07:00 daily | RING 
+תשים לי שעון לשש וחצי כל בוקר	TIME 06:30 daily | RING 
+תכוון שעון לשבע ביום שישי	TIME 07:00 5 | RING 
+כל ערב בעשר תכוון שעון לשבע	TIME 22:00 daily | ALARM 07:00
+תכוון שעון לשבע, אבל לתשע בסוף שבוע	TIME 07:00 1,2,3,4,7 | RING  ; SECOND בתשע בסוף שבוע
+תכוון שעון לשבע בימי חול ולתשע בסוף שבוע	TIME 07:00 1,2,3,4,7 | RING  ; SECOND בתשע בסוף שבוע
+תפתח סלאק בשמונה, אבל בעשר בשישי	TIME 08:00 1,2,3,4,6,7 | OPEN Slack ; SECOND בעשר בשישי
+תפתח סלאק ב-8 וב-10 בשישי	EVERY 120 08:00-10:00 5 | OPEN Slack
+תזכיר לי בשמונה לקחת כדורים, אבל בסוף שבוע בעשר	TIME 08:00 1,2,3,4,7 | NOTIFY לקחת כדורים ; SECOND בסוף שבוע בעשר
+תשלח הודעה לדנה מחר בשמונה: מזל טוב	TIME 08:00 3 once | SMS to=דנה text=מזל טוב
+תזכיר לי בשמונה: לקחת כדורים	TIME 08:00 daily | NOTIFY לקחת כדורים
+תזכיר לי כשאני מגיע הביתה: להאכיל את החתול	ARRIVE בית | NOTIFY להאכיל את החתול
+תזכיר לי עשר דקות לפני פגישה: לקחת מחברת	EVENT before 10 | NOTIFY לקחת מחברת
+תזכיר לי בשמונה להתקשר לדנה: המפתחות אצלה	TIME 08:00 daily | NOTIFY להתקשר לדנה: המפתחות אצלה
+תזכורת לשמונה לקנות חלב	TIME 08:00 daily | NOTIFY לקנות חלב
+תזכורת למחר בשמונה לקנות חלב	TIME 08:00 3 once | NOTIFY לקנות חלב
+תזכורת ליום שישי לקנות חלב	TIME 08:00 5 | NOTIFY לקנות חלב
+תזכיר לי בשמונה שהמסיבה ביום שישי בעשר	TIME 08:00 daily | NOTIFY המסיבה ביום שישי בעשר
+תזכיר לי כשאני מגיע הביתה שהמסיבה בשישי	ARRIVE בית | NOTIFY המסיבה בשישי
+ביום ראשון בשמונה תזכיר לי שיש לי מבחן ביום שלישי	TIME 08:00 7 | NOTIFY יש לי מבחן ביום שלישי
+בשמונה בערב תשלח לאמא הודעה שיש לי מבחן מחר	TIME 20:00 daily once | SMS to=אמא text=יש לי מבחן מחר
+כל יום בשמונה תפתח סלאק, וביום שישי בעשר תפתח וויז	TIME 08:00 daily | OPEN Slack ; SECOND ביום שישי בעשר תפתח וויז
+בימי חול בשמונה תפתח סלאק ובסוף שבוע בעשר תפתח וויז	TIME 08:00 1,2,3,4,7 | OPEN Slack ; SECOND בסוף שבוע בעשר תפתח וויז
+תעיר אותי כל יום בשבע ובשבת אל תעיר אותי	TIME 07:00 1,2,3,4,5,7 | RING 
+תעיר אותי כל יום בשבע ובשבת לא	TIME 07:00 1,2,3,4,5,7 | RING 
+תעיר אותי כל יום בשבע אבל אל תעיר אותי בשבת	TIME 07:00 1,2,3,4,5,7 | RING 
+בימים ראשון עד חמישי תעיר אותי ב6 ו20 בשישי ב8 ובשבת אל תעיר אותי בכלל	TIME 06:20 1,2,3,4,7 | RING  ; SECOND בשישי ב8
+תעירי אותי כל בוקר ברבע לשבע ורק ביום שלישי בחמש וחצי כי יש לי אימון	TIME 06:45 1,3,4,5,6,7 | RING  ; SECOND ביום שלישי בחמש וחצי
+תעיר אותי כל יום בשבע ובשישי בתשע כי אין לי עבודה	TIME 07:00 1,2,3,4,6,7 | RING  ; SECOND בשישי בתשע
+תשתיק את הטלפון כל לילה באחת עשרה ובסופי שבוע רק בחצות	TIME 23:00 1,2,3,4,7 | RINGER silent ; SECOND בסופי שבוע בחצות
+בימי חול בשבע וחצי בבוקר תפתחי לי את ווייז וביום רביעי כבר בשבע	TIME 07:30 1,2,4,7 | OPEN Waze ; SECOND ביום רביעי בשבע
+תזכירי לי להוציא את הכלב כל ערב בשמונה חוץ מיום שני שאז בתשע	TIME 20:00 2,3,4,5,6,7 | NOTIFY להוציא את הכלב ; SECOND ביום שני בתשע
+תעיר אותי בשישי בתשע ובשאר הימים בשבע	TIME 09:00 5 | RING  ; SECOND בשאר הימים בשבע
+בשישי שבת תעירי אותי בתשע וחצי, בשאר הימים בשש ועשרה	TIME 09:30 5,6 | RING  ; SECOND בשאר הימים בשש ועשרה
+בימי ראשון ושלישי בארבע תזכיר לי לאסוף את הילדים ובשאר ימי השבוע באחת וחצי	TIME 16:00 2,7 | NOTIFY לאסוף את הילדים ; SECOND בשאר ימי השבוע באחת וחצי
+תעיר אותי בשבע ובשבע וחצי	TAP | ALARM 07:00 ; ALARM 07:30
+תעיר אותי בשבע ובשבע וחצי תפתח ווייז	TAP | ALARM 07:00 ; SECOND בשבע וחצי תפתח ווייז
+תעיר אותי בשבע ותזכיר לי בשמונה לקחת כדורים	TAP | ALARM 07:00 ; SECOND תזכיר לי בשמונה לקחת כדורים
+תעיר אותי בשבע וכשאני יוצא מהבית תפתח את ווייז	TAP | ALARM 07:00 ; SECOND כשאני יוצא מהבית תפתח את ווייז
+תעיר אותי בשבע וכל פעם שיש לי פגישה תשתיק את הטלפון	TAP | ALARM 07:00 ; SECOND כל פעם שיש לי פגישה תשתיק את הטלפון
+אני צריך לקום בשש בשני וברביעי	TIME 06:00 1,3 | RING 
+אני רוצה לקום בשבע מחר	TAP | ALARM 07:00
+תעיר אותי בשבע, אבל אם אני חולה בתשע	TAP | ALARM 07:00 ; CANNOT אם אני חולה ב-תשע
+תעיר אותי בשבע, אבל אם זה שבת בתשע	TIME 07:00 daily | IF days=6 { ALARM 09:00 } ELSE { RING  }
+תעיר אותי בשש אם יש לי פגישה לפני תשע	TIME 06:00 daily | IF event=today { RING  } ; CANNOT לפני תשע
+כל יום בארבע תזכיר לי שהבנק נסגר בחמש, ובשישי באחת	TIME 16:00 daily | NOTIFY הבנק נסגר בחמש, ובשישי באחת
+תזכיר לי בשמונה שהאימון ביום שני בחמש וביום רביעי בשש	TIME 08:00 daily | NOTIFY האימון ביום שני בחמש וביום רביעי בשש
+כל חמישי ב-19:00 תזכיר לי שבשישי הסופר נסגר בשלוש	TIME 19:00 4 | NOTIFY בשישי הסופר נסגר בשלוש
+תזכיר לי בשמונה בערב שביום שישי יש חופש	TIME 20:00 daily | NOTIFY ביום שישי יש חופש
+כל יום בשמונה תזכיר לי שבשבת יש מסיבה	TIME 08:00 daily | NOTIFY בשבת יש מסיבה
+תזכיר לי כשאני מגיע הביתה שבשישי יש מסיבה	ARRIVE בית | NOTIFY בשישי יש מסיבה
+בשמונה בערב תשלח לדנה הודעה שבשישי אני לא בא	TIME 20:00 daily | SMS to=דנה text=בשישי אני לא בא
+תזכיר לי שבשישי בעשר יש מסיבה	TIME 10:00 5 | NOTIFY יש מסיבה
+תזכיר לי בתשע בערב שמחר יש מבחן	TIME 21:00 daily once | NOTIFY מחר יש מבחן
+תזכורת לשני הילדים לסדר את החדר	TAP | NOTIFY לשני הילדים לסדר את החדר
+תזכורת לשלוש פגישות	TAP | NOTIFY לשלוש פגישות
+תזכורת לשני לקנות חלב	TIME 08:00 1 | NOTIFY לקנות חלב
+יש לי שיעור אנגלית בימי שני, תזכיר לי בשבע ללמוד	TIME 07:00 1 | NOTIFY ללמוד ; CANNOT יש לי שיעור אנגלית בימי שני
+יש לי פגישה כל יום חמישי בעשר, תזכיר לי ברבע לעשר	TIME 09:45 4 | NOTIFY  ; CANNOT יש לי פגישה כל יום חמישי בעשר
+יש לי פגישה בחמש, תזכיר לי שעה לפני ותשלח הודעה לדנה	EVENT before 60 | NOTIFY <event> ; SMS to=דנה text=
+כשהשעון המעורר מפסיק לצלצל תגיד לי בוקר טוב	ALARM stopped | SAY בוקר טוב
+שעה לפני יום הולדת של מישהו ביומן תזכיר לי לקנות מתנה	EVENT before 60 text=יום הולדת | NOTIFY לקנות מתנה
+תשלח לדנה: אני בדרך	TAP | SMS to=דנה text=אני בדרך
+כשאני מגיע לעבודה, תשלח לדנה: הגעתי, הכול בסדר.	ARRIVE עבודה | SMS to=דנה text=הגעתי, הכול בסדר
+תשלח לאמא הודעה שסיימתי	TAP | SMS to=אמא text=סיימתי
+כשאני הולך לישון תכבה את הבלוטות וכשאני קם תדליק אותו ותגיד לי בוקר טוב	SLEEP bed back | BLUETOOTH off ; SECOND וכשאני קם תגיד לי בוקר טוב
+בשני בשמונה תפתח ג'ימייל, ברביעי בשמונה תפתח סלאק, ובשישי בשלוש תפתח ספוטיפיי	TIME 08:00 1 | OPEN Gmail ; SECOND ברביעי בשמונה תפתח סלאק, ובשישי בשלוש תפתח ספוטיפיי

@@ -6,6 +6,7 @@ import com.tuvin.pixelautomations.model.AppRef
 import com.tuvin.pixelautomations.model.Apps
 import com.tuvin.pixelautomations.model.Automation
 import com.tuvin.pixelautomations.model.BtDevice
+import com.tuvin.pixelautomations.model.CalendarEvent
 import com.tuvin.pixelautomations.model.Condition
 import com.tuvin.pixelautomations.model.Detail
 import com.tuvin.pixelautomations.model.Internet
@@ -78,8 +79,10 @@ private fun and(key: String, values: List<String>) = if (values.isEmpty()) "" el
 private fun marks(text: String): String {
     var s = text
     listOf(Detail.SENDER to Detail.MESSAGE, Detail.SENDER to Detail.SUBJECT, Detail.TITLE to Detail.TEXT).forEach { (who, what) -> s = s.replace("${who.mark}: ${what.mark}", "<message>") }
+    s = s.replace("${Detail.TITLE.mark}, ${Detail.BEGINS.mark}", "<event>")
     listOf(Detail.SENDER, Detail.TITLE, Detail.CALLER).forEach { s = s.replace(it.mark, "<sender>") }
     listOf(Detail.MESSAGE, Detail.TEXT, Detail.SUBJECT, Detail.NOTICE).forEach { s = s.replace(it.mark, "<message>") }
+    s = s.replace(Detail.NEXT_EVENT.mark, "<next>").replace(Detail.BEGINS.mark, "<begins>")
     listOf("It is " to ".", "השעה " to ".").forEach { (a, b) -> s = s.replace(a + Detail.TIME.mark + b, "<time>") }
     listOf("Today is " to ".", "היום " to ".").forEach { (a, b) -> s = s.replace(a + Detail.DATE.mark + b, "<date>") }
     listOf("The battery is at " to ".", "הסוללה ב-" to ".").forEach { (a, b) -> s = s.replace(a + Detail.BATTERY.mark + b, "<battery>") }
@@ -114,6 +117,7 @@ private fun short(it: Trigger?): String = when (it) {
     is Trigger.Nfc -> "NFC"
     is Trigger.Every -> "EVERY ${it.minutes} ${it.window?.let(::clock) ?: "allday"} ${days(it.days)}"
     is Trigger.Call -> "CALL ${it.event.name.lowercase()}" + and("from", it.callers)
+    is Trigger.Calendar -> "EVENT ${if (it.event == CalendarEvent.BEFORE) "before ${it.minutes}" else it.event.name.lowercase()}" + and("text", listOf(it.which.contains).filter(String::isNotEmpty))
 }
 
 private fun short(it: Condition): String = when (it) {
@@ -138,12 +142,13 @@ private fun short(it: Condition): String = when (it) {
     is Condition.Locked -> no(it.yes) + "locked"
     is Condition.AppInFront -> no(it.yes) + "app=${it.app.name}"
     is Condition.Chance -> "chance"
+    is Condition.InCalendar -> no(it.yes) + "event=${it.day.name.lowercase()}" + and("text", listOf(it.which.contains).filter(String::isNotEmpty))
 }
 
 private fun short(it: List<Action>): String = it.joinToString(" ; ") { step -> short(step) }
 
 private fun short(it: Action): String = when (it) {
-    is Action.ShowNotification -> "NOTIFY ${marks(it.title)}"
+    is Action.ShowNotification -> "NOTIFY ${marks(if (Detail.BEGINS.mark in it.body) "${it.title}, ${Detail.BEGINS.mark}" else it.title)}"
     is Action.Speak -> "SAY ${marks(it.text)}"
     is Action.OpenApp -> "OPEN ${it.app.name}"
     is Action.OpenUrl -> {

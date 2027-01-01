@@ -6,9 +6,10 @@ import com.tuvin.pixelautomations.setup.t
 enum class Detail(val label: String) {
     SENDER("Sender"), MESSAGE("Message"), SUBJECT("Subject"), NOTICE("Notification text"), TITLE("Title"), TEXT("Text"), APP("App"), PLACE("Place"), NETWORK("Network"),
     DEVICE("Device"), TAG("NFC tag"), WORKOUT("Workout type"), CALLER("Caller"),
+    BEGINS("Start time"), ENDS("End time"),
 
     // Known in every run
-    TIME("Time"), DATE("Date"), BATTERY("Battery Level"), REASON("What started it");
+    TIME("Time"), DATE("Date"), BATTERY("Battery Level"), NEXT_EVENT("Next Event"), REASON("What started it");
 
     val always: Boolean get() = this >= TIME
 
@@ -40,6 +41,7 @@ fun Trigger.tells(): List<Detail> = when (this) {
     is Trigger.Bluetooth -> listOf(Detail.DEVICE)
     is Trigger.Nfc -> listOf(Detail.TAG)
     is Trigger.Workout -> listOf(Detail.WORKOUT)
+    is Trigger.Calendar -> listOf(Detail.TITLE, Detail.PLACE, Detail.BEGINS, Detail.ENDS)
     else -> emptyList()
 }
 

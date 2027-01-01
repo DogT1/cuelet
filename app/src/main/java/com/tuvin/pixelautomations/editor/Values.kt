@@ -3,6 +3,8 @@ package com.tuvin.pixelautomations.editor
 import com.tuvin.pixelautomations.model.Action
 import com.tuvin.pixelautomations.model.AlarmEvent
 import com.tuvin.pixelautomations.model.Automation
+import com.tuvin.pixelautomations.model.CalendarDay
+import com.tuvin.pixelautomations.model.CalendarEvent
 import com.tuvin.pixelautomations.model.CallEvent
 import com.tuvin.pixelautomations.model.Condition
 import com.tuvin.pixelautomations.model.Internet
@@ -46,6 +48,13 @@ fun Trigger.options(slot: Slot): Options<Trigger>? = when (this) {
         (if (it == 0) t("At departure") else t("%d min before", it)) to copy(minutesBefore = it)
     }
     is Trigger.Every -> if (slot != Slot.LENGTH) null else intervals.and(minutes).map { hours(it) to copy(minutes = it) }
+    is Trigger.Calendar -> when (slot) {
+        Slot.EVENT -> listOf(
+            t("Starts") to copy(event = CalendarEvent.BEGINS), t("Ends") to copy(event = CalendarEvent.ENDS), t("Before It Starts") to copy(event = CalendarEvent.BEFORE),
+        )
+        Slot.BEFORE -> listOf(5, 10, 15, 30, 60, 120, 240, 480, 1440).and(minutes).map { hours(it) to copy(minutes = it) }
+        else -> null
+    }
     else -> if (slot == Slot.EVENT) events() else null
 }
 
@@ -150,5 +159,10 @@ fun Condition.options(slot: Slot): Options<Condition>? = if (slot != Slot.EVENT)
     is Condition.AtPlace -> listOf(t("I'm there") to copy(there = true), t("I'm not there") to copy(there = false))
     is Condition.Locked -> listOf(t("Is locked") to copy(yes = true), t("Is unlocked") to copy(yes = false))
     is Condition.AppInFront -> listOf(t("Is in front") to copy(yes = true), t("Isn't in front") to copy(yes = false))
+    is Condition.InCalendar -> listOf(
+        t("Event now") to copy(day = CalendarDay.NOW, yes = true), t("No event now") to copy(day = CalendarDay.NOW, yes = false),
+        t("Event today") to copy(day = CalendarDay.TODAY, yes = true), t("No event today") to copy(day = CalendarDay.TODAY, yes = false),
+        t("Event tomorrow") to copy(day = CalendarDay.TOMORROW, yes = true), t("No event tomorrow") to copy(day = CalendarDay.TOMORROW, yes = false),
+    )
     else -> null
 }

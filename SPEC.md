@@ -46,6 +46,8 @@ Not from iOS:
 - 24, **Phone Call**. Comes in / Is missed (certain callers or any), from the phone app's notification; Begins / Ends (any call),
   from the phone's sound mode.
 - 25, **Headphones**. Connect / Disconnect, with a cable or over Bluetooth.
+- 26, **Calendar**. An event Starts / Ends / Before It Starts (5 min to a day before); a word in the title or place; certain calendars;
+  all-day and free events or not.
 
 Automation-wide options: **Run After Confirmation** (default, a notification you tap to run) or **Run Immediately**;
 **Notify When Run** (only with Run Immediately). Each automation can be switched on or off in the list.
@@ -185,4 +187,20 @@ so it can be unit-tested. User-facing labels match iOS wording where Android has
 6. Calls are read from notifications, not with the phone permissions: those would show Cuelet every call and number, and Google
    Play and phone makers restrict them. What a call's notification says is treated like the text of a message.
 7. Not built, on purpose: weather (needs a network service), a widget, several triggers joined by "or", repeat loops.
+
+## Decisions (2026-12-31)
+
+1. Events come from Android's calendar storage with `READ_CALENDAR`. Cuelet never writes there. What a title says is treated like the
+   text of a message: in memory only, never in the run log. Of the events that a trigger has dealt with, only their numbers, their times
+   and a checksum of title and times are saved, so that each starts it once, also after a restart or under a new number.
+2. Without a choice, the calendars that the phone shows and that one can add events to count. Declined and cancelled events never do;
+   all-day and free ones (and those of a day or longer) only with the switch, or in a chosen calendar that is only followed.
+3. Begins, and whatever has Put It Back Afterwards, starts as long as the event isn't over, however late the phone notices it. Anything
+   else starts if it was due at most 15 minutes ago. Saving, turning on or allowing it starts nothing. Ends, and Put It Back Afterwards,
+   wait until no event that counts is going on. Each of several events that begin at the same minute has a run of its own (with Only
+   Once, just the first), but there is only one question for all of them. Those that end together are one end.
+4. A calendar that can't be read is not an empty one: nothing starts and nothing goes back until it can be read again. Without the
+   permission, what such an automation had changed goes back at once. A chosen calendar that isn't on the phone counts as "Needs setup".
+5. Not built, on purpose: adding or changing events, the end of each single event when several overlap, some time after an event,
+   who takes part, several words at once.
 

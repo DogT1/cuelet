@@ -147,7 +147,7 @@ fun List<Automation>.currentNames(title: (Automation) -> String = { it.title }):
 fun List<Automation>.withCurrentNames(title: (Automation) -> String = { it.title }): List<Automation> =
     currentNames(title).let { names -> map { it.withNames(names) } }
 
-private fun Automation.withNames(names: Map<Long, String>) =
+fun Automation.withNames(names: Map<Long, String>) =
     copy(actions = actions.eachStep { if (it is Action.RunAutomation) it.copy(name = names[it.automationId] ?: it.name) else it })
 
 /** A menu waits for a tap, which only works outside of an If or another menu. */

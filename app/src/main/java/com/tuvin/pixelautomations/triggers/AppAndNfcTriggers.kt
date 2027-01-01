@@ -54,12 +54,12 @@ object NfcTrigger {
      * Switches [NfcTagActivity] on or off. Its tag filter claims every NFC card the phone sees (a transit or bank
      * card in the phone case included), so it stays off until an enabled NFC automation needs it.
      */
-    fun sync(ctx: Context, all: List<Automation>) {
-        val pm = ctx.packageManager
-        val listener = ComponentName(ctx, NfcTagActivity::class.java)
-        val state = if (wanted(all)) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-        if (pm.getComponentEnabledSetting(listener) != state) {
-            pm.setComponentEnabledSetting(listener, state, PackageManager.DONT_KILL_APP)
-        }
-    }
+    fun sync(ctx: Context, all: List<Automation>) = ctx.switch(NfcTagActivity::class.java, on = wanted(all))
+}
+
+/** Switches a part of the app that Android starts by itself on or off. */
+fun Context.switch(part: Class<*>, on: Boolean) {
+    val name = ComponentName(this, part)
+    val state = if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+    if (packageManager.getComponentEnabledSetting(name) != state) packageManager.setComponentEnabledSetting(name, state, PackageManager.DONT_KILL_APP)
 }

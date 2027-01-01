@@ -25,11 +25,11 @@ import com.tuvin.pixelautomations.editor.Kind
 import com.tuvin.pixelautomations.editor.RunState
 import com.tuvin.pixelautomations.editor.Screen
 import com.tuvin.pixelautomations.editor.make
+import com.tuvin.pixelautomations.editor.needs
 import com.tuvin.pixelautomations.editor.textApp
 import com.tuvin.pixelautomations.model.Automation
 import com.tuvin.pixelautomations.model.Trigger
 import com.tuvin.pixelautomations.model.sends
-import com.tuvin.pixelautomations.setup.Permissions
 import com.tuvin.pixelautomations.setup.t
 import com.tuvin.pixelautomations.ui.LateTaps
 import com.tuvin.pixelautomations.ui.numb
@@ -56,7 +56,7 @@ fun ClassicApp(vm: AppViewModel, refresh: Int, heldBack: Boolean, events: Classi
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         val all = vm.automations.collectAsState().value ?: return@Surface
         val ctx = LocalContext.current
-        val needs = remember(all, refresh) { Permissions.missing(ctx, all) }
+        val needs = needs(all, refresh)
         // The list of triggers is open, to begin a new automation or to change the one in the editor.
         var picking by rememberSaveable { mutableStateOf(false) }
         // One that waits for a yes, because it would send a message.

@@ -25,9 +25,12 @@ import com.tuvin.pixelautomations.actions.Afterwards
 import com.tuvin.pixelautomations.editor.AppViewModel
 import com.tuvin.pixelautomations.editor.look
 import com.tuvin.pixelautomations.editor.symbol
+import com.tuvin.pixelautomations.editor.withCurrentNames
 import com.tuvin.pixelautomations.engine.Engine
 import com.tuvin.pixelautomations.model.Action
 import com.tuvin.pixelautomations.model.Automation
+import com.tuvin.pixelautomations.model.CalendarRef
+import com.tuvin.pixelautomations.model.EventFilter
 import com.tuvin.pixelautomations.model.MenuOption
 import com.tuvin.pixelautomations.model.PutBack
 import com.tuvin.pixelautomations.model.Trigger
@@ -283,6 +286,20 @@ class OutsideTest {
         assertEquals(listOf(runsShort), pinned(app))
         assertEquals(listOf(short), listed(app))
         assertEquals(runsShort, tile.qsTile.label)
+    }
+
+    /** A calendar is often called after somebody's address. In the app the shortcut that runs the other one names it, too. */
+    @Test fun aNameHasNoCalendarInIt() {
+        val quiet = save("", harmless, trigger = Trigger.Calendar(which = EventFilter(calendars = listOf(CalendarRef(1, "dana@example.com")))))
+        val runs = save("", Action.RunAutomation(quiet.id, ""))
+        val inTheApp = runBlocking { app.repo.all() }.withCurrentNames().single { it.id == runs.id }
+        assertTrue("dana@example.com" in inTheApp.title)
+        val clean = "Run “When a calendar event begins”"
+        Outside.pin(app, inTheApp)
+        Outside.addTile(app, inTheApp)
+        assertEquals(listOf(clean), pinned(app))
+        assertEquals(clean, Panel.asked.last())
+        assertEquals("Running “$clean”…", tap(runs.id))
     }
 
     @Test fun theySpeakTheAppsLanguage() {

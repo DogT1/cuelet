@@ -60,12 +60,13 @@ object Notifications {
     /**
      * iOS "Run After Confirmation": tap the notification (or Run) to run. [replyTo]: who would get a reply. That changes with the
      * next message, so the question says it, and has a [number]. [says]: what stands under it, by default what started the run.
+     * [hand]: a tap made it ask, and not its trigger.
      */
-    fun askToRun(ctx: Context, a: Automation, why: String, replyTo: String?, number: Long, says: String = why) {
+    fun askToRun(ctx: Context, a: Automation, why: String, replyTo: String?, number: Long, says: String = why, hand: Boolean = false) {
         val run = PendingIntent.getBroadcast(
             ctx, a.id.toInt(),
             Intent(ctx, ConfirmReceiver::class.java).putExtra(ConfirmReceiver.EXTRA_ID, a.id).putExtra(ConfirmReceiver.EXTRA_NUMBER, number)
-                .putExtra(ConfirmReceiver.EXTRA_WHY, why).putExtra(ConfirmReceiver.EXTRA_HAND, says != why),
+                .putExtra(ConfirmReceiver.EXTRA_WHY, why).putExtra(ConfirmReceiver.EXTRA_HAND, hand),
             // A second tap does nothing, and neither does one on the question before, which names someone else.
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_ONE_SHOT,
         )

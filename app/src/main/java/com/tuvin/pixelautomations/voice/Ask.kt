@@ -24,7 +24,8 @@ internal val whens = listOf(
     "When do not disturb turns on", "When I open YouTube", "When I close YouTube", "When I pay with my phone", "When the doorbell rings",
     "When a smoke alarm goes off", "When I start a workout", "When I finish a run", "When I scan an NFC tag",
     "Every hour", "Every 30 minutes between 9:00 am and 5:00 pm", "When someone calls me", "When “Dana” calls me", "When I miss a call", "When I miss a call from “Dana”",
-    "When a call begins", "When a call ends", "Tomorrow at 7:30 am", "The next time I get home",
+    "When a call begins", "When a call ends", "When a calendar event begins", "When a calendar event ends", "10 minutes before a calendar event",
+    "When a calendar event with the word “dentist” begins", "Tomorrow at 7:30 am", "The next time I get home",
 )
 
 /** The same for what it can do. */
@@ -33,7 +34,7 @@ internal val steps = listOf(
     "set the phone to vibrate", "set the phone to silent", "turn the ringer on", "set the media volume to 40 percent", "set the ringtone volume to 80 percent",
     "set the brightness to 30 percent", "open Spotify", "force-stop Instagram", "open the website example.com", "navigate home",
     "navigate to “10 Main Street”", "search the web for “pizza nearby”", "play music", "pause the music", "skip to the next song", "say “good morning”",
-    "read the message out loud", "tell me the time", "tell me the date", "tell me the battery level", "show a notification “take your pills”",
+    "read the message out loud", "tell me my next calendar event", "tell me the time", "tell me the date", "tell me the battery level", "show a notification “take your pills”",
     "reply “I'll call you back”", "send a text to “Dana” saying “I'm on my way”", "send my location to “Dana”", "send my location to “Dana” on WhatsApp",
     "set an alarm for 6:45 am", "set a timer for 10 minutes", "wait 30 seconds", "vibrate", "lock the phone", "take a screenshot",
     "take a photo with the front camera", "record audio for 20 seconds", "copy “some text”", "run the shortcut “Good Night”", "turn on Wi-Fi for 10 minutes",
@@ -41,7 +42,8 @@ internal val steps = listOf(
     "turn off the screen after 2 minutes", "ring until I stop it", "hide the notification", "hide the notification for 1 hour",
     "turn on Wi-Fi only if the battery is above 30 percent", "turn on Wi-Fi only if I am at home", "turn on Wi-Fi only if it is between 8:00 am and 10:00 pm",
     "turn on Wi-Fi only if it is a weekday", "turn on Wi-Fi only if I am charging", "turn on Wi-Fi only if headphones are connected",
-    "turn on Wi-Fi only if music is playing", "turn on Wi-Fi only if the phone is locked",
+    "turn on Wi-Fi only if music is playing", "turn on Wi-Fi only if the phone is locked", "turn on Wi-Fi only if there is a calendar event now",
+    "turn on Wi-Fi only if there is a calendar event with the word “vacation” today",
 )
 
 /** How to say that what was there before comes back. */

@@ -13,6 +13,8 @@ import com.tuvin.pixelautomations.editor.about
 import com.tuvin.pixelautomations.editor.gaps
 import com.tuvin.pixelautomations.model.Action
 import com.tuvin.pixelautomations.model.Automation
+import com.tuvin.pixelautomations.model.Condition
+import com.tuvin.pixelautomations.model.EventFilter
 import com.tuvin.pixelautomations.model.SendVia
 import com.tuvin.pixelautomations.model.Trigger
 import com.tuvin.pixelautomations.model.everyStep
@@ -31,6 +33,7 @@ fun Automation.forTheCar(): Automation = copy(
         is Trigger.Email -> it.copy(subjectContains = sites(it.subjectContains))
         is Trigger.Message -> it.copy(contains = sites(it.contains))
         is Trigger.Notification -> it.copy(contains = sites(it.contains))
+        is Trigger.Calendar -> it.copy(which = it.which.forTheCar())
         else -> it
     },
     actions = actions.map {
@@ -42,10 +45,14 @@ fun Automation.forTheCar(): Automation = copy(
             is Action.CopyToClipboard -> it.copy(text = sites(it.text))
             is Action.Reply -> it.copy(text = sites(it.text))
             is Action.RunAutomation -> it.copy(name = sites(it.name))
+            is Action.If -> (it.condition as? Condition.InCalendar)?.let { c -> it.copy(condition = c.copy(which = c.which.forTheCar())) } ?: it
             else -> it
         }
     },
 )
+
+/** The name of a calendar can be somebody's address. */
+private fun EventFilter.forTheCar() = copy(contains = sites(contains), calendars = emptyList())
 
 private fun whose(address: String): String = address.toUri().run { if (scheme?.lowercase() in setOf("http", "https")) host else scheme }.orEmpty()
 

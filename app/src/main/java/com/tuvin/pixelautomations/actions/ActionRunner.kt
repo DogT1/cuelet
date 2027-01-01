@@ -94,7 +94,13 @@ object ActionRunner {
      */
     suspend fun run(ctx: Context, action: Action, report: RunReport, depth: Int = 0, details: Details = Details()) {
         currentCoroutineContext().ensureActive() // a run that was stopped starts no other step
-        val filled = action.texts { text, into -> details.fill(ctx, text, into) }
+        val filled = try {
+            action.texts { text, into -> details.fill(ctx, text, into) }
+        } catch (e: Exception) { // the next event can't be read: that costs this step, and not the ones after it
+            currentCoroutineContext().ensureActive()
+            report.failures += e.reason
+            return
+        }
         report.inserted = filled != action
         try {
             Afterwards.around(ctx, details.holder, filled) { step(ctx, filled, action, report, depth, details) }
@@ -293,7 +299,9 @@ object ActionRunner {
             else NotifListener.hide(details.notice, action.minutes, details.sentAt)?.let { report.notes += it }
         }
         is Action.If -> {
-            val branch = if (Conditions.holds(action.condition, Conditions.read(ctx, action.condition))) action.then else action.otherwise
+            val now = Conditions.read(ctx, action.condition)
+            if (now.planned == null) report.notes += t("Couldn't read the calendar")
+            val branch = if (Conditions.holds(action.condition, now)) action.then else action.otherwise
             branch.forEach { run(ctx, it, report, depth, details) }
         }
         // The engine handles menus at the top level; nested ones can't wait for a tap.

@@ -32,6 +32,7 @@ import com.tuvin.pixelautomations.model.AlarmEvent
 import com.tuvin.pixelautomations.model.AppRef
 import com.tuvin.pixelautomations.model.Apps
 import com.tuvin.pixelautomations.model.Automation
+import com.tuvin.pixelautomations.model.CalendarEvent
 import com.tuvin.pixelautomations.model.CallEvent
 import com.tuvin.pixelautomations.model.Condition
 import com.tuvin.pixelautomations.model.Detail
@@ -81,6 +82,14 @@ fun gallery(textApp: String): List<Pair<String, List<Automation>>> {
                 t("Good Morning"), "sun", Hue.AMBER, Trigger.Alarm(AlarmEvent.STOPPED), // not after a nap
                 Action.If(Condition.TimeBetween(TimeWindow(4 * 60, 12 * 60)), listOf(Action.Speak(t("Good morning. It is %s.", Detail.TIME.mark)))),
             ),
+            idea(
+                t("Quiet in Meetings"), "calendar", Hue.RED, Trigger.Calendar(),
+                Action.If(Condition.DndOn(false), listOf(Action.SetRinger(RingerMode.VIBRATE))), back = PutBack(), // it may be quieter already
+            ),
+            idea(
+                t("Ten Minutes Before"), "timer", Hue.TEAL, Trigger.Calendar(CalendarEvent.BEFORE, 10),
+                Action.ShowNotification(Detail.TITLE.mark, "${Detail.BEGINS.mark} ${Detail.PLACE.mark}"),
+            ),
             idea(t("Drink Water"), "coffee", Hue.CYAN, Trigger.Every(60), Action.ShowNotification(t("Time for a glass of water"))),
             idea(
                 t("Plug In for the Night"), "battery", Hue.GREEN, Trigger.TimeOfDay(22, 0),
@@ -124,6 +133,7 @@ fun gallery(textApp: String): List<Pair<String, List<Automation>>> {
         ),
         t("With One Tap") to listOf(
             idea(t("Where I Am"), "people", Hue.BLUE, Trigger.Manual, Action.SendLocation(note = t("I am here:"))),
+            idea(t("What's Next?"), "calendar", Hue.RED, Trigger.Manual, Action.ShowNotification(t("What's Next?"), Detail.NEXT_EVENT.mark)),
             idea(t("Light for a Minute"), "bulb", Hue.YELLOW, Trigger.Manual, Action.Flashlight(Toggle.ON), Action.Wait(60), Action.Flashlight(Toggle.OFF)),
             idea(
                 t("Movie Night"), "play", Hue.PURPLE, Trigger.Manual,

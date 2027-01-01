@@ -16,7 +16,9 @@ import com.tuvin.pixelautomations.model.endOfHost
 import com.tuvin.pixelautomations.setup.Clock
 import com.tuvin.pixelautomations.setup.I18n
 import com.tuvin.pixelautomations.setup.t
+import com.tuvin.pixelautomations.triggers.CalendarTrigger
 import com.tuvin.pixelautomations.triggers.NotifInfo
+import com.tuvin.pixelautomations.triggers.Planned
 import com.tuvin.pixelautomations.triggers.plain
 import kotlinx.serialization.json.JsonPrimitive
 import java.time.LocalDate
@@ -28,12 +30,16 @@ import java.time.format.FormatStyle
  * What started a run, for its steps: a message and who sent it, for example. It is only kept in memory, until the run has
  * ended or the question before it is answered, and never gets into the run log. [reply]: the way back to the sender. [notice]: the
  * notification that started it, by Android's key, and [sentAt] the time of its message. [holder]: the automation that puts back afterwards what the steps change, see [Afterwards].
+ * [event]: in the calendar. What is “tomorrow” when it asks may be today when somebody answers, so its times are put into words by the step.
  */
-class Details(private val values: Map<Detail, String> = emptyMap(), val reply: ReplyTo? = null, val notice: String? = null, val holder: Long? = null, val sentAt: Long = 0) {
+class Details(
+    private val values: Map<Detail, String> = emptyMap(), val reply: ReplyTo? = null, val notice: String? = null, val holder: Long? = null, val sentAt: Long = 0,
+    private val event: Planned? = null,
+) {
     /** The same, with [others] where nothing is known yet. */
-    fun orElse(others: Map<Detail, String>) = Details(others + values, reply, notice, holder, sentAt)
+    fun orElse(others: Map<Detail, String>) = Details(others + values, reply, notice, holder, sentAt, event)
 
-    fun heldBy(id: Long) = Details(values, reply, notice, id, sentAt)
+    fun heldBy(id: Long) = Details(values, reply, notice, id, sentAt, event)
 
     operator fun contains(detail: Detail) = detail in values
 
@@ -60,8 +66,11 @@ class Details(private val values: Map<Detail, String> = emptyMap(), val reply: R
         Detail.TIME -> LocalTime.now().let { Clock.text(it.hour, it.minute) }
         Detail.DATE -> LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(I18n.locale))
         Detail.BATTERY -> "${ctx.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)}%"
-        else -> values[detail]?.let { if (it.codePointCount(0, it.length) > MOST) it.substring(0, it.offsetByCodePoints(0, MOST)) + "…" else it } ?: detail.shown
+        Detail.NEXT_EVENT -> CalendarTrigger.next(ctx).cut()
+        else -> (event?.details()?.get(detail) ?: values[detail])?.cut() ?: detail.shown
     }
+
+    private fun String.cut() = if (codePointCount(0, length) > MOST) substring(0, offsetByCodePoints(0, MOST)) + "…" else this
 
     private companion object {
         /** Someone else's text may become a text message, which is paid by its length, or be spoken. */

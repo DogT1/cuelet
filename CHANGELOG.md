@@ -3,6 +3,46 @@
 Notable changes per release. **Before tagging a new version, add a `## vX.Y.Z` section here** — the release
 workflow pulls the matching section into the GitHub Release notes, so every version ships with its fixes listed.
 
+## v0.8.0
+
+### Added
+- **Calendar**, a new trigger, starts when an event in your phone's calendar begins, when it ends, or some time before it, from
+  5 minutes to a day. You can limit it to a word in the title or the place, such as "dentist", or to certain calendars. The editor
+  shows the next event that would start it.
+- **Quiet in meetings:** with Put It Back Afterwards, the phone goes to vibrate when a meeting begins and rings again after it. If
+  meetings overlap or follow each other, it waits for the last one.
+- **Calendar in an If** asks whether there is an event now, today or tomorrow. So a wake-up shortcut can stay silent on a day that
+  is marked "Vacation".
+- Your texts can use the event's **title, place, start and end**, such as "Dentist at 09:30". Any shortcut can use your **Next Event**.
+- The **Gallery** has three more ideas: Quiet in Meetings, Ten Minutes Before and What's Next?
+- **Shortcuts by Voice** understands all of this in English and Hebrew: "When a meeting begins, set the phone to vibrate", "10 minutes
+  before my dentist appointment remind me", "Tell me my next event".
+
+### Fixed
+- **Shortcuts by Voice** no longer mixes up the times when some days have one of their own. "Wake me up at 7, but at 9 on weekends"
+  now rings at 7 from Monday to Friday, and Cuelet says that the second time needs a shortcut of its own.
+- "Wake me every morning at 7 but not on the weekend" rings from Monday to Friday. It used to ring on weekends only.
+- A day that belongs to the text stays in it. "Remind me at 8 that the party is on Friday" comes at 8 and says all of it. Before, it
+  came on Fridays and said "The party is".
+- What comes after a colon is the text, as in "Text Dana at 8: I'm on my way".
+- "When my phone is at 100 percent" no longer means below 100, and "before midnight" and "after midnight" are the right hours.
+- In Hebrew, "Set the clock for seven every day" rings at seven. It used to set that alarm at eight each day.
+
+### Good to know
+- There is one new permission, Calendar, and Cuelet asks for it only when a shortcut needs it. Android gives it for all calendars on
+  the phone at once. Cuelet only reads them. Titles and places aren't saved and don't appear in the run log. They leave the phone
+  only if a step of yours sends them.
+- Events that were declined or called off never count. Invitations count until you decline them. In your own calendars, events that
+  last all day and those marked as free start nothing unless you switch them on. An If counts them once you give it a word such as
+  "Vacation".
+- Unless you choose calendars, those you can add events to count, also a shared family calendar. Calendars that you only follow, such
+  as holidays, have to be chosen, and then all of their events count. If a chosen calendar isn't on the phone any more, the shortcut
+  says that it needs setup.
+- Cuelet sees only what calendar apps share on the phone. Google Calendar and Outlook each have a switch for that, and Outlook's is
+  off at first. If nothing is found, the editor says where to look. An event made on a computer counts once the phone has synced it.
+- Google Tasks and the calendar of a separate work profile can't be read.
+- It is tested with invented events on Android 16 and 17 emulators, not yet with a real Google, Outlook or Samsung calendar.
+
 ## v0.7.0
 
 ### Added

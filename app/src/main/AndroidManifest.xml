@@ -41,6 +41,8 @@
         tools:ignore="ProtectedPermissions" />
     <!-- Send SMS action. -->
     <uses-permission android:name="android.permission.SEND_SMS" />
+    <!-- Calendar trigger, the If for it, and the Next Event in a text. The app changes nothing there. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- NFC trigger. -->
     <uses-permission android:name="android.permission.NFC" />
     <uses-feature android:name="android.hardware.nfc" android:required="false" />
@@ -248,6 +250,18 @@
         <receiver android:name=".engine.StopRinging" android:exported="false" />
         <receiver android:name=".engine.GeofenceReceiver" android:exported="false" />
         <receiver android:name=".setup.UpdateResult" android:exported="false" />
+        <!-- Off by default: it hears of every change in the phone's calendars. CalendarTrigger.sync switches it on only while an
+             automation waits for events. All it does is look at the calendars, whoever calls it. -->
+        <receiver
+            android:name=".engine.CalendarReceiver"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.PROVIDER_CHANGED" />
+                <data android:scheme="content" />
+                <data android:host="com.android.calendar" />
+            </intent-filter>
+        </receiver>
         <receiver android:name=".engine.BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

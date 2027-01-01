@@ -45,6 +45,7 @@ fun Action.picker(slot: Slot, onChange: (Action) -> Unit): Picker? = when {
 private fun Condition.picker(slot: Slot, onChange: (Condition) -> Unit): Picker? = when {
     this is Condition.AtPlace && slot == Slot.PLACE -> { close -> PlaceSheet(t("Place"), place ?: Place.NONE, close) { onChange(copy(place = it)) } }
     this is Condition.AppInFront && slot == Slot.APPS -> { close -> OneApp(app, close) { onChange(copy(app = it)) } }
+    this is Condition.InCalendar && slot == Slot.CALENDARS -> { close -> CalendarSheet(which.calendars, close) { onChange(copy(which = which.copy(calendars = it))) } }
     else -> null
 }
 
@@ -261,6 +262,7 @@ private fun ConditionFields(c: Condition, missing: Map<Slot, String>, ready: Rea
             ValueRow(t("App"), c.app.name.ifBlank { t("Choose") }, blank = c.app.pkg.isBlank(), missing[Slot.APPS]) { onOpen(Slot.APPS) }
             NoteRow(t("Needs the App-trigger accessibility service on."))
         }
+        is Condition.InCalendar -> EventRows(c.which, ready, onOpen, { about(c) }, asks = true) { onChange(c.copy(which = it)) }
         else -> {}
     }
 }

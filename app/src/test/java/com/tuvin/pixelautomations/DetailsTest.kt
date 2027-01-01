@@ -334,7 +334,7 @@ class DetailsTest {
             arrives("hello $it")
             arrives("hello $it", from = "Tom", chat = "2")
             soon("both have asked") { log().size == 2 * (it + 1) }
-            assertEquals("Message (WhatsApp) · ${Engine.asked.getValue(id).details.replyTo}", notifications().single().extras.getCharSequence(Notification.EXTRA_TEXT).toString().plain())
+            assertEquals("Message (WhatsApp) · ${Engine.asked.getValue(id).details.single().replyTo}", notifications().single().extras.getCharSequence(Notification.EXTRA_TEXT).toString().plain())
         }
     }
 

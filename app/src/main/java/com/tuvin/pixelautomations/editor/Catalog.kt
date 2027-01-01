@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.DoNotDisturbOn
 import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.Headphones
@@ -74,6 +75,7 @@ import com.tuvin.pixelautomations.model.AppRef
 import com.tuvin.pixelautomations.model.Apps
 import com.tuvin.pixelautomations.model.Automation
 import com.tuvin.pixelautomations.model.BtDevice
+import com.tuvin.pixelautomations.model.CalendarEvent
 import com.tuvin.pixelautomations.model.Condition
 import com.tuvin.pixelautomations.model.MenuOption
 import com.tuvin.pixelautomations.model.Place
@@ -95,7 +97,8 @@ enum class Kind(val label: String) {
     AIRPLANE("Airplane Mode"), BLUETOOTH("Bluetooth"), HEADPHONES("Headphones"), WIFI("Wi-Fi"), AUTO("Android Auto"),
     ARRIVE("Arrive"), LEAVE("Leave"), COMMUTE("Before I Commute"),
     EMAIL("Email"), MESSAGE("Message"), CALL("Phone Call"), NOTIFICATION("Notification"), ALARM("Alarm"), SLEEP("Sleep"), FOCUS("Do Not Disturb"),
-    TRANSACTION("Transaction"), SOUND("Sound Recognition"), APP("App"), NFC("NFC"), WORKOUT("Workout");
+    TRANSACTION("Transaction"), SOUND("Sound Recognition"), APP("App"), NFC("NFC"), WORKOUT("Workout"),
+    CALENDAR("Calendar");
 
     companion object {
         /** Null for a shortcut that has no trigger. */
@@ -126,6 +129,7 @@ enum class Kind(val label: String) {
             is Trigger.App -> APP
             is Trigger.Nfc -> NFC
             is Trigger.Workout -> WORKOUT
+            is Trigger.Calendar -> CALENDAR
         }
     }
 }
@@ -134,6 +138,7 @@ enum class Kind(val label: String) {
 fun hint(k: Kind): String = when (k) {
     Kind.TIME -> "At a time of day, sunrise or sunset"
     Kind.EVERY -> "Again and again, every few minutes or hours"
+    Kind.CALENDAR -> "When an event or a meeting begins or ends, or some time before it"
     Kind.ALARM -> "When an alarm goes off, is snoozed or stopped"
     Kind.SLEEP -> "When Bedtime begins or you wake up"
     Kind.ARRIVE -> "When you arrive somewhere"
@@ -162,6 +167,7 @@ fun hint(k: Kind): String = when (k) {
 /** A trigger as someone might set it. Its sentence stands under the kind's name in the list. */
 private fun Kind.example(): Trigger = when (this) {
     Kind.TIME -> Trigger.TimeOfDay(7, 30, setOf(1, 2, 3, 4, 5))
+    Kind.CALENDAR -> Trigger.Calendar(CalendarEvent.BEFORE)
     Kind.ALARM -> Trigger.Alarm(AlarmEvent.STOPPED)
     Kind.WORKOUT -> Trigger.Workout(types = listOf("RUNNING"))
     Kind.ARRIVE -> Trigger.Arrive(Place(t("Home"), 1.0, 1.0))
@@ -183,6 +189,7 @@ val Kind.icon: ImageVector
     get() = when (this) {
         Kind.TIME -> Icons.Rounded.WatchLater
         Kind.EVERY -> Icons.Rounded.Repeat
+        Kind.CALENDAR -> Icons.Rounded.Event
         Kind.ALARM -> Icons.Rounded.Alarm
         Kind.SLEEP -> Icons.Rounded.Bedtime
         Kind.ARRIVE -> Icons.Rounded.Place
@@ -209,7 +216,7 @@ val Kind.icon: ImageVector
     }
 
 private val triggerGroups: List<Pair<String, List<Kind>>> = listOf(
-    "Time & routine" to listOf(Kind.TIME, Kind.EVERY, Kind.ALARM, Kind.SLEEP, Kind.WORKOUT),
+    "Time & routine" to listOf(Kind.TIME, Kind.EVERY, Kind.CALENDAR, Kind.ALARM, Kind.SLEEP, Kind.WORKOUT),
     "Places & travel" to listOf(Kind.ARRIVE, Kind.LEAVE, Kind.COMMUTE, Kind.AUTO),
     "Calls, messages & payments" to listOf(Kind.EMAIL, Kind.MESSAGE, Kind.CALL, Kind.NOTIFICATION, Kind.TRANSACTION),
     "Connections" to listOf(Kind.WIFI, Kind.BLUETOOTH, Kind.HEADPHONES, Kind.AIRPLANE, Kind.NFC),
@@ -229,7 +236,7 @@ val Kind.hue: Hue
         Kind.FOCUS -> Hue.INDIGO
         Kind.APP -> Hue.PURPLE
         Kind.SOUND -> Hue.PINK
-        Kind.NOTIFICATION -> Hue.RED
+        Kind.NOTIFICATION, Kind.CALENDAR -> Hue.RED
         Kind.TRANSACTION -> Hue.GREY
     }
 
@@ -277,6 +284,7 @@ fun Kind.make(textApp: String): Trigger = when (this) {
     Kind.APP -> Trigger.App()
     Kind.NFC -> Trigger.Nfc("", "")
     Kind.WORKOUT -> Trigger.Workout()
+    Kind.CALENDAR -> Trigger.Calendar()
 }
 
 /** One row of a list to choose from: its name, a line about it, and a new one of its kind. [about]: more words to find it by. */
@@ -412,6 +420,7 @@ fun conditionCatalog(): List<EntryGroup<Condition>> {
         group(t("Time"), Hue.ORANGE) {
             add(t("Time between"), Icons.Rounded.WatchLater) { Condition.TimeBetween() }
             add(t("Day of week"), Icons.Rounded.CalendarToday) { Condition.Weekday() }
+            add(t("Calendar"), Icons.Rounded.Event) { Condition.InCalendar() }
         },
         group(t("Chance"), Hue.GREY) {
             add(t("Random chance"), Icons.Rounded.Casino) { Condition.Chance() }
@@ -431,6 +440,7 @@ fun List<EntryGroup<Condition>>.of(c: Condition): Entry<Condition> = firstNotNul
 fun suggestions(draft: Draft, all: List<EntryGroup<Action>>): List<Entry<Action>> {
     val fitting = when (draft.trigger) {
         is Trigger.TimeOfDay, is Trigger.Alarm -> listOf("Speak Text", "Set Volume", "Do Not Disturb")
+        is Trigger.Calendar -> listOf("Set Ringer", "Show Notification", "Speak Text")
         is Trigger.Sleep -> listOf("Do Not Disturb", "Brightness", "Set Alarm")
         is Trigger.Arrive, is Trigger.Leave, is Trigger.BeforeCommute -> listOf("Set Ringer", "Send Location", "Show Notification")
         is Trigger.AndroidAuto, is Trigger.Bluetooth, is Trigger.Headphones -> listOf("Media", "Set Volume", "Open App")

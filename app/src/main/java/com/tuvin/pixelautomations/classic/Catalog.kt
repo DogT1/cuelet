@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.DoNotDisturbOn
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.FlashlightOn
 import androidx.compose.material.icons.filled.Headphones
@@ -142,6 +143,7 @@ fun <T : Any> List<EntryGroup<T>>.of(now: T): Entry<T> {
 fun symbolOf(kind: Kind?): ImageVector = when (kind) {
     Kind.TIME -> Icons.Filled.Schedule
     Kind.EVERY -> Icons.Filled.Repeat
+    Kind.CALENDAR -> Icons.Filled.Event
     Kind.ALARM -> Icons.Filled.Alarm
     Kind.SLEEP -> Icons.Filled.Bedtime
     Kind.WORKOUT -> Icons.Filled.FitnessCenter
@@ -175,7 +177,7 @@ fun symbolOf(trigger: Trigger): ImageVector = when ((trigger as? Trigger.TimeOfD
 }
 
 fun colorOf(kind: Kind?): Color = when (kind) {
-    Kind.TIME, Kind.EVERY, Kind.ALARM, Kind.SLEEP, Kind.WORKOUT, null -> Tint.Teal
+    Kind.TIME, Kind.EVERY, Kind.CALENDAR, Kind.ALARM, Kind.SLEEP, Kind.WORKOUT, null -> Tint.Teal
     Kind.ARRIVE, Kind.LEAVE, Kind.COMMUTE, Kind.AUTO -> Tint.Orange
     Kind.EMAIL, Kind.MESSAGE, Kind.CALL, Kind.NOTIFICATION -> Tint.Indigo
     Kind.AIRPLANE, Kind.WIFI, Kind.BLUETOOTH, Kind.HEADPHONES, Kind.FOCUS, Kind.LOW_POWER, Kind.BATTERY, Kind.CHARGER -> Tint.Cyan
@@ -186,7 +188,7 @@ fun colorOf(kind: Kind?): Color = when (kind) {
 @Composable
 fun TriggerPage(onCancel: () -> Unit, onPick: (Kind?) -> Unit) {
     val groups = listOf(
-        t("Event") to listOf(Kind.TIME, Kind.EVERY, Kind.ALARM, Kind.SLEEP, Kind.WORKOUT),
+        t("Event") to listOf(Kind.TIME, Kind.EVERY, Kind.CALENDAR, Kind.ALARM, Kind.SLEEP, Kind.WORKOUT),
         t("Travel") to listOf(Kind.ARRIVE, Kind.LEAVE, Kind.COMMUTE, Kind.AUTO),
         t("Communication") to listOf(Kind.EMAIL, Kind.MESSAGE, Kind.CALL, Kind.NOTIFICATION),
         t("Transaction") to listOf(Kind.TRANSACTION),
@@ -346,6 +348,7 @@ private fun symbolOf(condition: Condition): ImageVector = when (condition) {
     is Condition.AppInFront -> Icons.Filled.Apps
     is Condition.TimeBetween -> Icons.Filled.Schedule
     is Condition.Weekday -> Icons.Filled.CalendarToday
+    is Condition.InCalendar -> Icons.Filled.Event
     is Condition.Chance -> Icons.Filled.Casino
 }
 

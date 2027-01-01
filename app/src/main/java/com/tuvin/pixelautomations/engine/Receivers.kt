@@ -13,6 +13,7 @@ import com.tuvin.pixelautomations.model.Automation
 import com.tuvin.pixelautomations.model.Trigger
 import com.tuvin.pixelautomations.model.needsItsStart
 import com.tuvin.pixelautomations.triggers.ArriveLeaveTrigger
+import com.tuvin.pixelautomations.triggers.CalendarTrigger
 import com.tuvin.pixelautomations.triggers.CommuteTrigger
 import com.tuvin.pixelautomations.triggers.Locations
 import com.tuvin.pixelautomations.triggers.TimeOfDayTrigger
@@ -20,10 +21,17 @@ import com.google.android.gms.location.Geofence
 import com.google.android.gms.location.GeofencingEvent
 import java.time.LocalTime
 
-/** A time-based alarm went off (Time of Day, Regular Interval or Before I Commute): fire, then schedule the next one. Or it is the end of one ([END]). */
+/**
+ * A time-based alarm went off (Time of Day, Regular Interval or Before I Commute): fire, then schedule the next one. Or it is the end of one ([END]),
+ * or time for a look at the [CALENDAR].
+ */
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         if (intent.action == END) return launchAsync { Engine.timeIsUp(ctx) }
+        if (intent.action == CALENDAR) return launchAsync {
+            if (ctx.app.repo.all().any { it.waits }) AutomationService.bringBack(ctx)
+            Engine.calendar(ctx)
+        }
         val id = intent.getLongExtra(EXTRA_ID, 0)
         launchAsync {
             val a = ctx.app.repo.get(id) ?: return@launchAsync
@@ -49,6 +57,7 @@ class AlarmReceiver : BroadcastReceiver() {
     companion object {
         const val EXTRA_ID = "id"
         const val END = "end"
+        const val CALENDAR = "calendar"
     }
 }
 
@@ -94,9 +103,11 @@ class ConfirmReceiver : BroadcastReceiver() {
             } else Engine.inOrder {
                 val saved = ctx.app.repo.get(id) ?: return@inOrder
                 if (details == null && saved.needsItsStart(ctx.app.repo.all())) return@inOrder forgotten(ctx, saved, why)
-                // What it asked about may be over since a moment ago. If the question is older than the wish to put things back, nobody knows that yet.
-                val a = Engine.starts(ctx, saved, anew = details != null && details.holder == null) ?: return@inOrder
-                Engine.begin(ctx, a, t("%s (confirmed)", why), notify = false, details ?: Details(), tapped = true)
+                for (one in details ?: listOf(Details())) {
+                    // What it asked about may be over since a moment ago. If the question is older than the wish to put things back, nobody knows that yet.
+                    val a = Engine.starts(ctx, saved, anew = details != null && one.holder == null) ?: return@inOrder
+                    Engine.begin(ctx, a, t("%s (confirmed)", why), notify = false, one, tapped = true)
+                }
             }
         }
     }
@@ -149,6 +160,11 @@ class StopRinging : BroadcastReceiver() {
         Ringing.stop()
         Notifications.cancelRinging(ctx) // nobody else would, if Android closed Cuelet meanwhile
     }
+}
+
+/** Something in the phone's calendars has changed. See [CalendarTrigger.sync]. */
+class CalendarReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) = CalendarTrigger.changed(ctx)
 }
 
 /** Reboot, app update or clock change: re-arm alarms, geofences and the service. */

@@ -5,6 +5,8 @@ import com.tuvin.pixelautomations.model.AlarmEvent
 import com.tuvin.pixelautomations.model.AppRef
 import com.tuvin.pixelautomations.model.Apps
 import com.tuvin.pixelautomations.model.BtDevice
+import com.tuvin.pixelautomations.model.CalendarDay
+import com.tuvin.pixelautomations.model.CalendarEvent
 import com.tuvin.pixelautomations.model.CallEvent
 import com.tuvin.pixelautomations.model.Condition
 import com.tuvin.pixelautomations.model.Detail
@@ -33,6 +35,7 @@ internal object English : Tongue() {
         "When the battery falls below 20 percent, turn the brightness down to 10 percent",
         "At 11 pm turn on do not disturb and set an alarm for 7",
         "When Dana sends me a message, read it out loud",
+        "When a meeting begins, set the phone to vibrate",
         "Turn on the flashlight for five minutes",
     )
 
@@ -97,8 +100,8 @@ internal object English : Tongue() {
         else -> null
     }
 
-    private val LONG = """(?:(?:half an?|a quarter of an|quarter of an|one and a half|a couple of|a few|an?|\d+\.\d+|$NUM)(?: and a half)?[ -]$UNIT(?: and a half)?(?:(?:,? and|,)? $NUM $UNIT)?)$R"""
-    private val piece = Pattern.compile("""(?:(half(?: an?)?|(?:a )?quarter(?: of an)?|one and a half|(?:a )?couple(?: of)?|(?:a )?few|other|an?|\d+\.\d+|$NUM)( and a half)?[ -])?($UNIT)( and a half)?""")
+    private val LONG = """(?:(?:half an?|(?:a )?half|(?:a )?quarter(?: of(?: an)?)?|one and a half|a couple(?: of)?|a few|an?|\d+\.\d+|$NUM)(?: and a half)?[ -]$UNIT(?: and a half)?(?:(?:,? and|,)? $NUM $UNIT)?)$R"""
+    private val piece = Pattern.compile("""(?:(half(?: an?)?|(?:a )?quarter(?: of(?: an)?)?|one and a half|(?:a )?couple(?: of)?|(?:a )?few|other|an?|\d+\.\d+|$NUM)( and a half)?[ -])?($UNIT)( and a half)?""")
 
     /** “ten minutes”, “an hour and a half”, “2 minutes and 30 seconds”. */
     private fun seconds(said: String): Int? {
@@ -120,6 +123,18 @@ internal object English : Tongue() {
         }
         return sum.roundToInt().takeIf { it > 0 }
     }
+
+    // ---- What is in a calendar ----
+
+    private const val DIARY = """(?:(?:(?:google|outlook) )?calendar|schedule|agenda|diary|planner)"""
+    private const val MEET = """(?:events?|meetings?|appointments?|appts?)"""
+    /** What people have in their calendar and call by its own name; and those that are a place as well: “when I'm at the dentist” is about where one is. */
+    private const val HELD = """(?:lessons?|class(?:es)?|lectures?|seminars?|tutorials?|workshops?|webinars?|exams?|interviews?|flights?|rehearsals?|practice|sessions?|choir|mass|weddings?|funerals?|part(?:y|ies)|concerts?|conferences?|stand-?ups?|scrum|retro|presentations?|therapy|physio(?:therapy)?|shifts?|demos?|syncs?|retrospectives?|kick-?offs?|briefings?|huddles?|town ?halls?|midterms?|recitals?|study (?:hall|group|session)s?|catch-?ups?|field trips?|(?:client|customer|site|home) visits?|1:1s?|one[- ]on[- ]ones?|""" +
+        """pilates|zumba|ballet|karate|judo|football|soccer|tennis|basketball)"""
+    private const val SPOT = """(?:dentist|doctors?|gp|vet|hair ?dressers?|barbers?|chiropodist|optician|hospital|clinic|school|nursery|kindergarten|church|labs?)"""
+    /** Those that last a day or more: without the all-day ones none of them would be found. */
+    private const val WHOLE = """(?:birthdays?|anniversar(?:y|ies)|holidays?|vacations?|days? off|deadlines?|trips?)"""
+    private const val ANY = """(?:an?|the|my|our|any|every|each|all|some|another|one|of|new|next|upcoming|scheduled|planned|single|calendar|google|outlook)"""
 
     // ---- Days ----
 
@@ -143,7 +158,7 @@ internal object English : Tongue() {
 
     private val elsewhen = Regex("\\d|$L(?:$NUM|noon|midnight|when(?:ever)?|if|once|after|before|as|every|each|at|until|while|alarm|wake|text|message|say|tell|remind|reply|notif\\p{L}*|show|copy|ask)$R", RegexOption.IGNORE_CASE)
     override val days = listOf(
-        Rule("""$L(?:,? ?(?:but |and )?(?:except(?: for)?|excluding|other than|not|without))(?: on| the)? (?<days>$DAYS(?:(?:,| and| or|, and|, or) $DAYS)*)$R""") {
+        Rule("""$L(?:,? ?(?:but |and )?(?:except(?: for)?|excluding|other than|apart from|never|not|without))(?: on| over| at| during)?(?: the)? (?<days>$DAYS(?:(?:,| and| or|, and|, or) $DAYS)*)$R""") {
             Days(dayNumbers(this["days"]!!.lowercase()), without = true)
         },
         Rule("""$L(?:only |just )?(?:(?:on|every|each|from|at|over)(?: single)? )(?:the )?(?<days>$DAYS(?:(?:(?: to| through| thru| till| until|,| and| or|, and| and on| and every|, every) |-)$DAYS)*)(?: (?<part>morning|afternoon|evening|night)s?)?$R""") {
@@ -165,7 +180,7 @@ internal object English : Tongue() {
             Days(emptySet(), if (said != null) part(said.lowercase()) else null)
         },
         Rule("""$L(?:(?:just|only)(?: for)? )?(?:today(?!')|the day after (?<after>tomorrow)|(?<next>tomorrow)(?!')(?: (?<part>morning|afternoon|evening|night))?|(?<now>tonight|this (?:morning|afternoon|evening)))$R""") {
-            if (inWords.containsMatchIn(earlier) || (goingBack.containsMatchIn(earlier) && elsewhen.containsMatchIn(earlier))) return@Rule null
+            if (inWords.containsMatchIn(earlier) || (goingBack.containsMatchIn(earlier) && elsewhen.containsMatchIn(earlier)) || asked()) return@Rule null
             val ahead = if (has("after")) 2L else if (has("next")) 1L else 0L
             Days(if (ahead > 0) setOf(known.now().plusDays(ahead).dayOfWeek.value) else emptySet(), (this["part"] ?: this["now"])?.lowercase()?.let(::part), once = true)
         },
@@ -174,6 +189,18 @@ internal object English : Tongue() {
             if (inWords.containsMatchIn(earlier)) null else Days(dayNumbers(this["day"]!!.lowercase()), this["part"]?.lowercase()?.let(::part), once = true)
         },
     )
+    /** “If I have a meeting | tomorrow”, “if | tomorrow | I have a meeting”, “tell me my first meeting | today”: the day belongs to that. */
+    private const val PLAN = "(?:$DIARY|$MEET|$HELD|$WHOLE|planned|scheduled|booked|(?:i|we)(?:'ve| have)(?: got)? (?:$ANY )*$SPOT)"
+    private val asking = Regex("$L(?:if|unless|in case|provided|as long as|and(?= (?:i|we|there|nothing|something|no|(?:my|our|the) $DIARY (?:is|has|says|shows))$R)|(?:every|each|daily|weekdays|at $TIME)$R[^\n]*? when(?:ever)?)$R[^,;\n]*$L$PLAN$R[^,;\n]*$|$L(?:(?:on|in|for) (?:my|the) $DIARY|(?:next|first) $MEET|(?:tell|read|give|say)(?: to)?(?: me| us)? (?:(?:my|the|our) (?:$DIARY|meetings|appointments|events)|what i(?: have|'ve got)(?: planned| scheduled)?)(?: for)?)[ ,]*$", RegexOption.IGNORE_CASE)
+    private val asks = Regex("$L(?:if|unless|in case|and),? ?$", RegexOption.IGNORE_CASE)
+    /** “If I have a meeting with Dana | at 9, wake me up at 7” */
+    private val booked = Regex("$L(?:if|unless|in case|when(?:ever)?) [^,;\n]*$L$PLAN(?: (?!(?:$BEGIN|(?:start|begin|end|finish)\\p{L}*|is|at|and|or|then|i|we|you|it)$R)[\\p{L}'-]+){0,4} $", RegexOption.IGNORE_CASE)
+    /** “Wake me up at 7 if I have class, otherwise | at 9” */
+    private val elseWake = Regex("$L(?:wake|alarm)$R[^;]*$L(?:otherwise|or else|else|if not),? $", RegexOption.IGNORE_CASE)
+    private val asked = Regex("^,? (?:i|we|there|my|nothing|something)$R[^,;\n]*$L$PLAN$R", RegexOption.IGNORE_CASE)
+    private val having = Regex("$L(?:when(?:ever)?|once) (?:i|we|there)$R[^,;\n]*$L$PLAN(?: planned| scheduled| booked)?[ ,]*$", RegexOption.IGNORE_CASE)
+    private fun Found.asked() = asking.containsMatchIn(earlier) || has("next") && having.containsMatchIn(earlier) || asks.containsMatchIn(earlier) && asked.containsMatchIn(later)
+
     /** “… and turn it off again | tomorrow morning”: that is when it ends. */
     private val goingBack = Regex("$L(?:until|till|back|on|off|again|normal|unmute|(?:it|they) (?:was|were)|(?:show|bring) (?:it|them)(?: to me)?)[ ,]*$", RegexOption.IGNORE_CASE)
 
@@ -184,11 +211,12 @@ internal object English : Tongue() {
     override val times = listOf(
         // Not the time in “set an alarm for 7”, which is no start but a part of the step.
         Rule("""(?<!alarm |alarm clock |wake me |me up |timer )$L(?:when(?:ever)? )?(?:(?:at|around|about|by|@|it's|it is|it gets|the clock (?:hits|strikes|reaches)) )(?:exactly |about |around |precisely )?(?<at>$TIME)""") {
-            if (inWords.containsMatchIn(earlier) || howMuch.containsMatchIn(earlier)) null else time(this["at"]!!.lowercase())
+            weak = booked.containsMatchIn(earlier.takeLast(200))
+            if (inWords.containsMatchIn(earlier) || howMuch.containsMatchIn(earlier) || elseWake.containsMatchIn(earlier)) null else time(this["at"]!!.lowercase())
         },
         Rule("""(?:^|\n) ?(?<at>(?:\d{1,2}[:.]\d{2}|$NUM(?= ?(?:$AP|o'?clock)))(?: ?o'?clock)?(?: ?$AP)?)$R(?: $PART$R)?""") { time(this["at"]!!.lowercase()) },
         // “Close TikTok 11pm”
-        Rule("""(?<!for |alarm |up |until |till |before |after |between |and |from |to |than |-)$L(?<at>(?:\d{1,2}[:.]\d{2}|\d{1,2}) ?$AP)""") {
+        Rule("""(?<!for |alarm |up |until |till |before |after |between |and |from |to |than |at |around |about |by |[-:.])$L(?<at>(?:\d{1,2}[:.]\d{2}|\d{1,2}) ?$AP)""") {
             if (inWords.containsMatchIn(earlier)) null else time(this["at"]!!.lowercase())
         },
     )
@@ -214,7 +242,7 @@ internal object English : Tongue() {
         Rule("""(?<!it's |it is |time is |time's )$ONLY(?<way>after|before) (?<at>$TIME)""") {
             val at = time(this["at"]!!.lowercase())?.let { it.first.on(it.second) } ?: return@Rule null
             val minute = at.hour * 60 + at.minute
-            if ((this["way"]!!.lowercase() == "after") != has("not")) Hours(TimeWindow(minute, 23 * 60 + 59)) else Hours(TimeWindow(0, minute), open = true)
+            side(minute, (this["way"]!!.lowercase() == "after") != has("not"))
         },
         Rule("""$ONLY(?:(?:in the |during the |this )(?<part>morning|afternoon|evening|day|night)|(?:at |during the |late at )(?<night>night))$R""") {
             (if (this["part"]?.lowercase() == "day") TimeWindow(7 * 60, 20 * 60) else part((this["part"] ?: this["night"])!!.lowercase())?.window)?.let { Hours(it) }?.let { if (has("not")) it.others() else it }
@@ -224,29 +252,50 @@ internal object English : Tongue() {
     override val span = Rule(
         """(?<!it's |it is |time is |time's )(?:$L(?:only )?(?:between|from) |(?:(?:^|\n) ?|$L(?=\d[\d:.]* ?$AP))(?!$TIME and ))(?<from>$TIME)(?: (?:to|till|til|until|through|and) | ?- ?)(?<to>$TIME)""",
     ) { fromTo() }
-    override val twice = Rule("""$L(?:at|around|about|by|@) (?<from>$TIME) and (?:again )?(?:(?:at|around|about|by|@) )?(?<to>$TIME)""") { if (inWords.containsMatchIn(earlier)) null else fromTo() }
+    // Not in “mute my phone at 10 and at 7 unmute it”
+    override val twice = Rule("""$L(?:at|around|about|by|@) (?<from>$TIME) and (?:again )?(?:(?:at|around|about|by|@) )?(?<to>$TIME)(?=(?<then>,? (?:please )?(?:$BEGIN)$R)?)""") {
+        if (inWords.containsMatchIn(earlier) || has("then") && doing.containsMatchIn(earlier)) null else fromTo()
+    }
+    private val doing = Regex("(?<!$L(?:an?|the|my|our|no|any|i|we) )$L(?:$BEGIN)$R", RegexOption.IGNORE_CASE)
     override val long = Rule("""$L(?:and (?:keep|leave) (?:it|them) (?:that way|like that|on|off) )?for (?:(?:like|about|around|just|only|exactly|at least|the next) )*(?<long>$LONG)""") { seconds(this["long"]!!.lowercase()) }
     private const val MONTH = """(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"""
     private const val OF = """(?: (?:of|in))?(?: (?:the|this|next|every|each|my) (?:month|year)| $MONTH$R)"""
     override val stray = listOf(
+        // “Wake me up at 7, but if I'm sick at 9”, as it is turned round below: nobody knows that here, so the first time is the one that counts
+        Rule("""${L}if (?<given>[^,;\n]+?) wake me up (?<other>at $TIME[^,;\n]*), otherwise (?<one>at $TIME)(?=[\s.!]*$)""") {
+            if (reader.knows(this["given"]!!)) null else { leaves = "wake me up ${this["one"]}"; "if ${this["given"]} ${this["other"]}" }
+        },
         // “On the 15th”, “may 5th”, “the first day of every month”
         Rule("""$L(?:(?:on|by|from|every|each) )?(?:the )?(?:\d{1,2}(?:st|nd|rd|th)$R(?: day)?(?:$OF)?|\d{1,2} (?:of )?$MONTH$R|(?:first|last|second|third)(?: day)?$OF|$MONTH (?:the )?\d{1,2}(?:st|nd|rd|th)?$R)(?:,? \d{4})?$R|$L(?:on )the (?:first|last)$R(?= at|$|\n| and| to )""") {
             if (inWords.containsMatchIn(earlier)) null else whole.trim()
         },
+        // “Twenty minutes before my first meeting”
+        Rule("""$L$ABOUT$LONG (?:before|after) ${occasion(SHORT)}$R""") { if (inWords.containsMatchIn(earlier) || which() != null) null else whole.trim() },
         // “Every other day”, “once a month”
         Rule("""$L(?:(?:every|each) (?:(?:other|second|third|fourth|two|three|four|five|six|ten|\d+) (?:days?|nights?|mornings?|evenings?|weeks?|months?|years?|$DAY)|months?|years?|week(?! on| at| every| days?$R))|(?:once|twice|$NUM times|a few times|several times) (?:an?|per|every|each) (?:week|month|year)|""" +
             """(?:[6-9]|\d\d|six|seven|eight|nine|ten|a few|several|many) times (?:an?|per|every|each) day|(?:every|each) (?:2[4-9]|[3-9]\d|twenty[- ]four|forty[- ]eight) hours|bi-?weekly|monthly|yearly|annually|weekly|fortnightly)$R""") { if (inWords.containsMatchIn(earlier)) null else whole.trim() },
+        // “Before and after the lesson”
+        Rule("""$L(?:before|after) (?:and|or)(?= (?:before|after) (?:$ANY )*(?:$KIND )??(?:$MEET|$HELD|$SPOT)$R)""") { whole },
+        // “I have an exam tomorrow at 9, wake me up at 6”: the exam only says which day that is
+        Rule("""(?:^|\n) ?(?<said>(?:(?:today|tomorrow|tonight|(?:on|this) $DAY),? )?(?:$GOT(?: (?!$STEP)[^\s,;]+)*? $EVENT|(?:my|our) (?:$KIND ){0,2}?$EVENT(?:'s| is| starts| begins| leaves))$R(?: (?!$STEP)[^\s,;]+)*?)(?:,? so|,? and|,|;|\.)? (?=(?:please )?(?:$WAKE|remind (?:me|us))$R[^\n]* (?:(?:at|for|by|around) $TIME|tonight|this evening|tomorrow|on $DAY$R))""") {
+            // “I have class every Monday, …” is for all of them. For an alarm “tomorrow” is nothing new.
+            val often = frequent.find(this["said"]!!)?.value
+            val day = (often?.takeUnless { repeated.containsMatchIn(later) } ?: single.find(this["said"]!!)?.value)?.lowercase()?.takeUnless { single.containsMatchIn(later) || it == "tomorrow" && wakes.containsMatchIn(later) }?.replace(Regex("^(?:this|(?:on )?next) (?=$DAY$)"), "on ")
+            leaves = day.orEmpty()
+            once = often == null && !repeated.containsMatchIn(later)
+            this["said"]
+        },
     )
     override val later = Rule("""$L(?:(?:in|after) (?:like |about |around |exactly |another )?(?<long>$LONG)(?: from now)?|(?<from>$LONG) from now)$R""") { seconds((this["long"] ?: this["from"])!!.lowercase()) }
 
     // ---- What starts it ----
 
-    private const val BEGIN = "open|launch|start|run|play|pause|resume|stop|skip|turn|switch|toggle|enable|disable|activate|deactivate|set|put|change|mute|unmute|shut|" +
+    private const val BEGIN = "open|launch|start|run|play|pause|resume|stop|skip|turn|switch|toggle|enable|disable|activate|deactivate|set|put|pop(?! up)|change|mute|unmute|shut|" +
         "silence|raise|lower|increase|decrease|dim|brighten|say|speak|announce|tell|read|remind|notify|alert|warn|show|send|share|text|message|reply|answer|respond|give|hit|press|" +
         "vibrate|buzz|flash|blink|keep|hide|dismiss|snooze|copy|wait|wake|take|snap|capture|record|lock|call|dial|navigate|nav|close|kill|quit|force|make|let me know|go to|visit|search|google(?! (?:wallet|pay|maps|photos|drive|play|chrome|assistant|calendar))|ask|have|pop up|unlock|order|book|move"
     private const val NAMED = "(?:whatsapp|telegram|slack|discord|signal|sms|text|chat|gmail|mail|e-mail|new)"
     override val begin: Pattern = Pattern.compile(
-        """(?<!(?<![\p{L}])(?:to|the|a|an|my|your|our|of|not|don't|never|i|you|we|that|is|for|this|voice|it's|(?:i|we|you|he|she|they)'(?:ll|d)|can't|won't|didn't|couldn't|the screen|my screen|will|can|could|would|should|must|may|might|be|you please|$NAMED) )$L(?!(?<=$L(?:phone|mobile|cell|device|it|be|ringer|ringtone|ringing|sound) on )(?:vibrate|ring|mute)$R|(?<=$L(?:rotation|rotate|orientation|portrait|landscape) )lock$R)""" +
+        """(?<!(?<![\p{L}])(?:to|the|a|an|my|your|our|of|not|don't|never|i|you|we|that|is|for|this|voice|it's|(?:i|we|you|he|she|they)'(?:ll|d)|can't|won't|didn't|couldn't|the screen|my screen|will|can|could|would|should|must|may|might|be|you please|$NAMED) )$L(?!(?<=$L(?:phone|mobile|cell|device|it|be|ringer|ringtone|ringing|sound) on )(?:vibrate|ring|mute)$R|(?<=$L(?:rotation|rotate|orientation|portrait|landscape) )lock$R|(?<=$L(?:should|must|to|will|can) only )vibrate$R)""" +
             // “Silence calls”, “a phone call”: there a call isn't something to do
             """(?!(?<=$L(?:silence|mute|block|reject|decline|answer|ignore|incoming|missed|phone|all|any|every|\d) )calls?$R)""" +
             // “Text her call me at eight”, “… please call me”: nor there; and “an hour later show it again” is one
@@ -257,14 +306,14 @@ internal object English : Tongue() {
     private const val WIFI = """wi-? ?fi"""
     private const val PHONE = "(?:phone|mobile(?: phone)?|cell ?phone|cell|device|smartphone|handset)"
     /** “I'd love it if my phone would”, “I want it to”, “I need” */
-    private const val WISH = """(?:i|we)(?:'d| would| should)?(?: really| also| just)? (?:want|like|love|need|prefer|appreciate)(?: it)?(?: (?:(?:you|it|cuelet|(?:my|the) $PHONE) )?to| if (?:you|it|cuelet|(?:my|the) $PHONE)(?: (?:would|could|can))?)?"""
+    private const val WISH = """(?:i|we)(?:'d| would| should)?(?: really| also| just)? (?:want|like|love|need|prefer|appreciate)(?: it)?(?: (?:(?:you|it|cuelet|(?:my|the) $PHONE) )?to| that| if (?:you|it|cuelet|(?:my|the) $PHONE)(?: (?:would|could|can))?)?"""
     private const val LIKE = "(?:louder|quieter|softer|brighter|darker|dimmer|silent|bright|dark|dim|loud|quiet|vibrate|go|a (?:bit|little|lot))"
     private const val FILL = """(?:(?:and|but|then|please|just|also|automatically|always|every ?time|each time|$WISH|(?:i|we)(?:'d| would) be (?:very |so |really |most )?(?:grateful|happy|glad|pleased)(?: if)?(?: (?:you|it|(?:my|the) $PHONE) (?:would|could))?|""" +
         """(?:can|could|would|will|may) (?:you|it|we|cuelet|(?:my|the) $PHONE)|be so kind as to|be a (?:dear|love|darling|star) and|(?:(?:you|it|cuelet|(?:my|the) $PHONE) )?(?:should|must|will|has to|needs to|can|could|shall|would)|""" +
         """(?:make|have|set|fix) it (?:so|such)(?: that)?|make sure(?: that)?(?: (?:you|to|it))?|(?:make|have|let|get) (?:it|cuelet|(?:my|the) $PHONE)(?: to)?(?! $LIKE)|cuelet|maybe|kindly|""" +
         """immediately|to|hey|okay|ok|hi|hello|yo|so|well|right|now|first|finally|basically|listen|(?:(?:can|could) you )?(?:make|create|build|add|set up|give|i want|i need|i'd like)(?: me)? (?:a |an )?(?:new )?(?:shortcut|automation|routine|rule)""" +
         """(?: (?:that|which|to|so that|for|where|and))?)(?:,|(?= |$)) ?)"""
-    override val before: Pattern = Pattern.compile("""[\s,;.:?!]*(?:$FILL[\s,]*)*""")
+    override val before: Pattern = Pattern.compile("""[\s,;.:?!-]*(?:$FILL[\s,]*)*""")
     private const val POLITE = "please|for me|to me|automatically|right away|straight away|immediately|at once|as well|too|if you (?:would|could|can|don't mind)|if possible|(?:would|will|could|can) you|there's a (?:dear|love|darling|good \\p{L}+)|or something|for example|for instance|and"
     override val after: Pattern = Pattern.compile("""[\s,;.!?:]*(?:$L(?:$POLITE)[\s,;.!?]*)*$""")
     override val ending: Pattern = Pattern.compile("""[\s,;.!?:]*(?:$L(?:$POLITE|then|but|again|also|now|thanks|thank you|cheers|okay|ok|yeah|so|first|afterwards)[\s,;.!?]*)*$""")
@@ -273,7 +322,7 @@ internal object English : Tongue() {
     override val commands: Pattern = Pattern.compile("(?:leave|take|stop|keep|put|turn|switch)$R")
     override val reason: Pattern = Pattern.compile("""[\s,]+(?:because|cause|since|so that|so (?:i|we|he|she|they|it|my|the|no ?one|nobody|everyone)|in order to|to avoid|(?:i|we)(?: really| just|'ve)? (?:need|have|want|got) to|(?:i'm|we're|i am) (?:going|trying|about) to)$R""")
     override val instead: Pattern = Pattern.compile("""sorry|scratch|rather|meant|actually|wait""")
-    override val more: Pattern = Pattern.compile("""(?:says|saying|contains|containing|includes|about|from|which|has|with|of|that (?:says|contains|has|reads|includes)|messages? (?:from|on|in|that|with|about|saying|arrives|comes)|(?<=$L(?:whatsapp|telegram|text|sms|chat|slack|discord|signal) )messages?|(?<=$L(?:in|on|of|from|to) )(?:it|them|there))$R""")
+    override val more: Pattern = Pattern.compile("""(?:(?<=$L(?:$MEET|$HELD) )in (?:about |less than |under )?$LONG|(?:says|saying|contains|containing|includes|about|from|which|has|with|of|that (?:says|contains|has|reads|includes)|messages? (?:from|on|in|that|with|about|saying|arrives|comes)|(?<=$L(?:whatsapp|telegram|text|sms|chat|slack|discord|signal) )messages?|(?<=$L(?:in|on|of|from|to) )(?:it|them|there))$R)""")
     override val dangling: Pattern = Pattern.compile("""$L(?:with|from|at|to|the|an?|my|of|and|or|about|by|via|says|saying|contains|containing|that|into|(?:shows|sends|gives|posts)(?: me| us)?|gets?|receives?|have|is|are|should|must|should be|must be|the words?)$""")
     override val goesOn: Pattern = Pattern.compile("""\s*(?:(?:to|that|about|saying|of)$R|for $LONG)""")
 
@@ -299,7 +348,7 @@ internal object English : Tongue() {
         } + said["rest"]?.value.orEmpty()
     }
 
-    private val sounds = Regex("$L(?:u+m+|u+h+|uhm|e+rm?|hm+|you know|i mean(?=,))$R,? ?", RegexOption.IGNORE_CASE)
+    private val sounds = Regex("$L(?:oh(?=,? (?:and|also|but)$R)|u+m+|u+h+|uhm|e+rm?|hm+|you know|i mean(?=,))$R,? ?", RegexOption.IGNORE_CASE)
     /** “I'm always forgetting this so when …”, “I need help with this one” */
     private val chatter = Regex("""^(?:(?:(?:hey|ok|okay|so|well),? )?(?:i|i'm|we|my|this)$R[^,;.\n]{3,60}?,? so (?=(?:when|whenever|every|if|at|once|on)$R)|(?:hey |so |ok )?(?:i need (?:some |your )?help with (?:this|that|something)(?: one)?|quick one|new one|here's (?:one|another))[,.:]? )""", RegexOption.IGNORE_CASE)
     /** “At the gym, like when I get there” */
@@ -315,27 +364,114 @@ internal object English : Tongue() {
 
     /** “Remind me when I'm at home to drink water” */
     private val amid = Regex("($L(?:me|us) (?:every (?:$NUM )?(?:hours?|minutes?|day) )?)((?:when|while|if) i(?:'m| am) (?:(?:at |in )?(?:home|work|school|the (?:office|gym|car))|driving|walking|working)) (to .+)$", RegexOption.IGNORE_CASE)
-    override fun clean(said: String): String =
-        said.replace(amid, "$1$3 $2").replace(sounds, "").replace(both, "").replace(rather, "").replace(please, "$1").replace(chatter, "").replace(there) { "${it.groupValues[2]} I get to ${it.groups["place"]!!.value}" }.trim()
+    /** “Before tomorrow's meeting” is before the meeting tomorrow, and “when the meeting tomorrow starts” is tomorrow when it starts. */
+    private val whose = Regex("($L(?:before|after|during|when(?:ever)?|once|if|(?:of|about)(?=.* (?:before(?:hand)?|earlier|in advance|ahead)$R)) )(?:(today|tomorrow|tonight)|($DAY))'s ((?:$KIND )??(?:$MEET|$HELD))$R", RegexOption.IGNORE_CASE)
+    private val onDay = Regex("($L(?:when(?:ever)?|once|if) (?:(?:the|my|our) )?(?:$KIND )??(?:$MEET|$HELD)) (today|tomorrow|tonight|on $DAY)(?=$BEGUN|$ENDED)", RegexOption.IGNORE_CASE)
+    /** “My Tuesday meeting” is the one on Tuesday. */
+    private val weekly = Regex("($L(?:before|after|during|when(?:ever)?|once|if|until|till) (?:my|the|our)) ((?:mon|tues|wednes|thurs|fri|satur|sun)day)((?: $KIND){0,2}? (?:$MEET|$HELD))$R", RegexOption.IGNORE_CASE)
+
+    private const val GOT = """(?:i|we)(?:'ve| have)(?: got)?"""
+    private const val EVENT = """(?:$MEET|$HELD|$SPOT|$WHOLE)"""
+    private const val WAKE = """(?:wake (?:me|us)(?: up)?|(?:set|put|make) (?:(?:an?|the|my) )?alarm(?: clock)?)"""
+    /** Where something to do begins: “a call” and “my run” are none. */
+    private const val STEP = """(?<!$L(?:an?|the|my|our|no|any|i|we) )(?:$BEGIN)$R"""
+    private val single = Regex("$L(?:today|the day after tomorrow|tomorrow|tonight|this evening|this weekend|(?:on|this|(?:on )?next) $DAY)$R", RegexOption.IGNORE_CASE)
+    private const val EVERY = """(?:weekdays|work ?days|school days|weekends|(?:mon|tues|wednes|thurs|fri|satur|sun)days)"""
+    private val frequent = Regex("$L(?:(?:every|each)(?: single)? (?:day|morning|afternoon|evening|night|$DAYS(?:(?:,| and|, and)(?: every)? $DAYS)*)|daily|(?:(?:on|over|at) )?(?:the )?$EVERY(?:(?:,| and|, and)(?: on)? $EVERY)*)$R", RegexOption.IGNORE_CASE)
+    private val repeated = Regex("$L(?:every|each|daily|nightly|weekends?|\\p{L}+days)$R", RegexOption.IGNORE_CASE)
+    private val EARLY = """($LONG|(?:an?|one|the) (?:day|week)|$NUM days) (?:before(?:hand)?|earlier|in advance|ahead(?: of time)?|prior)(?: (?:it|that))?"""
+    /** “Remind me an hour before if I have a meeting” */
+    private val turned = Regex("^((?:please )?(?:$BEGIN)$R[^,;\n]*? $EARLY),? ((?:if|when(?:ever)?) $GOT [^,;\n]*$L$EVENT$R[^,;\n]*)$", RegexOption.IGNORE_CASE)
+    /** “I have a dentist appointment at 5, remind me an hour before”: that is an hour before the appointment. */
+    private val advance = Regex("^(?:(?:if|when(?:ever)?|(?:every|each) time) )?(?:(today|tomorrow|tonight|(?:on|this) $DAY),? )?$GOT ([^,;\n]*?$L$EVENT$R[^,;\n]*?),? (?:so )?((?:please )?(?:$BEGIN)$R[^\n]*?) $EARLY( (?:to|that|about) [^\n]+|,? (?:and|then) (?=(?:$BEGIN)$R)[^\n]+)?[\\s.!]*$", RegexOption.IGNORE_CASE)
+    /** “Wake me up at 7, or at 6 if I have an exam”, “…, but if I have an exam at 6”: first the question, and then both times. */
+    private val either = Regex(
+        """(?<!$L(?:if|unless) [^\n]{0,80})$L$WAKE((?: (?!(?:at|for|if|when(?:ever)?|or|but|and)$R)\p{L}+)*) (?:at|for) ($TIME)((?: (?!(?:if|when(?:ever)?|or|but|and|otherwise|with|called|saying)$R)\p{L}+)*),? """ +
+            """(?:(?:or|but)(?: (?:at|for))? ($TIME) (?:if|when(?:ever)?|on (?:the )?days (?:when|that)) ([^,;\n]+?)|(?:but|and) (?:if|when(?:ever)?) (?!not$R)((?:(?!$L$STEP)[^,;\n])+?),?(?: then)?(?:(?: (?:$WAKE|(?:set|make|change) it))? (?:at|for|to)| make it) ($TIME))(?: (?:on )?(?:that|the same) (?:morning|day))?[\s.!]*$""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val midweek = Regex("$L(?:during|throughout) the (?:work ?)?week(?![- ]?end)$R", RegexOption.IGNORE_CASE)
+    /** “Wake me up at 7 on weekdays and 9 on weekends” */
+    private val hourly = Regex("($L(?:(?:at|for) $TIME$R[^;\n]*?,? (?:and|but|or)|(?:wake|alarm)$R[^;\n]*? (?:at|for) $TIME$R[^;\n]*?,) )(?=$TIME (?:on|over) (?:the )?$DAYS(?:(?:,| and|, and) $DAYS)*(?:[\\s.!]*$|,? (?:(?:and|but|or) )?(?:(?:at|for) )?$TIME (?:on|over) ))", RegexOption.IGNORE_CASE)
+    /** “Set an alarm for 7, but for 9 on weekends” */
+    private val again = Regex("$L(?:set|put|make) (?:(?:an?|the|my) )?alarm(?: clock)? (?:for|at|to) ($TIME)([^,;\n]*?,? (?:but|and|or) (?:(?:on|over|every) (?:the )?$DAYS[^,;\n]*? )?)(?:for|at|to|make it) (?=$TIME)(?=[^\n]*$DAYS|(?<=$DAYS (?:for|at|to|make it) ))", RegexOption.IGNORE_CASE)
+    private val wakes = Regex("$L$WAKE(?: (?!(?:at|for)$R)\\p{L}+){0,3} (?:at|for|to|by|around) $TIME", RegexOption.IGNORE_CASE)
+    /** “When I have a flight wake me up at 4”: it has to ask that at four, and not when the flight begins. */
+    private const val WHEN = """(?:on (?:the )?days (?:when|that|where)|when(?:ever)?|(?:every|each) time)(?= $GOT [^,;\n]*?$L$EVENT$R"""
+    private val dayFirst = Regex("((?:^|[,;\n]|$L(?:and|but)$R)(?:(?!$L$STEP)[^,;\n]){0,40}?)$L$WHEN(?:(?!$L$STEP|$L(?:and|then|but)$R)[^\n])*?$L$WAKE$R)", RegexOption.IGNORE_CASE)
+    private val dayLast = Regex("($L$WAKE(?: (?!(?:at|for)$R)\\p{L}+){0,3} (?:at|for|to|by|around) $TIME(?: (?!(?:and|or|but|on|when(?:ever)?|if|then)$R)[\\p{L}']+){0,3},? )$WHEN)", RegexOption.IGNORE_CASE)
+    // ---- A second time for some days ----
+
+    private const val DAYLIST = """$DAYS(?:(?:,|,? (?:and|or)(?: on)?) $DAYS)*"""
+    /** “…, but don't wake me on weekends”, “… and on Saturdays don't wake me at all”: as “except” */
+    private const val SPARED = """(?:please )?(?:do not|don't|dont|never|not)(?: (?:wake (?:me|us)(?: up)?|do (?:it|that|this)|run(?: (?:it|this))?|ring|remind (?:me|us)|bother (?:me|us)))"""
+    private val spared = Regex("(?:,? (?:but|and)|,) $SPARED(?: at all)? (?=(?:on|over|at) (?:the )?$DAYS)", RegexOption.IGNORE_CASE)
+    private val sparing = Regex("(?:,? (?:but|and)|,) ((?:on|over|at) (?:the )?$DAYLIST),? (?:$SPARED|not|never)(?: at all)?(?=[\\s.!]*$)", RegexOption.IGNORE_CASE)
+    /** “… and on Friday do it at 8”, “… except Wednesday when it should be 7:30”, “… but on Mondays at 9 because I start later” */
+    private val moved = Regex("(?:,? (?:(?:and|but|or|only|just|then|except(?: for)?) )+|, )((?:on|over|at|every) )?((?:the )?$DAYLIST),?((?: (?:then|when|where|which|so|it|that|should|be|is|it's|make|do|set|put|change|move|have|start|run|already|only|please|instead))*)(?: (?:at|to|for))? ($TIME)(,? (?:because|'?cause|cuz|since|as i|so i|so that i)$R[^\n]*)?[\\s.!]*$", RegexOption.IGNORE_CASE)
+    private const val OTHERS = """(?:(?:(?:on|for|during|over) )?(?:(?:all (?:of )?)?(?:the |my )?(?:other|remaining) (?:week ?|work ?)?days|any other day|the rest(?: of the (?:week|days|time))?)|otherwise)"""
+    override val remaining: Pattern = Pattern.compile("""(?:\s*[,\n]\s*|\s+)(?:(?:and|but|or|then) )*(?<said>$OTHERS,? (?:(?:make|do) it |it should be |then )?(?:at |for |to )?$TIME|(?:at|for|to) $TIME,? $OTHERS)[\s.!]*$""")
+    override val often: Pattern = Pattern.compile("""$L(?:$EVERY|every|each)$R""")
+    override val always: Pattern = Pattern.compile("""$L(?:every ?time|each time|whenever|any ?time|always|(?:text|message|tell|send|write)(?: to)? (?:her|him|them|back)|(?<!$L(?:i|we|you|to|will|i'll|we'll) )(?:reply|respond|answer|say|says|saying|announce))$R""")
+
+    // ---- Other words for the same ----
+
+    /** “I need to get up at 6 on Friday”, if that is all */
+    private val rise = Regex("^(?=[^\n]*$L(?:at|for|around) $TIME)(?:(?:i|we)(?:'d like| would like|'ve got| have got| have| need| want| must| should| got)?(?: to)? (?:get up|wake up|be up|be awake)|get (?:me|us) up)$R(?=(?:(?!$L$STEP)[^\n])*$)", RegexOption.IGNORE_CASE)
+    /** “Text Dana | Thursday at 5” */
+    private val dayAfter = Regex("($L(?:text|message|sms|whatsapp|e-?mail|call) (?:my )?(?!(?:me|us|on|every|each|next|this|last|the|by|until|from)$R)\\p{L}+(?: (?:on|via|by|over) (?:whatsapp|telegram|signal|sms))?) (?=(?:mon|tues|wednes|thurs|fri|satur|sun)day (?:(?:morning|afternoon|evening|night) )?(?:at|around|by) $TIME)", RegexOption.IGNORE_CASE)
+    /** “Text Mom | tonight | that I'm late” */
+    private val saidWhen = Regex("(^|[,;] ?|$L(?:and|then) )((?:please )?(?:text|message|sms|whatsapp) (?:my )?(?!(?:me|us)$R)\\p{L}+) (tonight|today|tomorrow(?: (?:morning|afternoon|evening|night))?)(?= that$R)", RegexOption.IGNORE_CASE)
+    /** “When Mom calls next, …” */
+    private val nextTime = Regex("^(?:when(?:ever)?|once) ((?:(?!$L$STEP)[^,;\n]){3,40}?) next(?=,| (?:please )?(?:$BEGIN)$R)", RegexOption.IGNORE_CASE)
+    /** “In the morning at 6:45” */
+    private val partFirst = Regex("$L(in the (?:morning|afternoon|evening)|at night),? (at $TIME)$R(?! (?:in the|at night|this))", RegexOption.IGNORE_CASE)
+    /** “Somebody's birthday” is any. */
+    private val whoever = Regex("$L(?:someone|somebody|anyone|anybody|a friend)(?: else)?'s (?=$WHOLE$R)", RegexOption.IGNORE_CASE)
+    private fun reworded(said: String): String = said.replace(rise, "wake me up").replace(dayAfter, "$1 on ").replace(saidWhen, "$1$3 $2").replace(nextTime, "the next time $1").replace(partFirst, "$2 $1").replace(whoever, "a ")
+        .replace(spared, " except ").replace(sparing, " except $1")
+        .replace(moved) { hit -> hit.groupValues.run { if (get(3).isBlank() && get(5).isEmpty()) hit.value else " but ${get(1).ifEmpty { "on " }}${get(2)} at ${get(4)}" } }
+    private fun ordered(said: String): String = said.replace(turned, "$3, $1").replace(advance) { it.groupValues.run { "${get(4)} before ${get(2)} ${get(1)}".trim() + ", ${get(3)}${get(5)}" } }
+        .replace(either) { it.groupValues.run { "${get(1)}${get(3)} if ${get(5)}${get(6)} wake me up at ${get(4)}${get(7)}, otherwise at ${get(2)}" }.trim() }
+        .let { if (wakes.containsMatchIn(it)) it.replace(dayFirst, "$1if").replace(dayLast, "$1if") else it }.replace(midweek, "on weekdays").replace(hourly, "$1at ").replace(hourly, "$1at ").replace(again, "wake me up at $1$2at ")
+
+    /** “Tell me how many meetings I have” */
+    private val question = Regex("^(?:tell (?:me|us)|let (?:me|us) know|notify me|announce)(?: about| of)? (?:what|which|who|when|where|how|whether|if)$R", RegexOption.IGNORE_CASE)
+
+    /** “At 7 a.m. open Slack”: no sentence ends there. */
+    private val dots = Regex("(?<=\\d ?)([AaPp])\\. ?[Mm](?:\\.(?! \\p{Lu}))?(?!\\p{L})")
+
+    /** “Remind me at 8: call Mom”, “text Dana at 8: I'm on my way” */
+    private val noted = Regex("($L(?:remind (?:me|us))(?:$R(?:(?!$L(?:to|that|about|of)$R)[^:\n]|:(?=\\d)){0,50}?)?) ?: +(?!(?:to|that|about)$R)", RegexOption.IGNORE_CASE)
+    private val written = Regex("($L(?:text|message|sms|send|write|say|note|reminder|notification|alert)$R(?:(?!$L(?:that|saying|the|i|we|you|he|she|it|they|there)$R)[^:\n]|:(?=\\d)){0,60}? (?:$TIME|$DAYS|tomorrow|today|tonight|daily|morning|afternoon|evening|night)) ?: +", RegexOption.IGNORE_CASE)
+
+    override fun clean(said: String): String = ordered(
+        reworded(said.replace(dots, "$1m").replace(sounds, "")).replace(noted, "$1 to ").replace(written, "$1 ").replace(whose) { it.groupValues.let { (_, before, day, name, event) -> "${before}the $event ${day.ifEmpty { "on $name" }}" } }.replace(weekly, "$1$3 on $2").replace(onDay, "$2 $1").replace(amid, "$1$3 $2").replace(sounds, "").replace(both, "").replace(rather, "").replace(please, "$1").replace(chatter, "").replace(there) { "${it.groupValues[2]} I get to ${it.groups["place"]!!.value}" }.trim())
 
     // “Every Monday at 8 remind me that the trash is picked up on Tuesday”: where a text begins, and what in it says a day
     private val telling = Regex("(?<!$L(?:an?|the|new|any|every|each|my|whatsapp|telegram) )$L(?:(?:remind|tell|notify) (?:my )?\\p{L}+(?:[^,;.\n]{0,60}?) (?:to|that|about|of)|say(?:ing|s)?|announce|(?<writes>(?:text|sms|message) (?:my )?\\p{L}+(?:(?: (?:at|on|every|each|tomorrow|today|tonight|next) [^,;.\n]{0,40}?)? that)?|reply(?: (?:with|that|saying))?)) ", RegexOption.IGNORE_CASE)
-    private val oneDay = Regex("$L(?:(?:on|by|from|until|till|before|after|this|next) )*(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow|today|tonight)(?: (?:morning|afternoon|evening|night))?$R(?!')(?<at> (?:at|around|by) $TIME)?", RegexOption.IGNORE_CASE)
+    private val oneDay = Regex("$L(?<soon>(?:at|around|by) $TIME )?(?:(?:on|by|from|until|till|before|after|this|next) )*(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow|today|tonight)(?: (?:morning|afternoon|evening|night))?$R(?!')(?<at> (?:at|around|by) $TIME)?", RegexOption.IGNORE_CASE)
     private val dated = Regex("$L(?:$DAYS|tomorrow|today|tonight|daily|(?:every|each) (?:single )?(?:day|morning|afternoon|evening|night))$R", RegexOption.IGNORE_CASE)
     private val starts = Regex("$L(?:when(?:ever)?|once|if|as soon as|every|each|at $TIME)$R", RegexOption.IGNORE_CASE)
+    /** “… that the party is | on Friday” */
+    private val being = Regex("(?:$L(?:is|are|was|were|be|due|starts?|begins?|ends?|opens?|closes?)|\\p{L}'s) $", RegexOption.IGNORE_CASE)
     private val someone = Regex("$L(?:i|we|you|he|she|they|it|there)(?:'\\p{L}+)?$R", RegexOption.IGNORE_CASE)
+    /** “Every day at 4 remind me that | the bank closes at 5, and at 1 on Fridays” */
+    private val toldHours = Regex("$L(?:when(?:ever)?|once|every|each|daily|at $TIME|on $DAY)$R[^\n]*?${L}that (?<day>[^\n]*?$L(?:at|until|till|by|from|is) $TIME(?: [\\p{L}']+){0,3}?(?:,? (?:and|but|or)|,) (?:(?:at|until|till|from) $TIME (?:(?:on|over) )?(?:the )?$DAYLIST|(?:on|over) (?:the )?$DAYLIST(?: (?:at|until|till|from))? $TIME))[\\s.!]*$", RegexOption.IGNORE_CASE)
     override fun theirs(said: String): IntRange? {
+        toldHours.find(said)?.groups?.get("day")?.let { return it.range }
         val text = telling.find(said) ?: return null
         val (before, from) = said.substring(0, text.range.last + 1) to text.range.last + 1
         return oneDay.findAll(said, from).firstOrNull { day ->
             val words = said.substring(from, day.range.first)
             val that = words.isEmpty() && before.endsWith("that ", ignoreCase = true) || words.endsWith(" that ", ignoreCase = true)
             // “… and on Friday”, “… but only on Friday” and what comes after another step or start are no part of it.
-            if (Regex("$L(?:and|or|but|not|only|just|except|every|each|when(?:ever)?|if|alarm|timer|through|to|once)(?: \\p{L}+)? $|[,;\n]", RegexOption.IGNORE_CASE).containsMatchIn(words.takeLast(30)) || dated.containsMatchIn(words)) return@firstOrNull false
+            if (Regex("$L(?:and|or|but|not|only|just|except|every|each|when(?:ever)?|if|alarm|timer|through|to|once)(?: \\p{L}+)? $|[,;\n]", RegexOption.IGNORE_CASE).containsMatchIn(words.takeLast(30)) || dated.containsMatchIn(words) || asking.containsMatchIn(words)) return@firstOrNull false
             when {
                 // “Say today is a good day”
                 that || words.isBlank() && Regex(" (?:is|was|will|i|we)$R", RegexOption.IGNORE_CASE).matchesAt(said, day.range.last + 1) -> true
-                words.isBlank() || day.groups["at"] != null && !Regex("$L$TIME$R", RegexOption.IGNORE_CASE).containsMatchIn(before) -> false
+                being.containsMatchIn(words) && (dated.containsMatchIn(before) || starts.containsMatchIn(before)) -> true
+                words.isBlank() || (day.groups["at"] ?: day.groups["soon"]) != null && !Regex("$L$TIME$R", RegexOption.IGNORE_CASE).containsMatchIn(before) -> false
                 dated.containsMatchIn(before) -> true
                 else -> starts.containsMatchIn(before) && (Regex("$L(?:for|of|about) $", RegexOption.IGNORE_CASE).containsMatchIn(words) || text.groups["writes"] != null && someone.containsMatchIn(words))
             }
@@ -354,7 +490,8 @@ internal object English : Tongue() {
     )
     override val whether: Pattern = Pattern.compile("""(?<!only )$L(?:if|in case|should(?= (?:an?|the|my|i) )) """)
     override val waking: Pattern = Pattern.compile("""${L}wake (?:me|us)$R""")
-    override val given: Pattern = Pattern.compile("""\n *(?:and|with|while|but) |(?<!${L}even )$L(?:but |and )?(?:only (?:if|when|while|on condition that)|if|while|as long as|in case|provided(?: that)?|unless|except (?:if|when)|not (?:if|when)|when i'm not(?= )) """)
+    override val besides: Pattern = Pattern.compile("""(?:\s*[,\n]\s*|\s+(?=(?:but|and|or)$R))(?:(?:but|and|or|only|just|then|also)\s+)*""")
+    override val given: Pattern = Pattern.compile("""\n *(?:and|with|while|but) |(?<!${L}even )$L(?<joined>but |and )?(?:only (?:if|when|while|on condition that)|if|while|as long as|in case|provided(?: that)?|unless|except (?:if|when)|not (?:if|when)|when(?:ever)?(?= (?:i have|i've got|there's|there is) [^,;\n]*tomorrow)|when i'm not(?= )) """)
     override val unless: Pattern = Pattern.compile("""unless|except|not""")
     override val back: Pattern = Pattern.compile("""only|unless|except|not (?:if|when)|as long as|provided""")
 
@@ -365,7 +502,7 @@ internal object English : Tongue() {
         """do not disturb|dnd|(?:airplane|flight|dark|silent|night|vibrate) mode|battery saver|flash ?light|torch|light)"""
     private const val WHAT = """(?:$IT|(?<what>$THING)|(?<phone>(?:the |my )$PHONE))"""
     /** “… to how it was”, “to normal” */
-    private const val WAS = """(?:(?:in|on)?to )?(?:exactly )?(?:the way|how|what(?:ever)?|where|as) (?:it|they|everything|things|that|i)(?:'d| had)? (?:was|were|been|set|used to be|(?:had )?(?:it|them|everything) set)(?: (?:before(?:hand)?|earlier|originally|at first))?"""
+    private const val WAS = """(?:(?:like|as) before|(?:(?:in|on)?to )?(?:exactly )?(?:the way|how|what(?:ever)?|where|as|like) (?:it|they|everything|things|that|i)(?:'d| had)? (?:was|were|been|set|used to be|(?:had )?(?:it|them|everything) set)(?: (?:before(?:hand)?|earlier|originally|at first))?)"""
     private const val NORMAL = """(?:(?:in|on)?to )(?:(?:the|its|their|my) )?(?:normal|usual|old|previous|original|default|earlier|last|regular)(?: (?:state|settings?|values?|level|mode|volume|brightness|self|one|way))?"""
     private const val AGAIN = """(?: again)?(?: (?:afterwards?|after (?:that|this)|later(?: on)?|after(?=[\s,.]*$)|at the end|in the end))?$R"""
     private const val PUT = """(?:put|set|change|turn|switch|bring|move|get|take|make|return|reset|restore|revert|flip|go|goes|going)s?"""
@@ -386,12 +523,14 @@ internal object English : Tongue() {
         """(?:(?:in|by|first thing in) )?(?:the |early )?(?:(?:next|following|tomorrow|early) )?(?:morning|next day|following day)$R|(?:at |by )?sunrise$R|tomorrow$R|(?:when(?:ever)? |once |as soon as |after )?(?:i(?:'m| am)? (?:wake up|get up|up|awake|wake)|my alarm(?: clock)?(?: (?:goes off|rings|stops))?|the sun (?:comes up|rises|is up)|it (?:gets|is) light)$R""",
     )
     override val over: Pattern = Pattern.compile(
-        """(?:(?:it|that|this|everything|(?:the|my) (?:call|workout|work ?out|meeting|movie|film|show|game|run|walk|ride|drive|trip|class|lesson|video|session|shift|nap|sleep|training|app))(?:'s| is| has)? (?:all )?(?:over|done|finished|ended|through|ends|stops|finishes|closes|closed|off|gone|disconnects?|disconnected|leaves|unplugged)|""" +
+        """(?:(?:it|that|this|everything|(?:the|my) (?:call|workout|work ?out|movie|film|show|game|run|walk|ride|drive|trip|video|nap|sleep|training|app|$MEET|$HELD|$SPOT))(?:'s| is| has)? (?:all )?(?:over|done|finished|ended|through|ends?|stops?|finish(?:es)?|gets? (?:over|out)|lets? out|closes|closed|off|gone|disconnects?|disconnected|leaves|unplugged)|""" +
+            // “… and back to normal after the call”
+            """(?:the|my) (?:call|workout|work ?out|movie|film|show|game|run|walk|ride|drive|trip|training|$MEET|$HELD|$SPOT)|""" +
             """(?:(?:i|we)(?:'m| am|'re| are|'ve| have)? )?(?:all )?(?:done|finished|finish|through|leave|leaving|left|out|gone|off|stop|hang up|hung up|un-?plug|un-?plugged|disconnect|close|closed|exit|quit|go|going|get out|come out|head out|walk out|switch away|no longer (?:there|in it|using it|on it)|not (?:there|in it|using it|on it) any ?more)""" +
-            """(?: (?:it|there|that|again|the (?:place|app|building|phone|charger|cable|call|movie)|my phone))?(?: with (?:it|that|the app))?)""",
+            """(?: (?:of )?(?:it|there|that|again|the (?:place|app|building|phone|charger|cable|call|movie)|my phone))?(?: with (?:it|that|the app))?)""",
     )
     override val reminding: Pattern = Pattern.compile("""$L(?:remind|reminders?|don't let me forget|nudge)$R""")
-    override val during: Pattern = Pattern.compile("""(?<!${L}even )$L(?:but |and )?(?:only |just )?(?:while|whilst|(?:for )?(?:as|so) long as|(?:for )?the (?:whole|entire) time(?: that)?|all the time(?: that)?|during|throughout) """)
+    override val during: Pattern = Pattern.compile("""(?<!${L}even )$L(?:but |and )?(?:only |just )?(?:while|whilst|(?:for )?(?:as|so) long as|(?:for )?the (?:whole|entire) time(?: that)?|all the time(?: that)?|during|throughout|(?<!(?:'m|am|'re|are|is|'s|be|not) )(?:in|for|at)(?= (?:$ANY$R )*(?:$KIND )?(?:events|meetings|appointments|lessons|classes|lectures|interviews|exams)$R| (?:every|each|any)(?: single)? (?:$KIND )?(?:event|meeting|appointment|lesson|class|lecture|interview|exam)$R)) """)
     /** “A call”, “my workout”: what can start is also what goes on. */
     override val meanwhile: List<Rule<Trigger>> = listOf(
         Rule("""(?:i'm |we're |i am )?(?:an? |the |any |every |each |my |all )?$CALL|(?:i'm |i am )?(?:on (?:the|my) phone|(?:talking|speaking)(?: on (?:the|my) phone)?)""") { called(CallEvent.BEGINS) },
@@ -399,6 +538,7 @@ internal object English : Tongue() {
         Rule("""(?:i'm |i am )?(?:asleep|sleeping|in bed)|(?:my |the )?(?:sleep|bed ?time)""") { Trigger.Sleep(SleepPhase.BEDTIME) },
         Rule("""(?:i'm |i am |we're )?(?:driving|(?:in|on) (?:the|my|a) (?:car|truck|van))|(?:my |the |a |every |any )?(?:drives?|car rides?)""") { car(true) },
         Rule("""(?:i'm |i am |we're )?(?:(?:at|in|on|doing) )?(?:an? |the |my |any |every |each )?(?<sport>$SPORT)(?: session)?""") { Trigger.Workout(sports(this["sport"]!!.lowercase()), starts = true) },
+        Rule("""(?:(?:i'm|i am|we're|we are)(?: currently| still)* (?:(?<at>in|at)|on|attending|having) |(?:i have|i've got|i've|there's|there is) |(?:in|at) )?${occasion()}(?: (?:is (?:on|in progress|running|going on|happening)|lasts|runs|goes on))?""") { if (has("at") && placed()) null else calendar(CalendarEvent.BEGINS) },
         Rule("""(?:i'm |i am )?(?:watching|playing|reading|browsing|scrolling(?: through)?|listening to) (?<app>.+?)""") { known.app(this["app"]!!)?.let { Trigger.App(listOf(it)) } },
     )
 
@@ -499,6 +639,68 @@ internal object English : Tongue() {
     private fun Found.called(event: CallEvent, group: String = "who"): Trigger? =
         if (nobody.containsMatchIn(this[group].orEmpty().lowercase()) || long(group)) null else call(event, person(group), inApp.containsMatchIn(whole.lowercase()))
 
+    // ---- The calendar ----
+
+    private const val LITTLE = "with|in|on|at|to|for|from|about|by|and|or|but|no|not|is|are|it|it's|its|i|i'm|i've|we|you|he|she|they|there|there's|that|this|then|when(?:ever)?|if|unless|until|till|while|before|after|during|only|just|please|also|automatically|otherwise|starts?|begins?|ends?|finishes|have|has|got"
+    private const val KIND = """(?!(?:$ANY|$LITTLE)$R)\p{L}[\p{L}\d'.&/-]*"""
+    /** A name where nothing says where it ends: only as far as no other thing can begin. */
+    private const val SHORT = """(?:$Q|(?!(?:$ANY|$LITTLE|$BEGIN)$R)[\p{L}\d][\p{L}\d'-]*(?:\.? (?!(?:$ANY|$LITTLE|$BEGIN)$R)[\p{L}\d][\p{L}\d'-]*)?)"""
+
+    private const val OCLOCK = """(?:\d{1,2}(?:[:.]\d{2})? ?(?:o'?clock$R|$AP)|\d{1,2}[:.]\d{2}$R|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve) ?(?:(?:o'?clock|fifteen|thirty|forty[- ]?five)$R(?: ?$AP)?|$AP)|noon|midday)"""
+    /** “Every meeting”, “my dentist appointment”, “a meeting with Dana”, “my meeting at 3 pm”, “anything in my calendar with the word flight”. */
+    private fun occasion(name: String = ".+?", own: String = "$HELD|$SPOT|$WHOLE") =
+        """(?:(?:(?!$OCLOCK)$ANY$R )*(?:(?<hour>$OCLOCK) )?(?:(?<kind>$KIND(?: $KIND)?) )??(?:$MEET|(?<=calendar )(?:entry|entries|items?)|(?:entry|entries|items?|things?)(?= (?:in|on) )|(?<own>$own)(?!(?:'s)? (?:$MEET|$HELD)$R))|(?:something|anything|everything)(?= (?:in|on) ))$R(?:(?: that(?:'s| is))? (?:in|on|from) (?:my|the|our) (?:(?<side>\p{L}+) )?$DIARY)?(?<clock> at $TIME)?""" +
+            """(?: (?:called|named|titled|about|with|for(?! (?:$TIME|$LONG))|at(?! $TIME)|containing|(?:that|which) (?:says|contains|has|includes|mentions|is called))(?: (?:the|my|an?))?(?: (?:words?|title|name|text)(?: of)?)? (?<name>$name)(?: in (?:it|(?:the|its) (?:title|name|place)))?(?: (?:in|on|from) (?:my|the|our) $DIARY)?(?<moment> at $TIME)?)?"""
+    /** Which of two meetings begins at 3, a shortcut can't tell, so the time counts for nothing. */
+    private fun Found.clocked() = has("hour") || has("clock") || has("moment") || has("then")
+    /** Not right behind a “remind me”: it may be what somebody wants to be reminded of. */
+    private fun Found.amid() = !has("hour") && earlier.any(Char::isLetter) && !reminded.containsMatchIn(earlier)
+    private val reminded = Regex("$L(?:remind|notify|alert|warn|tell|ping|nudge) (?:me|us) $", RegexOption.IGNORE_CASE)
+    private const val ABOUT = """(?:(?:about|around|roughly|exactly|at least|maybe|like|just|within|in|another) )*"""
+    /** “Set a timer for | ten minutes”: that long is what the step does. */
+    private val ofStep = Regex("$L(?:for|to|of|by|in|at|with|after|every|timer|wait|pause|delay|hold|hold on|snooze) $", RegexOption.IGNORE_CASE)
+    /** Whether it says how long to wait, or nothing about that. */
+    private fun Found.waits(): Boolean {
+        val said = this["off"] ?: return true
+        if (ofStep.containsMatchIn(earlier)) return false
+        wait = within(1..HOUR, seconds(said.lowercase()) ?: return false)
+        return true
+    }
+    private val vague = Regex("$L(?:first|second|third|last|important|long|short|big|small|morning|afternoon|evening|late|early|other|same|current|previous|online|virtual|remote|urgent|recurring)$R", RegexOption.IGNORE_CASE)
+    private val sides = Regex("(?:work|business|office|job|private|personal|family)(?:'s)?", RegexOption.IGNORE_CASE)
+    private val soon = Regex("$L(?:my|the|our) next ", RegexOption.IGNORE_CASE)
+    private fun Found.placed() = this["own"]?.let { Regex(SPOT).matches(it.lowercase()) } == true
+    /** “Before school”, “after swimming”: without a “the” or a length it may be no event at all. */
+    private val loose = Regex("$L(?:before|after|of) (?:$SPOT|$SPORT)$R", RegexOption.IGNORE_CASE)
+
+    /** The word that tells which events are meant: none if it is any of them, and null if a word can't tell, as in “my first meeting”. */
+    private fun Found.which(): String? {
+        val own = this["own"]?.lowercase()?.let { if (it.endsWith("ies")) it.dropLast(3) + "y" else if (it == "classes") "class" else if (it.endsWith("ss") || it == "tennis" || it == "pilates") it else it.removeSuffix("s") }
+        val kind = this["kind"]?.replace(Regex("'s?$|(?<=(?:or|er|ist|an|vet))s$", RegexOption.IGNORE_CASE), "")
+        if (own == "shift" && kind != null && Regex("(?:day|night|morning|afternoon|evening|early|late)", RegexOption.IGNORE_CASE).matches(kind)) return "$kind shift"
+        if (long("name") || kind != null && vague.containsMatchIn(kind) || own == "session" && (kind == null || Regex(SPORT).matches(kind.lowercase()))) return null
+        once = soon.containsMatchIn(whole)
+        if (whole()) return listOfNotNull(this["kind"], own).joinToString(" ")
+        val word = own?.takeIf { it in listOf("interview", "flight", "wedding", "party", "funeral", "shift") } ?: kind?.takeUnless(sides::matches) ?: this["name"] ?: own
+        if (word != null && clocked()) note(t("Any event with “%s” counts, whatever its time.", word))
+        return word ?: if (kind != null || has("side") || clocked()) anyCalendar() else ""
+    }
+    private fun Found.whole() = this["own"]?.let { Regex(WHOLE).matches(it.lowercase()) } == true
+    private fun Found.calendar(event: CalendarEvent, long: String? = null): Trigger? = which()?.let { event(event, it, long?.let { said -> seconds(said.lowercase()) }, whole()) }
+
+    private const val BEGUN = """(?:(?: (?:begins?|starts?|started|began|kicks off|gets going|takes place)|(?:'s| is| are| has) (?:starting|beginning|started|begun|on|in progress|under ?way|happening|running|taking place|going on))(?: now)?)"""
+    private const val ENDED = """(?: (?:ends?|ended|finish(?:es|ed)?|stops?|wraps? up|concludes?|finishes up|gets? (?:over|out|done)|lets? out)|(?:'s| is| are| has| have)(?: all)? (?:over|done|finished|ended|through|ending|finishing))"""
+
+    /** “My train”, “our demo”: no word for it is known here, but someone who says when it begins has it in the calendar. */
+    private const val MINE = """(?:my|our) (?<unheard>(?!(?:alarm|battery|bed ?time|commute|$PHONE|music|songs?|playlist|podcast|timer|screen|car|sleep|nap|day|week|morning|evening|night|$SPORT|$WIFI|internet|app|calls?|video|download)$R)$SHORT)"""
+    private fun Found.unheard(event: CalendarEvent): Trigger? {
+        val name = this["unheard"]!!
+        if (Regex(OCLOCK).matches(name.lowercase())) return event(event, anyCalendar(), this["off"]?.let { seconds(it.lowercase()) })
+        if (vague.containsMatchIn(name) || known.app(name) != null || known.device(name) != null || known.place(name) != null) return null
+        note(t("“%s” is taken for an event in your calendar.", name))
+        return event(event, name, this["off"]?.let { seconds(it.lowercase()) })
+    }
+
     private const val HIDE = """(?:hide|dismiss|remove|clear|block|get rid of|swipe away|(?:don't|do not|never|stop) show(?:ing)?(?: me)?)"""
     private val hiding = Regex("$L(?:$HIDE|delete|snooze)(?: (?:all|any|every|each|the|my|new|of))* ?$", RegexOption.IGNORE_CASE)
     /** “… from Instagram”, “… that come from Instagram” */
@@ -525,6 +727,32 @@ internal object English : Tongue() {
         },
         Rule("""$L(?:right |just |straight )?after (?:(?:an?|the|any|every|each|my|all) )?$CALL(?: (?:is over|ends|has ended))?$R|$L(?:at |by )the end of (?:an?|the|any|every|each|my|all) $CALL$R""") { called(CallEvent.ENDS) },
         Rule("""$L(?:on|for|with|at) (?:(?:every|each|any|all)(?: (?:new|incoming))?|(?:an? |the )?(?:new|incoming)) (?:(?:phone|video|voice) )?calls?$R""") { called(CallEvent.RINGS) },
+        // “Ten minutes before every meeting”, “the day before my exam”
+        Rule("""$L(?:$ABOUT(?:(?<off>$LONG)|(?:an?|one|the|(?<days>$NUM)) (?<day>days?|week)) )?(?:before|prior to|ahead of|in advance of) (?:the (?:start|beginning) of )?${occasion(SHORT, "$HELD|$SPOT|$WHOLE|$SPORT")}(?: (?:starts?|begins?))?$R(?!$ENDED)""") {
+            val days = if (has("day")) (this["days"]?.let { number(it.lowercase()) } ?: 1) * if (this["day"]!!.lowercase() == "week") 7 else 1 else null
+            val before = days?.times(24 * HOUR) ?: this["off"]?.let { seconds(it.lowercase()) }
+            weak = before == null && amid()
+            if (inWords.containsMatchIn(earlier) || before == null && sure && loose.containsMatchIn(whole)) null else which()?.let { event(CalendarEvent.BEFORE, it, before, whole()) }
+        },
+        // “Say the name of the meeting five minutes before it starts”
+        Rule("""$L(?:(?<off>$LONG) before (?:it|they|one)|(?:when(?:ever)?|once|as soon as) (?:it|they|one)) (?:starts?|begins?|(?:is|are) (?:starting|beginning|about to (?:start|begin)))$R""") {
+            if (!Regex("$L$MEET$R", RegexOption.IGNORE_CASE).containsMatchIn(earlier)) null else if (has("off")) event(CalendarEvent.BEFORE, "", seconds(this["off"]!!.lowercase())) else event(CalendarEvent.BEGINS, "")
+        },
+        // “Remind me of my meetings ten minutes in advance”
+        Rule("""(?<=$L(?:remind|notify|alert|warn|tell|ping|nudge) (?:me|us) )(?:of|about|for) (?=(?<all>(?:all|every|each|any)$R|(?:my )?(?:upcoming )?(?:$KIND )?(?:events|meetings|appointments|lessons|classes|lectures)$R)?)${occasion(SHORT)}(?: (?<off>$LONG) (?:before(?:hand)?|in advance|ahead(?: of time)?|early|earlier|prior)(?: (?:it|they) (?:starts?|begins?))?)?$R""") {
+            leaves = ""
+            if (has("off") || has("all")) calendar(CalendarEvent.BEFORE, this["off"]) else null
+        },
+        // “An hour before my train”
+        Rule("""$L(?<off>$LONG) before $MINE(?: at $TIME)?$R""") { if (inWords.containsMatchIn(earlier)) null else unheard(CalendarEvent.BEFORE) },
+        // “After work” is about the place
+        Rule("""$L(?:$ABOUT(?<off>$LONG) |right |just |straight |immediately )?after (?:the |my )?(?<place>\p{L}+)$R""") { if (inWords.containsMatchIn(earlier) || !waits()) null else known.place(this["place"]!!)?.let { Trigger.Leave(it) } },
+        // “Vibrate ten minutes after the meeting”
+        Rule("""$L$ABOUT(?<off>$LONG) after (?:the end of )?${occasion(SHORT)}(?:$ENDED|(?<begun>$BEGUN))?$R""") {
+            if (inWords.containsMatchIn(earlier) || !waits()) null else calendar(if (has("begun")) CalendarEvent.BEGINS else CalendarEvent.ENDS)
+        },
+        Rule("""$L(?:right |just |straight |immediately )?(?:after|(?:at|by|on|with|in) (?:the )?end of) (?:the end of )?${occasion(SHORT)}(?:$ENDED)?$R(?!$BEGUN)""") { weak = amid(); if (inWords.containsMatchIn(earlier)) null else calendar(CalendarEvent.ENDS) },
+        Rule("""$L(?:at|from|with|on|by) (?:the )?(?:start|beginning) of ${occasion(SHORT)}$R""") { if (inWords.containsMatchIn(earlier)) null else calendar(CalendarEvent.BEGINS) },
         // “Tell me who's calling”: the words stay, for what they ask for.
         Rule("""$L(?:say|announce|tell (?:me|us)|show me|let me know|read(?: out)?|hear|know) who(?:'s| is) calling(?: me)?$R""") { leaves = whole; called(CallEvent.RINGS) },
         // “Reply to messages with …”: to each as it comes
@@ -599,6 +827,25 @@ internal object English : Tongue() {
         }
         say("""$ME(?:hang|hung) up(?:(?: on)?$NEW$CALL| (?:the|my) $PHONE)?|$ME(?:end|finish|am done with|done with|get off|stop)(?:s|ing|ed)?(?:$NEW$CALL| (?:the|my) $PHONE| (?:talking|speaking) on the phone)|$NEW$CALL (?:ends|ended|is over|finishes|is finished|stops|is done|drops)""") { called(CallEvent.ENDS) }
 
+        // The calendar
+        say("""${occasion()}$BEGUN""") { calendar(CalendarEvent.BEGINS) }
+        say("""(?:(?:the )?(?:start|beginning) of|it(?:'s| is)(?: nearly| almost)? time for|there(?:'s| is| are)|(?:i|we)(?:'ve| have)(?: got)?|(?:i|we)(?:'m|'re| am| are)?(?: just| finally| now)* (?:(?<at>(?:go|get|walk|head|step|sit|log|dial)(?:t?ing)?(?: down)? (?:in|into|to))|(?:enter|join|start|begin|attend)(?:n?ing)?)) ${occasion()}(?: (?:now|on|going on))?""") {
+            if (has("at") && placed()) null else calendar(CalendarEvent.BEGINS)
+        }
+        say("""(?:i|we)(?:'m|'re| am| are)(?: currently| already| still| now)* (?:(?<at>in(?: the middle of)?|at)|on|attending|having) ${occasion()}(?: now)?""") {
+            if (has("at") && placed()) null else calendar(CalendarEvent.BEGINS)?.also { lasts = true }
+        }
+        say("""${occasion()}(?:(?: comes up| (?:starts|begins) soon|(?:'s| is| are) (?:about to (?:start|begin)|coming up|approaching|near|imminent|starting soon))(?: in (?<long>$LONG))?|(?: starts?| begins?|(?:'s| is| are)(?: (?:starting|beginning|due))?) in (?:about |less than |under |just )?(?<off>$LONG))""") {
+            calendar(CalendarEvent.BEFORE, this["long"] ?: this["off"])
+        }
+        say("""(?:(?:i|we)(?:'ve| have)(?: got)?|there(?:'s| is)) ${occasion()}(?: (?:coming up|starting|scheduled|planned))? in (?:about |less than |under |just )?(?<off>$LONG)""") { calendar(CalendarEvent.BEFORE, this["off"]) }
+        say("""(?:it(?:'s| is)|there (?:is|are)|i have|i've got)(?: only)? (?<off>$LONG) (?:before|until|till|to) ${occasion()}(?: (?:starts?|begins?))?""") { calendar(CalendarEvent.BEFORE, this["off"]) }
+        say("""${occasion()}$ENDED""") { calendar(CalendarEvent.ENDS) }
+        say("""$MINE(?:$BEGUN|(?<over>$ENDED))""") { if (sure) null else unheard(if (has("over")) CalendarEvent.ENDS else CalendarEvent.BEGINS) }
+        say("""(?:(?:the )?end of|(?:i|we)(?:'m|'re| am| are|'ve| have)?(?: just| finally| all)* (?:finish(?:ed)?|end(?:ed)?|exit(?:ed)?|(?<leave>leave|left|(?:(?:get|got|come|came|walk|step|head) )?out of)|(?:done|finished|through) with|no longer in|(?<not>not in))) ${occasion()}(?<more> any ?more| any longer)?""") {
+            if (has("leave") && placed() || has("not") && !has("more")) null else calendar(CalendarEvent.ENDS)
+        }
+
         // The kind of message, then who it is from and what it says
         say("""(?:$ME(?:get|got|receive|have)|there(?:'s| is)|)$NEW(?<kind>e-?mails?|gmails?|mails?)(?: $LANDS)?(?: from (?<who>.+?))?(?: $LANDS)?$SAYS""") {
             if (certain.containsMatchIn(whole) && !long("who")) Trigger.Email(person("who"), text("text")) else null
@@ -629,15 +876,18 @@ internal object English : Tongue() {
         }
 
         // Battery and power
-        say("""(?:the |my )?(?:phone's |phone )?batt(?:ery)?(?: level| charge| percentage)?(?: (?:is|gets|goes|drops|falls|reaches|hits|rises|climbs|dips|becomes|has|down|up))*(?: (?<way>below|under|less than|lower than|above|over|more than|higher than|to|at|equals|exactly))? (?<n>$NUM) ?(?:%|percent)?(?: charged| full)?""") {
-            battery(number(this["n"]!!.lowercase()), when (this["way"]?.lowercase()) {
-                "below", "under", "less than", "lower than" -> LevelCondition.FALLS_BELOW
-                "above", "over", "more than", "higher than" -> LevelCondition.RISES_ABOVE
-                else -> LevelCondition.EQUALS
-            })
+        say("""(?:(?:the |my )?(?:phone's |phone )?batt(?:ery)?(?: level| charge| percentage)?|(?:the |my )?$PHONE(?=.* ?(?:%|percent)))(?: (?:is|gets|goes|drops|falls|reaches|hits|rises|climbs|dips|becomes|has|down|up))*(?: (?<way>below|under|less than|lower than|above|over|more than|higher than|to|at|equals|exactly))? (?<n>$NUM) ?(?:%|percent)?(?: charged| full| left| remaining)?""") {
+            val (said, n) = whole.lowercase() to number(this["n"]!!.lowercase())
+            when (this["way"]?.lowercase()) {
+                "below", "under", "less than", "lower than" -> battery(n, LevelCondition.FALLS_BELOW)
+                "above", "over", "more than", "higher than" -> battery(n, LevelCondition.RISES_ABOVE)
+                // “My phone is at 20 percent”, but “my battery is at 50 percent”
+                else -> if ("batt" in said && "left" !in said || Regex("reach|hits|rises|climbs|charged|full").containsMatchIn(said)) battery(n, LevelCondition.EQUALS)
+                else charge(n, less = Regex("$L(?:drops|falls|dips|down|left|remaining)$R").containsMatchIn(said))
+            }
         }
         say("""(?:there(?:'s| is| are)|$ME(?:have|get to|got to|get down to|am at|at|am down to|down to|drop to|be at)|it(?:'s| is| gets| drops)? (?:down )?(?:at|to)) (?:(?:only|just|less than|under|below|about) )*(?<n>$NUM) ?(?:%|percent)(?: (?:of )?(?:the |my )?(?:battery|charge|power))?(?: (?:left|remaining))?(?: (?:in|on) (?:the |my )?(?:battery|$PHONE))?""") {
-            battery(number(this["n"]!!.lowercase()), LevelCondition.FALLS_BELOW)
+            charge(number(this["n"]!!.lowercase()), less = Regex("$L(?:less|under|below|down|drop|left|remaining|only|just)$R").containsMatchIn(whole.lowercase()))
         }
         say("""(?:(?:the |my )?(?:phone's )?battery (?:is |gets |runs |goes )?(?:almost |nearly |very )?(?:low|empty|dead|dying)|(?:i'm|my phone is|the phone is) (?:almost |nearly )?(?:low on|running out of|out of|running low on) (?:battery|charge|power)|(?:i have )?low battery)""") {
             Trigger.BatteryLevel(LevelCondition.FALLS_BELOW, 20)
@@ -663,11 +913,11 @@ internal object English : Tongue() {
         say("""(?:the |my )?(?:do not disturb|don't disturb|dnd|focus|bedtime mode)(?: mode)? (?:(?:$ON )?(?<state>on|off)|(?<in>$STARTS)|$ENDS)|$ME(?:turn|switch) (?<how>on|off) (?:the )?(?:do not disturb|don't disturb|dnd|focus)(?: mode)?|$ME(?:turn|switch|put) (?:the )?(?:do not disturb|don't disturb|dnd|focus)(?: mode)? (?<way>on|off)|$ME(?<begin>enable|activate|start) (?:do not disturb|don't disturb|dnd|focus)(?: mode)?|$ME(?:disable|deactivate|stop) (?:do not disturb|don't disturb|dnd|focus)(?: mode)?""") {
             Trigger.Focus(isOn())
         }
-        say("""(?:(?:the|my|an|any|a) )?(?:(?:first|morning|next) )?alarm(?: clock)?(?: of the day)? (?:is |gets |has been |was )?(?<what>goes off|went off|rings|ringing|sounds|starts|snoozed|stopped|dismissed|turned off|switched off|stops|off|ends)|$ME(?<how>snoozed?|stop(?:ped)?|dismiss(?:ed)?|turn(?:ed)? off|switch(?:ed)? off|hit snooze(?: on)?)(?: (?:the|my|an) (?:morning )?alarm(?: clock)?(?: (?:on|in) (?:the|my) phone)?)?""") {
+        say("""(?:(?:the|my|an|any|a) )?(?:(?:first|morning|next) )?alarm(?: clock)?(?: of the day)? (?:is |gets |has been |was )?(?<what>goes off|went off|rings|ringing|sounds|starts(?: ringing)?|snoozed|stopped(?: ringing)?|dismissed|turned off|switched off|stops(?: ringing)?|off|ends)|$ME(?<how>snoozed?|stop(?:ped)?|dismiss(?:ed)?|turn(?:ed)? off|switch(?:ed)? off|hit snooze(?: on)?)(?: (?:the|my|an) (?:morning )?alarm(?: clock)?(?: (?:on|in) (?:the|my) phone)?)?""") {
             // “I turn off” what? Only snoozing speaks for itself.
             if ("alarm" !in whole.lowercase() && "snooze" !in whole.lowercase()) return@say null
             val said = (this["what"] ?: this["how"])!!.lowercase()
-            Trigger.Alarm(if ("snooze" in said) AlarmEvent.SNOOZED else if (Regex("goes off|went off|ring|sounds|start").containsMatchIn(said)) AlarmEvent.GOES_OFF else AlarmEvent.STOPPED)
+            Trigger.Alarm(if ("snooze" in said) AlarmEvent.SNOOZED else if ("stop" !in said && Regex("goes off|went off|ring|sounds|start").containsMatchIn(said)) AlarmEvent.GOES_OFF else AlarmEvent.STOPPED)
         }
         say("""(?:$ME(?:go(?:es|ing)? to (?:bed|sleep)|fall(?:ing)? asleep|sleep|asleep|sleeping|in bed)|(?:at )?(?:my )?bed ?time(?: (?:starts|begins|comes|mode starts))?|it's (?:bed ?time|time (?:for bed|to sleep)))""") { Trigger.Sleep(SleepPhase.BEDTIME) }
         say("""$ME(?:wake up|get up|get out of bed|waking up)(?: in the morning)?""") { Trigger.Sleep(SleepPhase.WAKING_UP) }
@@ -809,6 +1059,30 @@ internal object English : Tongue() {
         say("""(?:there(?:'s| is) )?(?:the |some |any )?(?:music|media|audio|something|a song|songs|spotify|it|that)$BE playing|i$BE listening to (?:music|something)""") { Condition.MusicPlaying(yes()) }
         say("""i$BE (?:driving|in (?:the|my) car)|i drive""") { known.cars.firstOrNull()?.let { Condition.BluetoothConnected(it, yes()) } }
         say("""i$BE (?:on|in) (?:a|the)(?: phone)? call|i$BE (?:on the phone|talking on the phone)""") { Condition.OnCall(yes()) }
+
+        // The calendar, before all that one can be at
+        val TIMES = """(?:right now|now|currently|at the moment|today|tomorrow)"""
+        val ON = """(?:,? (?:for )?$TIMES)?"""
+        val HAVE = """(?:(?:$TIMES,? )?(?:(?:i|we)(?:'ve| have| haven't| have not| don't have| do not have)(?: got)?|there(?:'s| is| are| isn't| aren't| is not| are not)|(?:i|we)(?:'m|'re| am| are)(?: not)?(?: currently| already| still)* (?:(?<at>in|at)|on|attending|having)))"""
+        val PLANNED = """(?:planned|scheduled|booked|coming up|going on|on)"""
+        fun Found.none() = !yes() || Regex("$L(?:no|nothing)$R").containsMatchIn(whole.lowercase())
+        fun Found.day() = whole.lowercase().let { if (Regex("${L}tomorrow$R").containsMatchIn(it)) CalendarDay.TOMORROW else if (Regex("${L}today$R").containsMatchIn(it)) CalendarDay.TODAY else if (Regex(TIMES).containsMatchIn(it)) CalendarDay.NOW else null }
+        /** “My calendar says vacation”, but “… says I'm busy” is any event. */
+        fun Found.noted(): Condition? {
+            val said = this["word"]!!.replace(Regex("^(?:(?:an?|the|my|any|on|word|words|marked|as) )+", RegexOption.IGNORE_CASE), "")
+            return when {
+                Regex("(?:busy|booked|$MEET|something|anything|nothing|free|empty)", RegexOption.IGNORE_CASE).matches(said) -> planned(day(), none() == (said.lowercase() in listOf("free", "empty")), "")
+                said.count { it == ' ' } > 2 || Regex("(?:i|it|that|this|he|she|we)$R.*", RegexOption.IGNORE_CASE).matches(said) -> null
+                else -> planned(day(), !none(), said)
+            }
+        }
+        say("""$HAVE(?: no| any)? ${occasion()}(?: $PLANNED)?$ON(?<then> at $TIME)?""") { if (has("at") && placed()) null else which()?.let { planned(day(), !none(), it) } }
+        say("""(?:$HAVE |(?:$TIMES,? )?)(?:anything|something|nothing)(?: else)?(?:'s| is)?(?: $PLANNED)?(?: (?:(?:in|on) )?(?:my|the|our) $DIARY)?$ON""") { if (Regex("$L(?:planned|scheduled|booked|$DIARY)$R").containsMatchIn(whole.lowercase())) planned(day(), !none(), "") else null }
+        say("""${occasion()}(?:'s| is| are)(?:n't| not)? $PLANNED(?: for)?$ON""") { which()?.let { planned(day(), !none(), it) } }
+        say("""(?:$TIMES,? )?(?:my|the|our) $DIARY(?:'s| is)(?:n't| not)?(?: (?:completely|totally|all|still))* (?:(?<free>empty|free|clear|open)|full|busy|booked(?: up)?|packed)$ON""") { planned(day() ?: CalendarDay.TODAY, has("free") != yes(), "") }
+        say("""(?:my|the|our) $DIARY (?:says|shows|has|contains|lists|reads|mentions|(?:doesn't|does not) (?:say|show|have|contain|mention))(?: that)?(?: (?:i'm|i am|it's|it is|there's|today is|tomorrow is))? (?<word>.+?)$ON""") { noted() }
+        say("""(?:$TIMES(?:'s| is)? )?(?:(?:there's|there is|i have|i've got|it says|it's) )?(?<word>.+?)(?:(?: is| are| stands)(?:n't| not)?)? (?:in|on) (?:my|the|our) $DIARY$ON""") { noted() }
+
         say("""(?:the |my )?(?:$PHONE|screen)$BE (?<state>locked|unlocked)""") { Condition.Locked((this["state"]!!.lowercase() == "locked") == yes()) }
         say("""(?:my |the )?(?<device>.+?)$BE connected(?: (?:over|via|by) bluetooth)?|(?:i|the phone|my phone)$BE connected to (?:my |the )?(?<to>.+?)""") {
             val name = (this["device"] ?: this["to"])!!
@@ -898,11 +1172,13 @@ internal object English : Tongue() {
             val to = this["to"] ?: this["to2"] ?: Regex("^(?:turn|crank) (up|down)").find(whole.lowercase())?.groupValues?.get(1)
             Action.SetVolume(stream((this["stream"] ?: this["stream2"] ?: this["stream3"] ?: this["stream4"])?.lowercase()), level(this["how"] ?: this["way"] ?: this["loud"] ?: this["to3"] ?: to ?: return@one null) ?: return@one null)
         }
-        one("""(?:mute|silence)(?: the| my)? (?:$PHONE|ringer|ringtone|calls?|ringing)|be quiet|quiet mode|(?:(?:switch|turn|set|put|change|go|be|stay|get|return|bring|keep|leave)(?: it)?(?: the| my)?(?: $PHONE| ringer| ringtone| ringing| sound)?|(?:the |my )?(?:$PHONE|ringer|ringtone|sound)(?: to)?(?: (?:go|goes|went|be|is|switch|switches|stay|stays))?)(?: over| back| completely| totally| fully)*(?: (?:to|on|in|into|onto))? (?<mode>silent|silence|vibrate|vibration|vibrating|normal|loud|ring|mute)(?: mode)?(?: only)?|(?<alone>silent|vibrate|vibration|normal|ring) mode(?: on)?|(?:on )?(?<bare>silent)|turn on (?:the )?(?<turned>silent|vibrate|vibration|normal|ring)(?:er)?(?: mode)?""") {
-            Action.SetRinger(ringer((this["mode"] ?: this["alone"] ?: this["turned"] ?: "silent").lowercase()) ?: return@one null)
+        one("""(?:mute|silence)(?: the| my)? (?:$PHONE|ringer|ringtone|calls?|ringing)|be quiet|quiet mode|(?:(?:switch|turn|set|put|pop|change|go|be|stay|get|return|bring|keep|leave)(?: it)?(?: the| my)?(?: $PHONE| ringer| ringtone| ringing| sound)?|(?:the |my )?(?:$PHONE|ringer|ringtone|sound)(?: to)?(?: (?:go|goes|went|be|is|switch|switches|stay|stays))?)(?: over| back| completely| totally| fully)*(?: (?:to|on|in|into|onto))? (?<mode>silent|silence|vibrate|vibration|vibrating|normal|loud|ring|mute)(?: mode)?(?: only)?|(?<alone>silent|vibrate|vibration|normal|ring) mode(?: on)?|(?:on )?(?<bare>silent)|turn on (?:the )?(?<turned>silent|vibrate|vibration|normal|ring)(?:er)?(?: mode)?|only (?<only>vibrate)s?|cut(?: off)? (?:the |my )?(?:ringer|ringtone|ringing|sound)(?: (?:of|on) (?:the |my )?$PHONE)?""") {
+            Action.SetRinger(ringer((this["mode"] ?: this["alone"] ?: this["turned"] ?: this["only"] ?: "silent").lowercase()) ?: return@one null)
         }
-        one("""(?:unmute|unsilence)(?: (?:the|my))?(?: (?:$PHONE|ringer|sound|ringtone))?|(?:turn|switch) off (?:the )?(?:silent|silence|vibrate|vibration)(?: mode)?|(?:(?:take|put|get|turn|switch|bring|be|go|come)(?: it)?(?: the| my)?(?: $PHONE| ringer| ringtone)?|(?:the |my )?$PHONE) (?:off|out of|back from) (?:the )?(?:silent|silence|mute|vibrate|vibration)(?: mode)?""") { Action.SetRinger(RingerMode.NORMAL) }
-        one("""(?:vibrate|buzz|shake)(?: (?:the |my )?$PHONE| me)?(?: (?:for )?(?:$LONG))?(?: (?:once|twice|briefly|shortly))?|(?:make )?(?:a |one )?(?:short )?vibration""") { Action.Vibrate() }
+        one("""(?:unmute|unsilence)(?: (?:the|my))?(?: (?:$PHONE|ringer|sound|ringtone))?|(?:turn|switch) off (?:the )?(?:silent|silence|vibrate|vibration)(?: mode)?|(?:(?:take|put|get|turn|switch|bring|be|go|come)(?: it)?(?: the| my)?(?: $PHONE| ringer| ringtone)?|(?:the |my )?$PHONE) (?:off|out of|back from) (?:the )?(?:silent|silence|mute|vibrate|vibration|(?<dnd>do not disturb|dnd))(?: mode)?""") { if (has("dnd")) Action.SetDnd(false) else Action.SetRinger(RingerMode.NORMAL) }
+        one("""(?:vibrate|buzz|shake)(?: (?:the |my )?$PHONE| me)?(?: (?:for )?(?:$LONG))?(?: (?:once|twice|briefly|shortly))?|(?:make |give (?:me )?)?(?:a |one )?(?:(?:short|quick|little|brief|small) )?(?:vibration|buzz)""") {
+            if (reader.lasting && Regex("vibrate(?: (?:the |my )?$PHONE)?").matches(whole.lowercase())) Action.SetRinger(RingerMode.VIBRATE) else Action.Vibrate()
+        }
 
         say("""(?:flash|blink)(?: the| my)? (?:flash ?light|light|torch|phone)(?: (?:once|twice|briefly))?""") { listOf(Action.Flashlight(Toggle.ON), Action.Wait(1), Action.Flashlight(Toggle.OFF)) }
 
@@ -1000,12 +1276,24 @@ internal object English : Tongue() {
         // What came in
         val SAY = """(?:say|speak|announce|read|tell(?: me| us)?|hear|know|give me|let me know)(?: me| to me| us)?(?: out loud| aloud| out)?"""
         val LOUD = """(?:(?: out)? loud(?:ly)?| aloud| out| to me| for me)*"""
+        // “Read it to me” at eight: then nothing came
+        one("""(?:read|say|speak|announce|tell me)(?: me| to me)?(?: out loud| aloud| out)? (?:it|that|them)$LOUD""") { if (trigger is Trigger.TimeOfDay) Action.Speak("") else null }
         one("""(?:read|say|speak|announce|tell me)(?: me| to me)?(?: out loud| aloud| out)? (?:it|that|them|(?:the|this|that)(?: new| full| whole)? ?(?:text(?: message)?|message|e-?mail|notification|subject|content)s?|what (?:it says|they wrote|it is|it's about))$LOUD""") { Action.Speak(whatCame()) }
         one("""(?:be )?(?:read|announce)(?: out| loud| aloud| to me| me)*""") { if (trigger is Trigger.Message || trigger is Trigger.Email || trigger is Trigger.Notification) Action.Speak(whatCame()) else null }
         one("""$SAY (?:who (?:it is from|it's from|sent it|wrote(?: it| me)?|texted(?: me)?|it is|it was|(?:is |was )?(?:writing|calling|texting)(?: me)?|call(?:ed|s)(?: me)?|rang(?: me)?)|who's (?:writing|calling|texting)(?: me)?|(?:the )?(?:caller|caller's name|name of the caller)|(?:the )?(?:sender|name of the sender|sender's name))$LOUD""") { Action.Speak(whoCame()) }
         one("""$SAY (?:what time it is|what (?:the )?time is it|what the time is|(?:the |what's the |what is the )?(?:current )?time)(?: (?:now|right now))?$LOUD""") { Action.Speak("It is ${Detail.TIME.mark}.") }
         one("""$SAY (?:(?:the |today's |what's the |what is the )?(?:current )?date|what (?:day|date) (?:it is|is it|is today|today is|is it today)|what (?:the |today's )?date (?:it )?is|what day it is|the day)(?: (?:today|now))?$LOUD""") { Action.Speak("Today is ${Detail.DATE.mark}.") }
         one("""$SAY (?:the |my )?(?:battery(?: level| percentage| status| charge)?|how much (?:battery|charge) (?:is left|i have(?: left)?|there is|is there|i've got(?: left)?)|how full the battery is)$LOUD""") { Action.Speak("The battery is at ${Detail.BATTERY.mark}.") }
+        // What comes next in the calendar, or what it was that started it
+        val ASKED = """(?:(?:what(?: time)?|when|where)(?:'s| is)?(?: my| the| our)? (?:next|first|upcoming) (?:calendar )?(?:$MEET|(?:thing|item|entry)(?= (?:in|on) ))(?: (?:is|starts|begins|today|(?:in|on|from) (?:my|the|our) $DIARY))*|(?:which|what) $MEET (?:is|comes|(?:do )?(?:i|we)(?:'ve| have)(?: got)?) (?:next|coming up)|what(?:'s| is| comes) (?:coming up next|next|coming up|up next) (?:in|on) (?:my|the|our) $DIARY)"""
+        val NEXT = """(?:(?:about )?(?:$ASKED|(?:my|the|our) (?:next|first|upcoming) (?:calendar )?(?:$MEET|(?:thing|item|entry)(?= (?:in|on) ))(?: (?:is|starts|begins|today|(?:in|on|from) (?:my|the|our) $DIARY))*|what(?:'s| is| comes) (?:coming up next|next|coming up|up next)(?: (?:today|for me))*))"""
+        val LIST = """(?:(?:what(?:'s| is) )?(?:my|the|today's|tomorrow's|our) (?:$DIARY|meetings|appointments|events)|(?:what(?:'s| is) )?(?:tomorrow's first $MEET|my first $MEET(?= tomorrow))|what i(?: have|'ve got)(?= (?:for )?(?:today|tomorrow))|what(?:'s| is) (?:in|on) (?:my|the|our) $DIARY|what i (?:have|'ve got) (?:planned|scheduled|(?:in|on) (?:my|the) $DIARY))(?: (?:for |of )?(?:today|tomorrow|the day))?"""
+        val THIS = """(?:(?:the |its )?(?:title|name|details?)(?: of (?:it|(?:the|that|this) (?:$MEET|$HELD)))?|(?:the|which|what|that|this|my|each|every)(?: $KIND)? (?:$MEET|$HELD|$SPOT)(?:'s (?:name|title))?(?: (?:it is|it's|is it|(?:it )?is called|i have|is (?:coming up|starting|next|about to start)))?|what(?:'s| is) (?:starting|it called))"""
+        one("""$SAY $NEXT$LOUD|$ASKED""") { Action.Speak(Detail.NEXT_EVENT.mark) }
+        one("""$SAY $LIST$LOUD""") { note(t("It is only the next event, not all of them.")); Action.Speak(Detail.NEXT_EVENT.mark) }
+        one("""(?:show|notify|alert|remind|send|give)(?: me| us)?(?: an?| the)?(?: notification| reminder| alert)?(?: (?:of|about|with|for))? $NEXT""") { Action.ShowNotification(Detail.NEXT_EVENT.mark) }
+        one("""$SAY $THIS$LOUD""") { if (trigger is Trigger.Calendar) Action.Speak(whatCame()) else null }
+        one("""(?:remind|notify|alert|warn|inform|ping|nudge|show)(?: me| us)?(?: (?:of|about))? (?:it|that|them|this|what it is|$THIS)""") { if (trigger is Trigger.Calendar) tell() else null }
         one("""(?:notify|alert|remind|show) me (?:about )?(?:who (?:called|calls|is calling|rang)(?: me)?|who's calling(?: me)?)|let me know who (?:called|calls|is calling|rang)(?: me)?|let me know who's calling""") { Action.ShowNotification(whoCame()) }
         one("""copy (?:it|that|(?:the|this)(?: new)? ?(?:(?:text|words|content) of (?:the|this|that) )?(?:text(?: message)?|message|notification|content|code))(?: (?:to|into|in) (?:the |my )?clipboard)?""") {
             copyWhatCame()
@@ -1021,6 +1309,10 @@ internal object English : Tongue() {
         one("""(?:(?:set|create|add|make|put|give)(?: me)?(?: up)? )?(?:(?:an?|my|the) )?(?:new )?alarm(?: clock)?(?: (?:for|on))?(?: tomorrow| today)?(?: morning)?(?: (?:for|at|to|on))? (?<at>$TIME)(?: tomorrow| today)?(?: morning)?(?: (?:called|named|labell?ed|saying|that says|with the (?:name|label)) (?<label>.+))?|wake me(?: up)?(?: tomorrow)?(?: morning)?(?: at)? (?<up>$TIME)(?: tomorrow)?(?: morning)?""") {
             val at = time((this["at"] ?: this["up"])!!.lowercase())?.let { (moment, part) -> moment.early(part) } ?: return@one null
             Action.SetAlarm(at.hour, at.minute, if (this["label"] != null) words("label") else "")
+        }
+        // “Set an alarm for 6, otherwise set it for 8”
+        one("""(?:(?:set|make|put) (?:it|one) )?(?:for|to|at|on) (?<at>$TIME)""") {
+            if (before.lastOrNull() !is Action.SetAlarm) null else time(this["at"]!!.lowercase())?.let { (moment, part) -> moment.early(part) }?.let { Action.SetAlarm(it.hour, it.minute) }
         }
         one("""(?:(?:set|start|create|run|put on|make|give)(?: me)? )?(?:(?:an?|the|my) )?(?:(?:countdown|kitchen|eggs?|\p{L}+) )?timer(?: (?:for|of|to|with|at))? (?<long>$LONG)(?: (?:called|named|for|labell?ed) (?<label>.+))?|(?:(?:set|start|create|run|make|give)(?: me)? )?(?:(?:an?|the) )?(?<first>$LONG)[ -]?(?:countdown |kitchen )?timer""") {
             Action.StartTimer(seconds((this["long"] ?: this["first"])!!.lowercase()) ?: return@one null, if (this["label"] != null) words("label") else "")
@@ -1059,8 +1351,9 @@ internal object English : Tongue() {
         val WHO = """(?!(?:from|to|the|a|an|with|me|it|that|about|back|can|could|would|should|please|i|we|you|$BEGIN)$R)(?:my (?!my$R))?(?!my$R)(?:(?:${people.joinToString("|")}|friend) (?=(?!an? )\p{L}+ (?:an? )?(?:text|sms|message)))?\p{L}+|\+?\d[\d -]{4,}\d"""
         // “… on WhatsApp”: Cuelet can't send there without a tap, so it stays in what isn't understood.
         val TEXT = """(?!(?:on|via|in|over|through|by|using) (?:whatsapp|telegram|signal|messenger|instagram)$R)$OWN(?<text>.+)"""
-        one("""send (?<who>$WHO) (?:an? )?(?:text(?: message)?|sms|message)(?: (?:saying|that says|that|with(?: the text)?|:))? $TEXT""") { text("who", "text") }
-        one("""(?:text|sms|message|send(?: an?)? (?:text(?: message)?|sms|message) to) (?!when$R)(?<who>$WHO) $TEXT""") { text("who", "text") }
+        one("""send (?<who>$WHO) (?:an? )?(?:text(?: message)?|sms|message)(?: (?:saying|that says|that|with(?: the text)?|to|:))? $TEXT""") { text("who", "text") }
+        // “Text Mom to call me back”
+        one("""(?:text|sms|message|send(?: an?)? (?:text(?: message)?|sms|message) to) (?!when$R)(?<who>$WHO)(?: to|:)? $TEXT""") { text("who", "text") }
         one("""send (?<text>$Q|.+?) to (?<who>.+?)(?: (?:by|via|with|in|as)(?: an?)? (?:text(?: message)?|sms))""") { text("who", "text") }
         one("""(?:text|sms|send(?: an?)? (?:text(?: message)?|sms) to|send(?: an?)? (?:text(?: message)?|sms)) ?(?<who>(?!(?:.* )?(?:when|if|every|while)$R)(?!.*$L(?:on|via|in|over|through|by|using) (?:whatsapp|telegram|signal|messenger|instagram)$R)(?! |(?:$BEGIN)$R|(?:will|can|could|please|i|we|you|he|she|they|it) ).*)""") { text("who", null) }
         one("""send (?<who>$WHO) an? (?:text(?: message)?|sms|message)""") { text("who", null) }
@@ -1081,9 +1374,9 @@ internal object English : Tongue() {
             Action.ShowNotification(words(if (has("text")) "text" else "what"))
         }
         one("""(?:(?:show|send|display|give|pop up|post|create|put up|make)(?: me)?(?: up)? )?(?:an? |the )?(?:notification|alert|pop-?up|note|message on (?:the|my) screen|message)(?! from$R| (?:that|which) (?:contains?|includes?|mentions?|has|have|comes?|arrives?)$R)(?:,? (?:saying|that says|that|which says|with the (?:text|words|title)|with|reading|to|about|:))? (?<text>.+)""") { Action.ShowNotification(words("text")) }
-        one("""(?:show|send|display|give)(?: me)?(?: an?| the)? (?:notification|alert|reminder)|(?:notify|alert|warn|inform|tell|ping|remind)(?: me)?|let me know""") { Action.ShowNotification(cause) }
-        one("""(?:notify|alert|warn|inform|ping) me(?: that| about| of| to| with)? (?<text>.+)|let me know(?: that| about)? (?<know>.+)|(?:show|display) (?<shown>$Q)""") { Action.ShowNotification(words(if (has("text")) "text" else if (has("know")) "know" else "shown")) }
-        one("""(?:say|speak|announce|read(?: out)?|tell me|tell us|shout)(?: out loud| aloud| loudly| me)?(?: that| the words?| the text| the sentence| to)?:? (?<text>.+?)(?: out loud| aloud)?""") { if (own(this["text"]!!) || Regex("^read(?: out)? me (?:the|an?|my|some) ").containsMatchIn(whole.lowercase()) || another(this["text"]!!)) null else Action.Speak(words("text")) }
+        one("""(?:(?:show|send|display|give)(?: me)?(?: an?| the)?|an?) (?:notification|alert|reminder)|(?:notify|alert|warn|inform|tell|ping|nudge|remind)(?: me)?|let me know|give me a (?:heads[- ]?up|nudge|warning)""") { tell() }
+        one("""(?:notify|alert|warn|inform|ping) me(?: that| about| of| to| with)? (?<text>.+)|let me know(?: that| about)? (?<know>.+)|(?:show|display) (?<shown>$Q)""") { if (question.containsMatchIn(whole)) unanswered(); Action.ShowNotification(words(if (has("text")) "text" else if (has("know")) "know" else "shown")) }
+        one("""(?:say|speak|announce|read(?: out)?|tell me|tell us|shout)(?: out loud| aloud| loudly| me)?(?: that| the words?| the text| the sentence| to)?:? (?<text>.+?)(?: out loud| aloud)?""") { if (own(this["text"]!!) || Regex("^read(?: out)? me (?:the|an?|my|some) ").containsMatchIn(whole.lowercase()) || another(this["text"]!!)) null else Action.Speak(words("text")).also { if (question.containsMatchIn(whole)) unanswered() } }
         one("""copy (?:the (?:text|words?|sentence|phrase):? )?(?<text>.+?)(?: (?:to|into|in) (?:the |my )?clipboard)?""") { Action.CopyToClipboard(words("text")) }
 
         // Apps and shortcuts, by the names they have here
@@ -1114,6 +1407,6 @@ internal object English : Tongue() {
         Rule<String>("""[\s,.;]*(?:and )?(?:call|name) (?:it|this|the shortcut|this shortcut|the automation) (?<name>$Q(?![^\s,.])|.+?)(?=$|(?<=$Q)| (?:every (?:day|morning|evening|night|weekday)|when(?:ever)?|at \d|(?:and )?it should)$R)""") { this["name"] },
         Rule<String>("""^(?:(?:can|could) you )?(?:make|create|build|add|set up)(?: me)? (?:an? )?(?:new )?(?:shortcut|automation|routine) (?:called|named) (?<name>.+?)(?:,| (?:that|which|to|and|when)(?= ))""") { this["name"] },
     )
-    override val between: Pattern = Pattern.compile("""[\s,.]+(?:(?:oh )?no,? (?:sorry|wait|actually|i mean|i meant|make that|scratch that)|scratch that|i meant|or rather)[\s,.]+(?:(?:and|then) )?|\s*(?:[\n;]|,|[.?!:](?=\s|$))\s*(?:(?:and|then|also|after that|afterwards|next(?! (?:song|track|one|video|episode|week|month|year|time|day))|finally|plus) )*|\s+(?:and )?(?:then|after that|afterwards|next(?! (?:song|track|one|video|episode|week|month|year|time|day))|finally|followed by)\s+|\s+(?<and>and(?: also)?|plus|also|&)\s+""")
+    override val between: Pattern = Pattern.compile("""[\s,.]+(?:(?:oh )?no,? (?:sorry|wait|actually|i mean|i meant|make that|scratch that)|scratch that|i meant|or rather)[\s,.]+(?:(?:and|then) )?|\s*(?:[\n;]|,|(?:[.?!]|(?<!$L(?:text|sms|message) (?:to )?(?:my )?\p{L}{2,15}):)(?=\s|$))\s*(?:(?:and|then|also|after that|afterwards|next(?! (?:song|track|one|video|episode|week|month|year|time|day))|finally|plus) )*|\s+(?:and )?(?:then|after that|afterwards|next(?! (?:song|track|one|video|episode|week|month|year|time|day|(?:in|on) (?:my|the|our)))|finally|followed by)\s+|\s+(?<and>and(?: also)?|plus|also|&)\s+""")
     override val otherwise: Pattern = Pattern.compile("""[\s,;.]*$L(?:otherwise|or else|else|if not|if it isn't|in any other case)$R[\s,:]*""")
 }

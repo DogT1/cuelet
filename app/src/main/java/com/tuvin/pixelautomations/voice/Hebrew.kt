@@ -4,6 +4,8 @@ import com.tuvin.pixelautomations.model.Action
 import com.tuvin.pixelautomations.model.AlarmEvent
 import com.tuvin.pixelautomations.model.AppRef
 import com.tuvin.pixelautomations.model.Apps
+import com.tuvin.pixelautomations.model.CalendarDay
+import com.tuvin.pixelautomations.model.CalendarEvent
 import com.tuvin.pixelautomations.model.CallEvent
 import com.tuvin.pixelautomations.model.Condition
 import com.tuvin.pixelautomations.model.Detail
@@ -31,6 +33,7 @@ internal object Hebrew : Tongue() {
         "כשהסוללה יורדת מתחת ל-20 אחוז תוריד את הבהירות ל-10 אחוז",
         "ב-11 בלילה תפעיל נא לא להפריע ותכוון שעון מעורר ל-7",
         "כשדנה שולחת לי הודעה תקריא אותה בקול",
+        "כשמתחילה פגישה תעביר את הטלפון לרטט",
         "תדליק את הפנס לחמש דקות",
     )
 
@@ -173,7 +176,7 @@ internal object Hebrew : Tongue() {
     }
 
     private const val UNIT = """(?:שניות|שנייה|שניה|שנ'|דקות|דקה|דק'|שעות|שעה)"""
-    private val LONG = """(?:שלושת רבעי ה?שעה|(?:רבע|חצי) ה?(?:שעה|דקה)|שעתיים(?: וחצי)?|דקותיים|(?:(?:$NUM|כמה) )?$UNIT(?: ו(?:חצי|רבע))?)(?: ו-?(?:$NUM $UNIT|חצי דקה))?$R"""
+    private val LONG = """(?:שלושת רבעי ה?שעה|(?:רבע|חצי) ה?(?:שעה|דקה)|שעתיים(?: ו(?:חצי|רבע))?|דקותיים|(?:(?:$NUM|כמה) )?$UNIT(?: ו(?:חצי|רבע))?)(?: ו-?(?:$NUM $UNIT|חצי דקה))?$R"""
     private val piece = Pattern.compile("""שלושת רבעי ה?שעה|(?:(רבע|חצי|$NUM|כמה) )?ה?(שעתיים|דקותיים|$UNIT)(?: ו(חצי|רבע)$R(?! ))?""")
 
     /** “עשר דקות”, “שעה וחצי”, “שתי דקות ו-30 שניות” */
@@ -189,6 +192,17 @@ internal object Hebrew : Tongue() {
         }
         return sum.roundToInt().takeIf { it > 0 }
     }
+
+    // ---- What is in a calendar ----
+
+    private const val DIARY = """(?:יומן|לוח ה?שנה|קלנדר|לו"?ז)"""
+    private const val MEET = """(?:אירועים|אירוע|מיטינגים|מיטינג|פגישות|פגישה|ישיבות|ישיבה|תורים|תור|מפגשים|מפגש)"""
+    /** What people have in their calendar and call by its own name. */
+    private const val HELD = """(?:הרצאות|הרצאה|שיעורים|שיעור|חוגים|חוג|קורסים|קורס|משמרות|משמרת|שמירות|שמירה|מבחנים|מבחן|בחינות|בחינה|טיסות|טיסה|ראיונות|ראיון|סדנאות|סדנה|סדנא|וובינר|סמינר|כנסים|כנס|חתונות|חתונה|מסיבות|מסיבה|אסיפות|אסיפה|הופעות|הופעה|הצגה|קונצרט|טיפולים|טיפול|תרגול|מעבדה|פילאטיס|דיילי|סטנד-?אפ|סינק|דמו|רטרו|תורנויות|תורנות|תפילות|תפילה|דף יומי|חברותא)"""
+    /** Where one can be as well: “אחרי הרופא”. */
+    private const val SPOT = """(?:רופאת? שיניים|רופאה|רופא|וטרינר(?:ית)?|פיזיותרפיה|פיזיותרפיסט(?:ית)?|פסיכולוגית?|מספרה|קוסמטיקאית|בית ה?ספר|גן ה?ילדים)"""
+    /** Those that last a day or more: without the all-day ones none of them would be found. */
+    private const val LASTING = """(?:יום ה?הולדת(?: של \p{L}+)?|ימי ה?הולדת|יום ה?נישואים|יום ה?נישואין|יום חופש|ימי חופש|חופשה|חופש|חג|דדליין)"""
 
     // ---- Days ----
 
@@ -216,6 +230,8 @@ internal object Hebrew : Tongue() {
     private const val PARTS = """(?: ?(?<part>בבוקר|בערב|בלילה|ב$NOON|אחרי ה$NOON|אחר ה$NOON))?"""
     private const val LIST = """$SOME(?:(?:$AND| ?(?:עד|-) ?(?:יום )?)$DAY$R)*"""
     private val elsewhen = Regex("""\d|$L(?:כש|כאשר|אם|ברגע|אחרי|לאחר|לפני|עד|בזמן|ב?כל|מדי|$NUM|$wake|$say|$read|$remind|$send|$notify|$show|$copy|שעון|הודעה|תזכורת|מי|מחר|היום)""")
+    /** “לפני ה|פגישה היום”, but not “תקריא לי את ה|פגישות היום” */
+    private const val NEAR = """(?:(?:לפני|אחרי|לאחר|בזמן|במהלך|בסוף|בתחילת|סוף|סיום|תום|תחילת|התחלת) (?:ש(?=ה))?|כש-?|כאשר |ברגע ש-?)ה?"""
     override val days = listOf(
         rule("""$L(?:,? ?(?:ו?לא |חוץ מ-?|למעט |מלבד |פרט ל-?|אבל לא ))(?:ב-?)?(?<days>$LIST)$R""") { Days(dayNumbers(this["days"]!!), without = true) },
         rule("""$L(?:ש?ב?כל |ש?ב-?|מ-?|בין |ש?מדי )(?<days>$LIST)$R(?! ה(?:קרובה?|באה?|זה|זאת|זו)$R)$PARTS$R""") { Days(dayNumbers(this["days"]!!), this["part"]?.let(::part)) },
@@ -226,8 +242,8 @@ internal object Hebrew : Tongue() {
         },
         rule("""$L(?:כל הלילה|לכל הלילה|במ(?:הלך|שך) (?:כל )?הלילה|לאורך (?:כל )?הלילה)$R""") { Days(emptySet(), DayPart.NIGHT, lasts = true) },
         // “מחר בעשר”, “הערב”, “ביום שישי הקרוב”
-        rule("""$L(?:רק )?(?:(?<after>מחרתיים)|(?<next>מחר)|(?<!(?:חצי|אמצע|על|של|את) )(?<now>הערב|הלילה)|(?<=^|\n)היום|היום(?= (?:$PART|ב-? ?(?:שעה )?$HOUR$R)))(?: (?<part>בבוקר|בערב|בלילה|ב$NOON|אחרי ה$NOON|אחר ה$NOON))?(?= ב| ל| $order|,|$|\n)""") {
-            if (inWords.containsMatchIn(earlier) || (goingBack.containsMatchIn(earlier) && elsewhen.containsMatchIn(earlier))) return@rule null
+        rule("""$L(?:רק )?(?:(?<after>מחרתיים)|(?<!של )(?<next>מחר)|(?<!(?:חצי|אמצע|על|של|את|ארוחת) )(?<now>הערב|הלילה)|(?<=^|\n|$NEAR(?:$MEET|$HELD) )היום|היום(?= (?:$PART|ב-? ?(?:שעה )?$HOUR$R)))(?: (?<part>בבוקר|בערב|בלילה|ב$NOON|אחרי ה$NOON|אחר ה$NOON))?(?= ב| ל| כש| כאשר | אחרי | $order|,|$|\n)""") {
+            if (inWords.containsMatchIn(earlier) || (goingBack.containsMatchIn(earlier) && elsewhen.containsMatchIn(earlier)) || asked()) return@rule null
             val ahead = if (has("after")) 2L else if (has("next")) 1L else 0L
             Days(if (ahead > 0) setOf(known.now().plusDays(ahead).dayOfWeek.value) else emptySet(), (this["part"] ?: this["now"])?.let(::part), once = true)
         },
@@ -240,11 +256,22 @@ internal object Hebrew : Tongue() {
         rule("""(?:^|\n) ?(?<part>בבוקר|בערב|בלילה|אחרי ה$NOON|אחר ה$NOON)(?= $order)""") { Days(emptySet(), part(this["part"]!!)) },
     )
 
+    /** “אם יש לי פגישה | מחר”, “אם | מחר | יש לי פגישה”: the day belongs to that. */
+    private const val PLAN = "(?:$DIARY|$MEET|$HELD|$LASTING|(?:פגישת|ישיבת|אסיפת) )"
+    private val asking = Regex("$L(?:(?:אלא |רק )?אם|ו?(?:יש|אין)|כש-?יש) [^,;\n]*$PLAN[^,;\n]*$|$L(?:ב-?ה?$DIARY|ה?$MEET ה(?:באה?|ראשונה?|קרובה?)|(?:$say|$read)(?: לי| לנו)? (?:(?:את |מה )?ה(?:פגישות|אירועים|$DIARY)|מה יש(?: לי| לנו)?))(?: שלי| שלנו)?(?: של)?[ ,]*$")
+    private val asks = Regex("$L(?:(?:אלא |רק )?אם|ו?(?:יש|אין)(?: לי| לנו)?|אם (?:יש|אין)(?: לי| לנו)?),? ?$")
+    private val asked = Regex("^,? ?(?:יש |אין |ה?$DIARY)?[^,;\n]*$PLAN")
+    /** “אם יש לי פגישה עם דנה | ב-9, תעיר אותי ב-7” */
+    private val booked = Regex("$L(?:אם|כש-?יש|כשאני) [^,;\n]*$PLAN(?: (?!$order|$infinitive|(?:ו?אז|אני|$BEGUN|$ENDED)$R)[\\p{L}\"'-]+){0,4} ?$")
+    /** “תעיר אותי ב-7 אם יש לי שיעור, ואם לא | ב-9” */
+    private val elseWake = Regex("$L(?:$wake|$ALARM)$R.*$L(?:ו?אחרת|ו?אם לא),? ?$")
+    private fun Found.asked() = asking.containsMatchIn(earlier) || asks.containsMatchIn(earlier) && asked.containsMatchIn(later)
+
     /** “ותכבה אותו שוב | מחר בבוקר”: that is when it ends. */
     private val goingBack = Regex("""$L(?:עד|חזרה|בחזרה|שוב|אותו|אותה|אותם|זה|הכו?ל|קודם|רגיל|לקדמותו|שהיה)[ ,]*$""")
 
     /** “תשלח לדנה שאני מגיע ב-8”: the time is a part of what is said. */
-    private val inWords = Regex("""$L(?:$send|$answer|$say)$R[^,;\n]*$L(?:ש?אני|ש?אנחנו|ניפגש|נפגש|נתראה|אהיה|אגיע|אחזור|אסיים|אצא|אבוא|אדבר|אתקשר|נדבר|נהיה|נגיע|הפגישה|הארוחה|ארוחת)$R(?:[^,;\n]|(?<=\d), ?(?=ו?ב|$))*$""")
+    private val inWords = Regex("""$L(?:$send|$answer|$say)$R[^,;\n]*$L(?:ש?אני|ש?אנחנו|ניפגש|נפגש|נתראה|אהיה|אגיע|אחזור|אסיים|אצא|אבוא|אדבר|אתקשר|נדבר|נהיה|נגיע|הפגישה|הארוחה|ארוחת)$R(?:[^,;\n]|(?<=\d), ?(?=ו?ב|$))*$|$L(?:הערב|הלילה|מחר|היום|\d|ב-? ?$HOUR$R|כש-?\p{L}+|כאשר)[^,;\n]*$L$remind(?: לי| לנו)? ש[^,;\n]*$""")
     /** The same for hours: “כשדנה מתקשרת תענה לה אני עסוק אחרי שש”, but not in “… שאני בדרך כשאני יוצא אחרי שש”, “… אני בעבודה רק עד חמש” and “תענה להודעות שאני עסוק בין 9 ל-17”. */
     private val starting = Regex("$L(?:כש|כאשר |ברגע |אם )")
     private val telling = Regex("""$L(?:$say)$R[^,;\n]*$L(?:יש לך)$R[^,;\n]*$""")
@@ -253,7 +280,8 @@ internal object Hebrew : Tongue() {
     override val times = listOf(
         // Not the hour in “תעיר אותי בשבע”, which is a part of the step
         rule("""(?<!אותי |מעורר |שעון |טיימר )$L(?:כשהשעה (?:היא |מגיעה ל)?|(?:בדיוק |בערך )?ו?ב-? ?(?:סביבות |ערך )?(?:ה?שעה )?-?)(?<at>$TIME)""") {
-            if (inWords.containsMatchIn(earlier) || howMuch.containsMatchIn(earlier)) null else time(this["at"]!!)
+            weak = booked.containsMatchIn(earlier.takeLast(200))
+            if (inWords.containsMatchIn(earlier) || howMuch.containsMatchIn(earlier) || elseWake.containsMatchIn(earlier)) null else time(this["at"]!!)
         },
         rule("""(?:^|\n) ?(?:ה?שעה )?(?<at>\d{1,2}[:.]\d{2})$R(?: $PART$R)?""") { time(this["at"]!!) },
     )
@@ -280,7 +308,7 @@ internal object Hebrew : Tongue() {
         rule("""(?<!זה )$ONLY(?<way>אחרי|לאחר|לפני)(?: ה?שעה)? ?-?(?<at>$TIME)""") {
             val at = time(this["at"]!!)?.takeIf { !inText() }?.let { it.first.on(it.second) } ?: return@rule null
             val minute = at.hour * 60 + at.minute
-            if ((this["way"] != "לפני") != has("not")) Hours(TimeWindow(minute, 23 * 60 + 59)) else Hours(TimeWindow(0, minute), open = true)
+            side(minute, (this["way"] != "לפני") != has("not"))
         },
         rule("""(?<!פעמיים )(?<!פעמים )$ONLY(?:(?<part>בבוקר(?! ובערב)|בערב|בלילה|בלילות|ב$NOON|אחרי ה$NOON|אחר ה$NOON|בשעות ה(?:בוקר|ערב|לילה|$NOON)|במ(?:הלך|שך) הלילה|(?<=(?:חוץ מ|למעט |מלבד |פרט ל))(?:שעות )?ה?לילה)|(?<day>ביום|במ(?:הלך|שך) היום|בשעות היום))$R""") {
             // Not in “אחרי שש בערב”
@@ -293,7 +321,31 @@ internal object Hebrew : Tongue() {
     private const val OF = """(?: ?(?:ל|ב|של |בכל |כל |מכל )-?(?:ה?חודש(?: הבא| הזה| הקרוב)?|$MONTH))"""
     private val AT = """ב-? ?(?:ה?שעה )?-?$TIME"""
     private val oneTime = Regex("$L$AT$")
+
+    private const val GOT = """(?:יש|יהיה|תהיה) (?:לי|לנו)"""
+    private const val EVENT = """(?:$MEET|$HELD|$LASTING|$SPOT|פגישת|ישיבת|אסיפת|מסיבת)$R"""
+    private const val TODAY = """(?:היום|מחר|מחרתיים|הערב|הלילה|ב(?:יום )?$DAY)$R"""
+    private const val HOURS = """(?:ב|ל|על )-? ?(?:ה?שעה )?-?"""
+    private val WAKE = """(?:$wake (?:אותי|אותנו)|(?:$set|$on)(?: לי| לנו)? (?:את )?$ALARM)"""
+    private val wakes = Regex("$L$WAKE(?: \\p{L}+){0,3} $HOURS$TIME")
+    private val someDay = Regex("$L$TODAY")
+    private val repeated = Regex("$L(?:ב?כל|מדי|ב?ימי)$R")
+    private val frequent = Regex("$L(?:ב?כל (?:יום(?: $DAY)?|בוקר|ערב|לילה|$DAY)$R|ב?ימי (?:חול|$DAY(?:(?:, ?| ו-?ב?)(?:ימי )?$DAY)*)$R|ב-?$WEEKEND$R)")
     override val stray = listOf(
+        // “תעיר אותי בשבע, אבל אם אני חולה בתשע”, as it is turned round below: nobody knows that here, so the first time is the one that counts
+        rule("""${L}אם (?<given>[^,;\n]+?) תעיר אותי (?<other>ב-?$TIME[^,;\n]*), אחרת (?<one>ב-?$TIME)(?=[\s.!]*$)""") {
+            if (reader.knows(this["given"]!!)) null else { leaves = "תעיר אותי ${this["one"]}"; "אם ${this["given"]} ${this["other"]}" }
+        },
+        // “לפני ואחרי השיעור”
+        rule("""$L(?<said>לפני) ו-?(?=(?:אחרי|לאחר) ה?(?:$MEET|$HELD)$R)""") { this["said"] },
+        // “יש לי מבחן מחר בתשע, תעיר אותי בשש”: the exam only says which day that is
+        rule("""(?:^|\n) ?(?<said>(?:$TODAY,? )?(?:$GOT(?: (?!$order)[^\s,;]+)*? $EVENT|ה$EVENT(?= (?:שלי|שלנו|$TODAY|$AT)))(?: (?!$order)[^\s,;]+)*?)(?:,? ו?אז|,|;|\.)? (?=(?:$WAKE|$remind (?:לי|לנו))$R[^\n]* (?:$HOURS$TIME|$TODAY))""") {
+            // “יש לי שיעור כל יום שני, …” is for all of them. For an alarm “tomorrow” is nothing new.
+            val often = frequent.find(this["said"]!!)?.value
+            leaves = (often?.takeUnless { repeated.containsMatchIn(later) } ?: someDay.find(this["said"]!!)?.value)?.takeUnless { someDay.containsMatchIn(later) || it == "מחר" && wakes.containsMatchIn(later) }.orEmpty()
+            once = often == null && !repeated.containsMatchIn(later)
+            this["said"]
+        },
         // “ב-15 לחודש”, “ב-5 במאי”, “בראשון לחודש”, “בתחילת כל חודש”
         rule("""$L(?:ב-?|ל-?|מ-?|עד |ב?כל )?ה?-?(?:\d{1,2}|$NUM|(?:יום )?ה?(?:ראשון|אחרון))$OF(?: \d{4})?$R|$L(?:ב?כל |ב)(?:תחילת|סוף|אמצע) (?:כל )?(?:ה?חודש|$MONTH)(?: הבא| הזה| הקרוב)?$R|$L(?:ב-?)?\d{1,2}[./]\d{1,2}[./]\d{2,4}$R""") {
             if (inWords.containsMatchIn(earlier)) null else whole.trim()
@@ -311,7 +363,7 @@ internal object Hebrew : Tongue() {
 
     /** “את ה-Wi-Fi”: the hyphen between the article and a word in Latin letters. */
     private const val THE = """(?:(?<=ה)-)?"""
-    private const val WIFI = """$THE(?:וו?ו?יי?[- ]?פיי?|וואי[- ]?פיי|wi-? ?fi)"""
+    private const val WIFI = """$THE(?:(?:וו?ו?יי?|וואיי?)[- ]?(?:פיי?|פאי)|wi-? ?fi)"""
     private const val BLUE = """$THE(?:בלוטוסים|בלוטו?ת'?|בלוטוס|בלוטוט'?|בלו ?טו[סת]'?|bluetooth)"""
     private const val DND = """(?:(?:מצב )?ה?(?:נא )?(?:לא|אל) ל?ה?(?:פריע|תפריעו?)|(?:ה?מצב )?ה?דו[- ]?נוט[- ]?ד[יי]?סטרב|(?:ה?מצב )?ה?(?:פוקוס|ריכוז|מיקוד)|(?:ה-?)?dnd|do not disturb|don't disturb)"""
     private const val SAVER = """(?:ה?מצב )?ה?חיס?כון (?:ב?ה?סוללה|ב?ה?חשמל|ב?ה?אנרגיה|ב?ה?בטרי?יה)"""
@@ -323,10 +375,10 @@ internal object Hebrew : Tongue() {
     private const val WILL = """(?:$STAYS|(?:יעבור|תעבור|יי?כבה|תי?כבה|יי?דלק|תי?דלק|יופעל|תופעל|יושבת|תושבת|יבוטל|תבוטל|יפסיק|תפסיק|יי?פסק|תי?פסק|יי?עצר|תי?עצר|יתחיל|תתחיל|תתנגן|יי?נעל|תי?נעל|יעלה|תעלה|ירד|תרד)$R)"""
     override val begin: Pattern = Pattern.compile("""(?<!$L(?:לא|אל|שלא|לי ש|אם|של|מי) )(?<!$L(?:ו?ש)-?ה$SELF )$L$order""")
     private const val WISH = """(?:(?:אני |אנחנו |הייתי |היינו )?(?:רוצה|רוצים|צריכה?|צריכים|מעוניינת?|מבקשת?|אשמח|נשמח|מעדיפה?|שמח)(?: (?:ממך|מאוד|מאד|גם|אם))*|בא לי|תדאגי?|דאגי?|תגרמי?|תגרום|תוודאי?|וודאי?|אפשר|כדאי|חשוב(?: לי)?|(?:ת|י)?עשה|תעשי|ככה)"""
-    private val FILL = """(?:(?:(?:בבקשה|אנא|נא(?! ל[אה])|ו?אז|ו?גם|רק|פשוט|תמיד|אוטומטית|באופן אוטומטי|מיד|מייד|ישר|יאללה|היי|הי|הלו|שלום|אוקיי?|או ?קיי?|טוב|בסדר|תודה|ת?שמעי?|ת?קשיבי?|תקשיב|הקשב|הקשיבי|אחי|אחותי|נשמה|מותק|מאמי|תעזרי? לי|תעזור לי|עכשיו|קודם(?: כל)?|ראשית|ו?בנוסף|ו?לבסוף|ו?בסוף|אבל|""" +
+    private val FILL = """(?:(?:(?:בבקשה|אנא|נא(?! לא$R| להפריע$R)|ו?אז|ו?גם|רק|פשוט|תמיד|אוטומטית|באופן אוטומטי|מיד|מייד|ישר|יאללה|היי|הי|הלו|שלום|אוקיי?|או ?קיי?|טוב|בסדר|תודה|ת?שמעי?|ת?קשיבי?|תקשיב|הקשב|הקשיבי|אחי|אחותי|נשמה|מותק|מאמי|תעזרי? לי|תעזור לי|עכשיו|קודם(?: כל)?|ראשית|ו?בנוסף|ו?לבסוף|ו?בסוף(?! (?:ה?שבוע|(?:כל |ה)?(?:$MEET|$HELD))$R)|אבל|""" +
         """ב?כל פעם|(?:אני )?(?:רוצה|צריכה?) (?:ליצור |לעשות |להכין )?(?:קיצור|אוטומציה)|(?:תכיני?|תכין|הכן|הכיני|ליצור|להכין|צור|צרי|תיצור|תצרי|תבנה|תבני|בנה|תוסיפי?|הוסף|הוסיפי|תעשה|תעשי|עשה)(?: לי)? (?:קיצור(?: דרך)?|אוטומציה|שגרה|פקודה)(?: חדשה?)?(?: כזה)?|""" +
-        """(?:אתה |את )?(?:תוכלי?|יכול|יכולה)|ניתן|יש(?= $infinitive)|צריך(?= $infinitive)|אפשר(?=(?: בבקשה| אולי)? $infinitive)|(?:$run)(?= $infinitive)|(?:ו?ש-?)?ה$PHONE(?= (?!תצלצל|תרטיט)[\p{L}\p{N}])|הוא|היא|(?:ל?כש?|ש)?ככה|$WISH(?= $infinitive| ה$PHONE|$))(?:,|(?= |$)) ?)|$WISH ש-?|(?:תכווני?|תכוון|תגדירי?|תסדרי?) ש-?(?=ה)|ו?ש-?(?=(?:ה?$PHONE |הוא |היא |גם )?$order|ה(?:$SELF|$WIFI|$BLUE|נתונים|$VOLUME) $WILL|(?:$SAVER|$DND|$PLANE) $WILL)|ו(?=$order|$infinitive|(?:כעבור|בעוד|תוך|אחרי|לאחר) ))"""
-    override val before: Pattern = compile("""[\s,;.:?!]*(?:$FILL[\s,]*)*""")
+        """(?:אתה |את )?(?:תוכלי?|יכול|יכולה)|ניתן|יש(?= $infinitive)|צריך(?= $infinitive)|אפשר(?=(?: בבקשה| אולי)? (?:$infinitive|ש))|(?:$run)(?= $infinitive)|(?:ו?ש-?)?ה$PHONE(?= (?!תצלצל|תרטיט)[\p{L}\p{N}])|הוא|היא|(?:ל?כש?|ש)?ככה|$WISH(?= $infinitive| (?:את )?ה$PHONE|$))(?:,|(?= |$)) ?)|$WISH ש-?|(?:תכווני?|תכוון|תגדירי?|תסדרי?) ש-?(?=ה)|ו?ש-?(?=(?:ה?$PHONE |הוא |היא |גם )?$order|ה(?:$SELF|$WIFI|$BLUE|נתונים|$VOLUME) $WILL|(?:$SAVER|$DND|$PLANE) $WILL)|ו(?=$order|$infinitive|(?:כעבור|בעוד|תוך|אחרי|לאחר) ))"""
+    override val before: Pattern = compile("""[\s,;.:?!-]*(?:$FILL[\s,]*)*""")
     private const val POLITE = """בבקשה|תודה(?: רבה)?|אם אפשר|אם (?:אתה יכול|את יכולה)|מיד|מייד|אוטומטית|באופן אוטומטי|גם כן|או משהו(?: כזה)?|בשבילי|עבורי|ישר|למשל|לדוגמה|לדוגמא"""
     override val after: Pattern = Pattern.compile("""[\s,;.!?:]*(?:$L(?:$POLITE)[\s,;.!?]*)*$""")
     override val ending: Pattern = Pattern.compile("""[\s,;.!?:]*(?:$L(?:$POLITE|לי|אז|ואז|גם|שוב|עכשיו|חזרה|בחזרה|יאללה|אוקיי?|קודם|כבר|ו)[\s,;.!?]*)*$""")
@@ -336,9 +388,9 @@ internal object Hebrew : Tongue() {
     override val commands: Pattern get() = verb
     override val reason: Pattern = Pattern.compile("""[\s,]+(?:כי |בגלל |מפני ש|מכיוון ש|כדי (?:ש|ל)|על מנת |בשביל ש|ש(?=נוכל|אוכל|נצליח|אצליח|לא נ|לא א))""")
     override val instead: Pattern = Pattern.compile("""סליחה|בעצם|התכוונתי|רגע|טעות""")
-    override val more: Pattern = Pattern.compile("""(?:עם (?:ה?מילה|ה?מילים|ה?טקסט|ה?נושא|ה?מטען|ה?טלפון|גוגל|ה?ארנק|ה?אשראי|ה?כרטיס)|ש(?:כתוב|נכתב|רשום|מכיל|אומר|יש ב|לא (?:נענ|עני|ענו)|פי?ספסתי|פוספס|הוחמצ|החמצתי)|(?:בנושא|מאת|של|(?:ל-?ה?(?:רשת|נתונים) )?ה?סלולרי(?:ת|ים))$R|את ה?(?:מיל|(?:מטען|כבל)$R)|(?<=(?:שולחת|שולח|שלחה|שלח)(?: לי)? )(?:התראות|התראה|נוטיפיקציה|נוטיפיקציות|תזכורת)$R)""")
+    override val more: Pattern = Pattern.compile("""(?:(?<=$L(?:מפסיק|הפסיק|מתחיל|התחיל) )לצלצל$R|(?<=$L(?:ה|ל|ב)?(?:$MEET|$HELD) )(?:ב?עוד|תוך) (?:פחות מ-?)?$LONG|עם (?:ה?מילה|ה?מילים|ה?טקסט|ה?נושא|ה?מטען|ה?טלפון|גוגל|ה?ארנק|ה?אשראי|ה?כרטיס)|ש(?:כתוב|נכתב|רשום|מכיל|אומר|יש ב|לא (?:נענ|עני|ענו)|פי?ספסתי|פוספס|הוחמצ|החמצתי)|(?:בנושא|מאת|של|(?:ל-?ה?(?:רשת|נתונים) )?ה?סלולרי(?:ת|ים))$R|את ה?(?:מיל|(?:מטען|כבל)$R)|(?<=(?:שולחת|שולח|שלחה|שלח)(?: לי)? )(?:התראות|התראה|נוטיפיקציה|נוטיפיקציות|תזכורת)$R)""")
     override val dangling: Pattern = Pattern.compile("""$L(?:עם|של|את|אל|על|מאת|שכתוב|שכתוב בו|שכתוב בה|ה?מילה|ה?מילים|ש|ה|אני|הוא|היא|לא|יש|אין|כל|עד|בין|מתחת|מעל|דרך|בשם|בתוך|מישהו|נא|מצב)$""")
-    override val goesOn: Pattern = Pattern.compile("""\s*(?:ל-?(?=[\p{L}\p{N}])|ש(?=\p{L})|על |את )""")
+    override val goesOn: Pattern = Pattern.compile("""\s*(?:ל-?(?=[\p{L}\p{N}])|ש(?=[\p{L}${Reader.QUOTES}])|על |את )""")
 
     private val sounds = Regex("$L(?:א+ממ*|אה+|ממ+|כאילו|יעני)$R,? ?")
     /** “בלוטות וויי פיי ונתונים”: speech comes without commas. */
@@ -355,16 +407,88 @@ internal object Hebrew : Tongue() {
     /** “ביום א”, “בימים א, ג ו-ה”. “כל יום ב 7” is every day at seven. */
     private val single = Regex("(?:(?<=ימים |ימי )[א-ו]|(?<=ביום )(?:[אג-ו]|ב(?= ב)))'?(?:(?:, ?| ו-?)[א-ו]'?)*(?![\\p{L}'\"])")
     private val each = Regex("(^|, ?| ו-?)([א-ו])'?")
-    override fun clean(said: String): String =
-        said.replace(alone, "$1-").replace(letters, "$1'-$2'").replace(single) { it.value.replace(each, "$1$2'") }.replace(rather, "").replace(sounds, "").replace(please, "$1").replace(rows, "$1, ").trim()
+    /** “הפגישה של מחר” is the meeting tomorrow, and “כשהפגישה מחר מתחילה” is tomorrow when it begins. */
+    private val whose = Regex("(?<=$L$NEAR(?:$MEET|$HELD)) של (?:(?=(?:מחר|מחרתיים|היום|הערב|הלילה)$R)|(?=(?:יום )?$DAY$R)())")
+    private val onDay = Regex("$L((?:כש-?|כאשר |ברגע ש-?)ה?(?:$MEET|$HELD)) (מחר|מחרתיים|היום|הערב|הלילה|ב(?:יום )?$DAY)(?= (?:$BEGUN|$ENDED))")
+    private val EARLY = """($LONG|יומיים|יום(?: אחד)?|שבוע|$NUM ימים) (?:לפני(?: כן| זה| ה?זמן)?|קודם(?: לכן)?|מראש)"""
+    /** “תזכיר לי שעה לפני אם יש לי פגישה” */
+    private val turned = Regex("^($order[^,;\n]*? $EARLY),? ((?:אם |כש-?|בימים ש-?|ב?כל פעם ש-?)$GOT [^,;\n]*$L$EVENT[^,;\n]*)$")
+    /** “יש לי תור לרופא ב-5, תזכיר לי שעה לפני”: that is an hour before the appointment. */
+    private val advance = Regex("^(?:(?:אם |כש-?|בימים ש-?|ב?כל פעם ש-?)(?=יש))?(?:($TODAY),? )?$GOT ([^,;\n]*?$L$EVENT[^,;\n]*?),? (?:ו?אז )?($order[^\n]*?) $EARLY( (?:ל|ש(?!(?:היא|הוא|זה|הן|הם)$R))[^\n]+|,? ו-?(?=$order)[^\n]+)?[\\s.!]*$")
+    /** “תעיר אותי בשמונה, או בשש אם יש לי מבחן”, “… ואם יש לי מבחן אז בשש”: first the question, and then both times. */
+    private val either = Regex(
+        """(?<!$L(?:אם|אחרת) [^\n]{0,80})$L$WAKE((?: (?!(?:ו?אם|או|ו?אבל)$R)\p{L}+)*) $HOURS($TIME)((?: (?!(?:ו?אם|או|ו?אבל|ו?אחרת|עם)$R|ו?כש)\p{L}+)*),? """ +
+            """(?:(?:או|ו?אבל)(?: רק)? $HOURS($TIME) (?:אם |כש-?|בימים ש-?)([^,;\n]+?)|(?:ו|ו?אבל )(?:אם |כש-?|בימים ש-?)(?!לא$R)((?:(?!$L(?:$order|$infinitive))[^,;\n])+?),?(?: ו?אז)?(?: $WAKE)? $HOURS($TIME))[\s.!]*$""",
+    )
+    /** “כשיש לי טיסה תעיר אותי בארבע”: it has to ask that at four, and not when the flight begins. */
+    private val WHEN = "$L(?:כש-?|ב?(?:יום|ימים) ש-?|ב?כל (?:פעם|יום) ש-?)(?=$GOT [^,;\n]*?$L$EVENT"
+    private val dayFirst = Regex("((?:^|[,;\n]|$L(?:ו?אבל)$R)(?:(?!$L(?:$order|$infinitive))[^,;\n]){0,40}?)$WHEN(?:(?!$L(?:$order|$infinitive))[^\n])*?$L$WAKE)")
+    private val dayLast = Regex("($L$WAKE(?: (?![בלו])\\p{L}+){0,3} $HOURS$TIME(?: (?!(?:[וכ]|אם|או|אבל|ב?ימים|ביום))[\\p{L}'\"]+){0,3},? )$WHEN)")
+
+    // ---- A second time for some days ----
+
+    /** “… ובשבת אל תעיר אותי”, “… אבל אל תעיר אותי בשבת”: as “חוץ מ” */
+    private val SPARED = "(?:אל|לא) (?:$wake(?: אותי| אותנו)?|$remind(?: לי| לנו)?|$ring|(?:$set|$run)(?: את זה| אותו)?)"
+    private val spared = Regex("(?:,? ו?אבל |, ?|,? ו)$SPARED(?: בכלל)? (?=ב-?$LIST$R)")
+    private val sparing = Regex("(?:,? ו?אבל |, ?|,? ו)(?:ב-?|ב?כל )($LIST),? (?:$SPARED|(?:אל|לא)(?: צריכה?| צריך)?)(?: בכלל)?(?=[\\s.!]*$)")
+    /** “… ובסופי שבוע רק בחצות”, “… חוץ מיום שני שאז בתשע”, “… ורק בשלישי בחמש וחצי כי יש לי אימון” */
+    private val moved = Regex("(?:,? (?:(?:ו?אבל|או|ו?רק) )+|, ?(?:ו-?)?|,? ו-?|,? (?:(?:ו?אבל )?חוץ מ-?|למעט |מלבד |פרט ל-?))(ב-?|ב?כל )?($LIST),?((?: (?:רק|כבר|אז|שאז|ואז|שבו|שבה|שבהם|זה|יהיה|דווקא|$set(?: את זה| אותו)?))*) $HOURS($TIME)(,? (?:כי|בגלל|מפני|כיוון|מכיוון)$R[^\n]*)?[\\s.!]*$")
+    private val OTHERS = """(?:ב-?|ב?כל )?(?:שאר|יתר) (?:ה?ימים|ימי ה?שבוע|ימות ה?שבוע|ה?שבוע|הזמן)"""
+    override val remaining: Pattern = Pattern.compile("""(?:\s*[,\n]\s*|\s+)(?:(?:ו?אבל|או|ו?רק) )*(?:ו-?)?(?<said>$OTHERS,?(?: רק| כבר| אז)? $HOURS$TIME|$HOURS$TIME $OTHERS)[\s.!]*$""")
+    override val often: Pattern = Pattern.compile("""$L(?:ב?כל|ב?ימי|ב-?$WEEKEND)$R""")
+    override val always: Pattern = Pattern.compile("""$L(?:ב?כל (?:פעם|אימת)$R|תמיד$R|$answer|$say(?! (?:לי|לנו)$R)|$send (?:לו|לה|להם|להן)$R)""")
+
+    // ---- Other words for the same ----
+
+    /** “אני צריך לקום בשש ביום שישי”, if that is all */
+    private val rise = Regex("^(?=[^\n]* $HOURS$TIME)(?:אני|אנחנו) (?:צריך|צריכה|צריכים|רוצה|רוצים|חייבת?|חייבים|אמורה?|אמורים) (?:לקום|להתעורר)$R(?=(?:(?!$L(?:$order|$infinitive))[^\n])*$)")
+    /** “יום הולדת של מישהו” is any. */
+    private val whoever = Regex("(?<=(?:יום|ימי) ה?הולדת) של (?:מישהו|מישהי|חבר|חברה)(?: אחר| אחרת)?$R")
+    private fun reworded(said: String): String = said.replace(rise, "תעיר אותי").replace(whoever, "").replace(spared, " חוץ מ").replace(sparing, " חוץ מ$1")
+    private val asksFirst = Regex("$L(?:אם|כאשר) (?:$TODAY )?(?:יש|אין|ה?$DIARY)")
+    private val anAlarm = Regex("(?:$set|$on)(?: לי| לנו)? (?:את )?$ALARM$R(?: ל?מחר)? ?$HOURS(?=$TIME)")
+    /** “… ובשבת בתשע”, “תכוון שעון לשבע, אבל לתשע בסוף שבוע”: another time for some days. */
+    private const val ALSO = "(?:,? (?:ו?אבל|או) |, ?|,? ו)"
+    private val first = Regex(",? (?:(?:ו?אבל|או) |ו)((?:ב-?|ב?כל )$LIST) $HOURS($TIME)(?=[\\s.!]*$)")
+    private val second = Regex("$ALSO$HOURS($TIME) ((?:ב-?|ב?כל )$LIST)(?=[\\s.!]*$)")
+    private val again = Regex("$ALARM [^\n]*(?:$first|$second)")
+    private fun at(time: String) = (if (time[0].isDigit()) "ב-" else "ב") + time
+    /** “תזכיר לי בשמונה: להתקשר לאמא”, “תזכורת לשמונה לקנות חלב” */
+    private val UNTOLD = """(?:(?!$L(?:$infinitive|ש-?(?:אני$R|אנחנו$R|יש$R|לא$R|ה)))[^:\n]|:(?=\d))"""
+    private val noted = Regex("($L(?:$remind$R(?: לי| לנו)?$UNTOLD{0,50}?|(?:$send|$say|תזכורת|התראה|הודעה)$R$UNTOLD{0,60}? (?:$HOURS$TIME|(?:ב-?(?:יום )?)?$DAY|מחר|היום|הערב|הלילה|בוקר|ערב|לילה|צהריים))) ?: +")
+    private val reminder = Regex("(${L}תזכורת )ל-?(?:(?=(?:$TIME|(?:יום )?$DAY$R)(?:[\\s.!]*(?:$|[,;:\n])| (?:ל|על |כל |את |מחר$R|היום$R|ש(?:אני|יש|אין|צריך|צריכה|ה)|ב-?(?:$TIME|(?:יום )?$DAY$R|ה?שעה|ה?בוקר|ה?ערב|ה?לילה|$NOON))))|(?=(מחר|היום|הערב|הלילה)$R))")
+    /** “תזכיר לי בשמונה שהמסיבה | ביום שישי בעשר” */
+    private val SOON = """(?:$HOURS$TIME|(?:מחר|היום|הערב|הלילה)$R|כש-?|כאשר |ב?כל |ב-?(?:יום )?$DAY$R)"""
+    private val TELLS = """(?:$remind|$say|$send|$notify)$R"""
+    private val statement = Regex("$L(?:$SOON[^,;\n]{0,40}? $TELLS[^,;\n]{0,30}?|$TELLS[^,;\n]{0,40}? $SOON[^,;\n]{0,40}?) ש(?=ה|יש )[^,;\n]{2,50}? (?<day>(?:$HOURS$TIME )?(?:ב-?(?:יום )?$DAY|מחר|מחרתיים|היום|הערב|הלילה)$R(?: $HOURS$TIME)?)(?=[\\s.!]*(?:$|[,;\n]))")
+    /** “תזכיר לי בשמונה בערב ש|ביום שישי יש חופש” */
+    private val ahead = Regex("$L(?:$SOON[^,;\n]{0,40}? $TELLS[^,;\n]{0,30}?|$TELLS[^,;\n]{0,40}? $SOON[^,;\n]{0,40}?) ש(?<day>(?:(?:מחר|מחרתיים|היום|הערב|הלילה)$R|ב-?(?:יום |ימי )?$DAY$R)(?: $HOURS$TIME)?)(?= )")
+    /** “כל יום בארבע תזכיר לי ש|הבנק נסגר בחמש, ובשישי באחת” */
+    private val toldHours = Regex("$L(?:$SOON[^\n]{0,60}? $TELLS|$TELLS[^\n]{0,40}? $SOON)[^\n]*? ש(?!עון|ישי|לישי|שי$R|בת$R)$NOHOUR(?<day>\\p{L}{2,}[^\n]*? (?:ב|ל|עד |מ|על )-?(?:ה?שעה )?-?$TIME(?: [\\p{L}']+){0,3}?(?:,? (?:ו?אבל|או) |, ?|,? ו)(?:ו-?)?(?:(?:ב-?|ב?כל )$LIST $HOURS$TIME|$HOURS$TIME (?:ב-?|ב?כל )$LIST))[\\s.!]*$")
+    override fun theirs(said: String): IntRange? = (toldHours.find(said) ?: statement.find(said) ?: ahead.find(said))?.groups?.get("day")?.range
+    private fun ordered(said: String): String = said.replace(turned) { it.groupValues.run { "${get(3)}, ${get(1)}" } }
+        .replace(advance) { it.groupValues.run { "${get(4)} לפני ${get(2)} ${get(1)}".trim() + ", ${get(3)}${get(5)}" } }
+        .replace(either) { it.groupValues.run { "${get(1)}${get(3)} אם ${get(5)}${get(6)} תעיר אותי ב-${get(4)}${get(7)}, אחרת ב-${get(2)}" }.trim() }
+        .let { if (wakes.containsMatchIn(it)) it.replace(dayFirst, "$1אם ").replace(dayLast, "$1אם ") else it }.let { if (asksFirst.containsMatchIn(it)) it.replace(anAlarm, "תעיר אותי ב-") else it }
+        .let { if (again.containsMatchIn(it)) it.replace(anAlarm, "תעיר אותי ב-").replace(second) { hit -> ", " + hit.groupValues.run { at(get(1)) + " " + get(2) } } else it }
+        .let { said ->
+            if (toldHours.containsMatchIn(said)) said
+            else said.replace(moved) { hit -> hit.groupValues.run { if (get(3).isBlank() && get(5).isEmpty()) hit.value else " ו-${get(1).ifEmpty { "ב" }}${get(2)} ${at(get(4))}" } }.replace(first) { hit -> " ו-" + hit.groupValues.run { get(1) + " " + at(get(2)) } }
+        }
+
+    /** “תגיד לי כמה פגישות יש לי” */
+    private val question = Regex("^(?:$say|$notify|$read) (?:לי|לנו) (?:מה|מי|מתי|איפה|היכן|כמה|איזה|איזו|אילו|ב-?איזו|האם|אם|למה|לאן|עם מי|איך)$R")
+
+    override fun clean(said: String): String = ordered(
+        reworded(said).replace(noted, "$1 ").replace(reminder) { it.groupValues[1] + if (it.groupValues[2].isEmpty()) "ב" else "" }.replace(whose) { if (it.groups[1] != null) " ב" else " " }.replace(onDay, "$2 $1").replace(alone, "$1-").replace(letters, "$1'-$2'").replace(single) { it.value.replace(each, "$1$2'") }.replace(rather, "").replace(sounds, "").replace(please, "$1").replace(rows, "$1, ").trim())
 
     /** After “אחרי ש” these are the numbers “שש”, “שבע”, “שתי”, “שלושים” … and no “after”. */
     private const val NOHOUR = """(?!ש$R|בע(?:ים)?$R|מונ(?:ה|ים)$R|לוש(?:ים)?$R|ישים$R|תי$R|תיי?ם|קיעה|בת$R|עה$R|עתיים$R|ני(?:יה|ה|ות)$R|יח(?:ה|ת|ות)$R)"""
     override val whenever: Pattern = Pattern.compile(
-        """(?<!רק )$L(?:ו?(?:ב?כל (?:פעם|אימת)|ברגע|מהרגע|מתי|(?:מיי?ד |ישר )?(?:אחרי|לאחר)|איך)(?: ש-?$NOHOUR| כש-?)|ש?ל?כש-?(?!ר(?:ות|ה|ים)?$R)|ש?כאשר |עם ה?(?=חיבור|ניתוק|הגעה|הגעתי|יציאה|כניסה|סיום|תחילת|פתיחת|סגירת|הפעלת|כיבוי)|""" +
-            """ב-?(?=סיום|(?:סוף|תחילת) (?:כל )?ה?(?:אימון|ריצה|הליכה|רכיבה|שחייה|יוגה)|הגעה|הגיעי|יציאה|חיבור|ניתוק|כניסה|פתיחת|סגירת|תחילת|התחלת|קבלת|הפעלת|כיבוי))|$L(?:רק )?ב?פעם ה(?:באה|קרובה)(?: ש-?$NOHOUR| כש-?)""",
+        """(?<![^\n])ש(?=(?:אני|אנחנו) )|(?<!רק )$L(?:ו?(?:ב?כל (?:פעם|אימת)|ברגע|מהרגע|מתי|(?:מיי?ד |ישר )?(?:אחרי|לאחר)|איך)(?: ש-?$NOHOUR| כש-?)|ש?ל?כש-?(?!ר(?:ות|ה|ים)?$R)|ש?כאשר |(?:אחרי|לאחר) (?=(?:כל )?ה?(?:$MEET|$HELD)$R)|עם ה?(?=חיבור|ניתוק|הגעה|הגעתי|יציאה|כניסה|סיום|תחילת|פתיחת|סגירת|הפעלת|כיבוי)|""" +
+            """ב-?(?=סיום|(?:סוף|תחילת) (?:כל )?ה?(?:אימון|ריצה|הליכה|רכיבה|שחייה|יוגה|$MEET|$HELD|(?:פגישת|ישיבת|אסיפת) )|הגעה|הגיעי|יציאה|חיבור|ניתוק|כניסה|פתיחת|סגירת|תחילת|התחלת|קבלת|הפעלת|כיבוי))|$L(?:רק )?ב?פעם ה(?:באה|קרובה)(?: ש-?$NOHOUR| כש-?)""",
     )
-    override val andWhen: Pattern = Pattern.compile("""$whenever|${L}וכש-?""")
+    override val andWhen: Pattern = Pattern.compile("""$whenever|${L}ו(?:כש-?|ב-?(?=(?:סוף|סיום) ה?(?:$MEET|$HELD)$R|(?:סופ|סיומ)[הו]$R)|(?:אחרי|לאחר) (?=ה?(?:$MEET|$HELD)$R))""")
     override val next: Pattern = Pattern.compile("""פעם ה(?:באה|קרובה)""")
     /** Not in “תרטיט פעם אחת”, nor in “פעם אחת ביום”. */
     override val once: Pattern = Pattern.compile(
@@ -372,7 +496,8 @@ internal object Hebrew : Tongue() {
     )
     override val whether: Pattern = Pattern.compile("""(?<!רק )(?<!אלא )(?<!חוץ מ)$L(?:אם |במידה ו-?|במקרה ש-?|היה ו)""")
     override val waking: Pattern = Pattern.compile("$L$wake (?:אותי|אותנו)$R")
-    override val given: Pattern = Pattern.compile("""\n *(?:אבל |וגם )?(?:ו-?(?=\p{L})|כש-?)|(?<!$L(?:גם|אפילו) )$L(?:ו?אבל |ו)?(?:ו?רק (?:אם |כש-?|כאשר |במידה ו-?|בתנאי ש-?|בזמן ש-?)|אם |במידה ו-?|בתנאי ש-?|כל עוד |בזמן ש-?|(?:בזמן|תוך כדי|בעת) (?=ה?(?:נהיגה|נסיעה))|אלא אם(?: כן)? |חוץ מ(?:אם |כש-?)|לא (?:אם |כש-?)|כשאני לא(?= ))""")
+    override val besides: Pattern = Pattern.compile("""(?:\s*[,\n]\s*|\s+(?=ו|אבל |או |רק ))(?:(?:ו?אבל|או|ו?רק|ו?גם)\s+)*(?:ו-?)?""")
+    override val given: Pattern = Pattern.compile("""\n *(?:אבל |וגם )?(?:ו-?(?=\p{L})|כש-?)|(?<!$L(?:גם|אפילו) )$L(?<joined>ו?אבל |ו)?(?:ו?רק (?:אם |כש-?|כאשר |במידה ו-?|בתנאי ש-?|בזמן ש-?)|אם |במידה ו-?|בתנאי ש-?|כל עוד |בזמן ש-?|(?:בזמן|תוך כדי|בעת) (?=ה?(?:נהיגה|נסיעה))|אלא אם(?: כן)? |חוץ מ(?:אם |כש-?)|לא (?:אם |כש-?)|כש-?(?=יש (?:לי|לנו) [^,;\n]*$L(?:מחר)$R)|כשאני לא(?= ))""")
     override val unless: Pattern = Pattern.compile("""אלא|חוץ|לא""")
     override val back: Pattern = Pattern.compile("""רק|אלא|חוץ|לא (?:אם|כש)|בתנאי|כל עוד""")
 
@@ -386,7 +511,7 @@ internal object Hebrew : Tongue() {
     private const val AGAIN = """(?: (?:שוב|חזרה|בחזרה))?(?: (?:אחר כך|אחרי זה|אחרי כן|לאחר מכן|אחרי(?=[\s,.]*$)|בסוף|בסיום|כשמסיימים|כשנגמר))?$R"""
     override val undo: Pattern by lazy {
         compile(
-            """$L(?:ו?ש?(?:$bring|$set|$free)(?: (?:לי|בחזרה|חזרה))?(?: $WHAT)?(?: (?:בחזרה|חזרה))? (?:$WAS|$NORMAL)(?: $IT_ALL)?|ו?ש?$bring(?: (?:בחזרה|חזרה))?(?: $IT_ALL|(?=$AGAIN(?:[\s,.]*$| $L(?:כש|ב)))(?=[\s,.]|$))(?: (?:בחזרה|חזרה))?(?! ?(?:ל|על )-?[\p{L}\d])|""" +
+            """$L(?:ו?(?:אחריה|אחריו|אחריהן|אחריהם) )?(?:ו?ש?(?:$bring|$set|$free)(?: (?:לי|בחזרה|חזרה))?(?: $WHAT)?(?: (?:בחזרה|חזרה))? (?:$WAS|$NORMAL)(?: $IT_ALL)?|ו?ש?$bring(?: (?:בחזרה|חזרה))?(?: $IT_ALL|(?=$AGAIN(?:[\s,.]*$| $L(?:כש|ב)))(?=[\s,.]|$))(?: (?:בחזרה|חזרה))?(?! ?(?:ל|על )-?[\p{L}\d])|""" +
                 """ו?ש?(?:$set|$off) $IT_ALL (?:חזרה|בחזרה)|(?:$off|לבטל) (?:את )?(?:ה?שינויים|ה?שינוי|הכו?ל)|(?:ו?ש?(?:הכו?ל|זה|הוא|היא|הטלפון|המסך) )?ו?ש?(?:יחזור|תחזור|יחזרו|חוזר|לחזור|חזרה|בחזרה)(?: (?:הכו?ל|זה|הטלפון))? (?:$WAS|$NORMAL)|באופן זמני|זמנית)$AGAIN""",
         )
     }
@@ -406,7 +531,7 @@ internal object Hebrew : Tongue() {
     )
     override val over: Pattern = compile(
         """(?:(?:אני |אנחנו )?(?:(?:כבר )?לא (?:שם|בו|בה)|יוצאת?|יוצאים|עוזבת?|עוזבים|הולכת?|מסיימת?|מסיימים|גומרת?|סיימתי|גמרתי|אצא|אעזוב|אסיים|אלך|אגמור|יצאתי|עזבתי|סוגרת?|סגרתי|אסגור|מנתקת?|ניתקתי|אנתק|מתנתקת?|אתנתק|מפסיקה?|הפסקתי|אפסיק|מורידה?|הורדתי|מסירה?|מוציאה?|הוצאתי)""" +
-            """(?: (?:משם|אותו|אותה|אותם|אותן|את זה|מזה|ממנה|ממנו|(?:את|מ)-?ה?(?:אפליקציה|מקום|שיחה|מטען|אימון|סרט)))?|(?:(?:זה|הוא|היא|הם|הן|הכו?ל|ה?(?:שיחה|אימון|פגישה|סרט|משחק|שיעור|נסיעה|ריצה|הליכה|נהיגה|שינה)) )?(?:נגמרת?|נגמרה|מסתיימת?|נסגרת?|הסתיימה?|י?יגמר|תיגמר|יסתיים|תסתיים|מתנתק(?:ת|ות|ים)?|התנתק(?:ה|ו)?|נפסקת?|נכבית|נכבה)|ה?(?:יציאה|סוף|סיום))""",
+            """(?: (?:משם|אותו|אותה|אותם|אותן|את זה|מזה|ממנה|ממנו|(?:את|מ)-?ה?(?:אפליקציה|מקום|שיחה|מטען|אימון|סרט)))?|(?:(?:זה|הוא|היא|הם|הן|הכו?ל|ה?(?:שיחה|אימון|סרט|משחק|נסיעה|ריצה|הליכה|נהיגה|שינה|$MEET|$HELD)) )?(?:נגמרת?|נגמרה|מסתיימת?|נסגרת?|הסתיימה?|י?יגמר|תיגמר|יסתיים|תסתיים|מתנתק(?:ת|ות|ים)?|התנתק(?:ה|ו)?|נפסקת?|נכבית|נכבה)|ה?(?:יציאה|סוף|סיום)|(?:(?:סוף|סיום) )?ה?(?:$MEET|$HELD)|סופה|סופו|סיומה|סיומו)""",
     )
     /** “כשאני מתנתק” is no end of an app, nor “כשהשיחה נגמרת” one of a workout. */
     override fun isOver(said: String, end: Trigger): Boolean {
@@ -414,6 +539,7 @@ internal object Hebrew : Tongue() {
         val car = end is Trigger.AndroidAuto || end is Trigger.Bluetooth && end.devices.isNotEmpty()
         val gear = car || end is Trigger.Bluetooth || end is Trigger.Headphones
         return super.isOver(said, end) && when {
+            has("$L ?ה?(?:$MEET|$HELD)$R") -> end is Trigger.Calendar
             has("שיחה") -> end is Trigger.Call
             has("מטען") -> end is Trigger.Charger
             has("אימון|ריצה|הליכה") -> end is Trigger.Workout
@@ -430,8 +556,9 @@ internal object Hebrew : Tongue() {
         }
     }
     override val reminding: Pattern = Pattern.compile("$L(?:$remind|תזכורת$R|שלא אשכח)")
-    override val during: Pattern = Pattern.compile("""(?<!$L(?:גם|אפילו) )$L(?:ו?אבל |ו)?(?:ו?רק )?(?:(?:בזמן|(?:ב|לאורך |במשך )?כל הזמן|ב?כל זמן|כל עוד|תוך כדי|בעוד)(?: ש-?(?!יח(?:ה|ות|ת)$R|ינה$R|יעור)| כש-?)|כל עוד |(?:בזמן|בשעת|במהלך|במשך|באמצע|תוך כדי) (?:כל )?)""")
+    override val during: Pattern = Pattern.compile("""(?<!$L(?:גם|אפילו) )$L(?:ו?אבל |ו)?(?:ו?רק )?ש?(?:ב-?(?=(?:כל ה?)?(?:פגישות|ישיבות|אירועים|הרצאות|שיעורים|תורים|מבחנים)$R)|(?:בזמן|(?:ב|לאורך |במשך )?כל הזמן|ב?כל זמן|כל עוד|תוך כדי|בעוד)(?: ש-?(?!יח(?:ה|ות|ת)$R|ינה$R|יעור)| כש-?)|כל עוד |(?:בזמן|בשעת|במהלך|במשך|באמצע|תוך כדי) (?:כל )?)""")
     override val meanwhile: List<Rule<Trigger>> = listOf(
+        rule("""(?:(?:(?:אני|אנחנו) )?(?:נמצאת? |נמצאים )?(?:ב|באמצע |בתוך )-?|(?:יש|מתקיימת?)(?: לי| לנו)? )?${occasion()}(?: (?:מתקיימת?|נמשכת?))?""") { calendar(CalendarEvent.BEGINS) },
         rule("""(?:ה|איזו )?$CALL(?: שלי)?|אני מדברת?(?: ב(?:טלפון|שיחה))?""") { called(CallEvent.BEGINS) },
         rule("""(?:אני )?(?:ישנה?|במיטה)|ה?שינה(?: שלי)?|(?:שעות )?ה?שינה""") { Trigger.Sleep(SleepPhase.BEDTIME) },
         rule("""(?:אני )?(?:נוהגת?|בנהיגה|נוסעת?|בנסיעה|ב$CAR)|ה?(?:נהיגה|נסיעה)(?: שלי| באוטו| ברכב)?""") { car(true) },
@@ -440,8 +567,8 @@ internal object Hebrew : Tongue() {
         rule("""(?:אני )?(?:צופה|רואה|משחקת?|קוראת?|גולשת?|מקשיבה?|מאזינה?|מנווטת?) (?:ב|ל|עם )?-?(?<app>.+?)""") { app(this["app"]!!)?.let { Trigger.App(listOf(it)) } },
     )
 
-    override val then: Pattern = Pattern.compile("""[\s,.;]+ו?(?:אז|אחר כך|אחרי זה|אחרי כן|לאחר מכן|בסוף|לבסוף)\s+|[.;](?=\s)|\n""")
-    override val otherwise: Pattern = Pattern.compile("""[\s,;.]*$L(?:ו?אחרת|ו?אם לא(?=[\s,]+(?:אז$R|$order)|,)(?:,? אז)?|ו?אם זה לא,|בכל מקרה אחר)$R[\s,:]*""")
+    override val then: Pattern = Pattern.compile("""[\s,.;]+ו?(?:אז|אחר כך|אחרי זה|אחרי כן|אחריה|אחריו|לאחר מכן|בסוף|לבסוף)\s+|[.;](?=\s)|\n""")
+    override val otherwise: Pattern = Pattern.compile("""[\s,;.]*$L(?:ו?אחרת|ו?אם לא(?=[\s,]+(?:אז$R|$order|[בל]-? ?(?:ה?שעה )?$HOUR$R)|,)(?:,? אז)?|ו?אם זה לא,|בכל מקרה אחר)$R[\s,:]*""")
 
     // ---- What starts it ----
 
@@ -537,6 +664,48 @@ internal object Hebrew : Tongue() {
         "שחייה", "שחיה", "לשחות" -> listOf("SWIMMING_POOL", "SWIMMING_OPEN_WATER"); "יוגה" -> listOf("YOGA"); "חתירה" -> listOf("ROWING_MACHINE"); else -> emptyList()
     }, starts)
 
+    // ---- The calendar ----
+
+    private const val ANY = """(?:(?:כל|איזו|איזה|איזשהו|איזושהי|שום|אף|עוד) |ה)*"""
+    private const val MINE = """(?: (?:שלי|שלנו|לי|לנו|אחת|אחד|חדשה?|ה?(?:באה|בא|באות|באים|קרובה|קרוב)))*"""
+    private const val BEGUN = """(?:מתחילות|מתחילים|מתחילה|מתחיל|התחילה|התחיל|תתחיל|יתחיל|נפתחת|נפתח)"""
+    private const val ENDED = """(?:נגמרות|נגמרים|נגמרת|נגמרה|נגמר|מסתיימות|מסתיימים|מסתיימת|מסתיים|הסתיימה|הסתיים|תיגמר|ייגמר|תסתיים|יסתיים)"""
+    /** What one does before a flight. “הטיסה לאילת” goes there. */
+    private const val CHORE = """ל(?:ארוז|צאת|קחת|בדוק|נסוע|קנות|הדפיס|הביא|הכין|התכונן|התארגן|הגיע|שלם|אכול|ישון|קום|אסוף|החליף|טעון|נעול|עשות)$R"""
+    /** Where a name can't begin, and has ended. */
+    private val NONAME = """(?:$AT|(?:ו|ש|ל?כש)?-?(?:$order|$infinitive)|$NUM|(?:$UNIT|רבע|חצי|שעתיים|דקותיים|שלושת|יום|יומיים|שבוע|אני|אתה|את|הוא|היא|אנחנו|לי|לנו|אם|אז|ואז|רק|גם|לא|על|עם|של|עד|כל|מחר|היום|עכשיו|הערב|שלי|נא|תמיד|יש|אין|להיות|ה?רטט|ה?שקט|סיילנט|ויברציה|תזכורת|התראה|הודעה|ה$PHONE|$BEGUN|$ENDED|ו?(?:לפני|אחרי|לאחר|בסוף)|ב?-?(?:יומן|לוח|מצב))$R|כש|ש-?(?:ה|אני|לי|יש|$BEGUN|$ENDED))"""
+    private const val TERM = """[\p{L}\d][\p{L}\d'"-]*"""
+    /** A name where nothing says where it ends: a second word only if a step or nothing comes after it, or if it belongs to the first, as in “קופת חולים”. */
+    private val SHORT = """(?:[${Reader.QUOTES}]|(?!$NONAME)$TERM(?: (?:(?<=(?:בית|גן|ועד|ועדת|קופת|רופא|רופאת) )|(?=$TERM(?: ?(?:$|[,.;:\n-])| (?:$order|$infinitive|ה$PHONE))))(?!$NONAME)$TERM)?)"""
+    /** “כל פגישה”, “ישיבת צוות”, “תור לרופא”, “הפגישה עם דנה”, “אירוע עם המילה יוגה”, “משהו ביומן”. */
+    private fun occasion(name: String = ".+?", own: String = "$HELD|$LASTING") =
+        """$ANY(?:(?<whole>(?:אסיפת|מסיבת|סדנת|הרצאת|חתונת|טקס) $TERM|משמרת (?:בוקר|צהריים|ערב|לילה))|(?:פגישת|ישיבת|פגישות|ישיבות|שיעור|שיעורי|חוג|קורס) (?!$NONAME|ה(?:ראשונה?|שנייה?|אחרונה?|באה?|קרובה?|זה|זאת|זו)$R|(?<=ה(?:שיעור|חוג|קורס) )ל\p{L}{3})(?<kind>$name)(?<hour> $AT)?|(?:$MEET|(?:משהו|דבר)(?= ב-?ה?$DIARY)|(?<own>$own))$R$MINE(?:(?: ש-?(?:יש|רשומה?|כתובה?|קבועה?|מופיעה?|נמצאת?|מתוכננת?)(?: לי| לנו)?)? ב-?ה?$DIARY(?: שלי| שלנו| (?!$order)(?<side>(?:של )?ה\p{L}+))?)?(?<clock> (?:$AT|של (?:ה?שעה )?$TIME))?""" +
+            """(?: (?:(?:עם ה?(?:מילה|מילים|כותרת|שם|טקסט)|בשם|ש-?(?:נקראת?|שמה|שמו|כתוב (?:בו|בה)|רשום (?:בו|בה)|יש (?:בו|בה)|מכילה?|כוללת?)(?: את)?(?: ה?(?:מילה|מילים))?|עם|בנושא|לגבי|אצל|של) |ב-?(?!בקשה|בוקר|ערב|לילה|צהרי|עוד |שעה|ימי |יום |כל |זמן|מהלך|מקרה|-?\d)|(?<=(?:תור|תורים|טיסה|טיסות)(?: שלי)? )(?!$infinitive|$CHORE)ל-?)(?<name>$name)(?<moment> $AT)?)?)"""
+    /** Which of two meetings begins at 8, a shortcut can't tell, so the time counts for nothing. */
+    private fun Found.clocked() = has("clock") || has("moment") || has("then")
+    /** Not right behind a “תזכיר לי”: it may be what somebody wants to be reminded of. */
+    private fun Found.amid() = earlier.any(Char::isLetter) && !reminded.containsMatchIn(earlier)
+    private val reminded = Regex("$L(?:$remind|$notify|$say) ?(?:(?:לי|לנו|אותי) )?$")
+    /** “תפעיל טיימר ל | עשר דקות”: that long is what the step does. */
+    private val ofStep = Regex("(?:ל-?|$L(?:של|בעוד|עוד|כל|למשך|במשך|אחרי|טיימר|שעון עצר|תחכה|תמתין|חכה|המתן|תשהה) )$")
+    /** “בערך עשר דקות”, “כחצי שעה”. After a ל or ב that belongs to it (“טיימר לעשר | דקות”) it is another length. */
+    private const val ABOUT = """(?:(?:בערך|בדיוק|לפחות|בעוד|תוך|כעבור) )?(?:כ-?)?"""
+    private val halved = Regex("(?<!\\p{L})(?:ל|ב)-?(?:$NUM|חצי|רבע|כמה|שלושת רבעי) $")
+    private val several = mapOf("הרצאות" to "הרצאה", "שיעורים" to "שיעור", "חוגים" to "חוג", "קורסים" to "קורס", "משמרות" to "משמרת", "שמירות" to "שמירה", "מבחנים" to "מבחן", "בחינות" to "בחינה", "טיסות" to "טיסה", "ראיונות" to "ראיון",
+        "סדנאות" to "סדנה", "כנסים" to "כנס", "חתונות" to "חתונה", "מסיבות" to "מסיבה", "אסיפות" to "אסיפה", "הופעות" to "הופעה", "טיפולים" to "טיפול", "תורנויות" to "תורנות", "תפילות" to "תפילה", "ימי הולדת" to "יום הולדת", "ימי חופש" to "חופש")
+    private val vague = Regex("$L(?:ראשונה?|שנייה?|שלישית?|אחרונה?|חשובה?|ארוכה?|קצרה?|עבודה)$R")
+
+    /** The word that tells which events are meant: none if it is any of them, and null if a word can't tell. */
+    private fun Found.which(): String? {
+        val said = this["kind"] ?: this["name"]
+        if (said != null && (said.count { it == ' ' } > 2 || Regex("^(?:$NONAME)").containsMatchIn(said))) return null
+        once = Regex("$L ?ה(?:$MEET|$HELD|$LASTING) ה(?:באה?|קרובה?)$R").containsMatchIn(whole)
+        val word = if (said == null) this["whole"] ?: this["own"]?.let { several[it] ?: it } else said.takeUnless(vague::matches)?.replace(Regex("^ה(?=(?:$SPOT|בוס|בוסית|מנהלת?|צוות|מורה|גננת|לקוחה?|הנהלה|בוקר|ערב|צהריים)$R)"), "")
+        if (word != null && (clocked() || has("hour"))) note(t("Any event with “%s” counts, whatever its time.", word))
+        return word ?: if (said != null || has("side") || clocked()) anyCalendar() else ""
+    }
+    private fun Found.calendar(event: CalendarEvent, long: Int? = null): Trigger? = which()?.let { event(event, it, long, this["own"]?.let(Regex(LASTING)::matches) == true) }
+
     override val openings: List<Rule<Trigger>> = named { apps ->
         // “תסתיר התראות מאינסטגרם ומטיקטוק שכתוב בהן לייק”
         rule("""$L(?:את )?(?:כל )?מ?ה?(?:התראות|התראה|נוטיפיקציות|נוטיפיקציה)(?: ש$COMES)? (?:מ|של |ב)-?$apps(?: ש(?:כתוב|רשום|יש|מכילות|מכילה|אומרות|אומרת)(?: (?:בהן|בהם|בה|בו))?(?: (?:ה?מילה|ה?מילים|את))* (?<text>[^\n,.;]+))?$R""") {
@@ -559,6 +728,28 @@ internal object Hebrew : Tongue() {
             if (times < 1) null else every(60 / times, has("all"))
         },
         rule("""$L(?:(?<ends>(?:(?:מיד|מייד|ישר) )?(?:אחרי|לאחר)|בסוף|בסיום|בתום|עם סיום)) (?:כל |איזו |ה)?$CALL(?: שלי)?(?: ש?(?:נגמרת|מסתיימת|הסתיימה|נגמרה))?$R""") { called(CallEvent.ENDS) },
+        // “עשר דקות לפני כל פגישה”, “יום לפני מבחן”
+        rule("""$L(?:[שו]-?)?(?:$ABOUT(?:(?<off>$LONG)|(?<day>יום(?: אחד)?|יומיים|שבוע)|(?<days>$NUM) ימים) )?לפני (?:ש-?(?:$BEGUN|יש)(?: לי| לנו)? |(?:תחילת|התחלת) |ש(?=ה))?${occasion(SHORT, "$HELD|$SPOT|$LASTING")}(?: (?:$BEGUN))?$R(?! (?:$ENDED))""") {
+            val days = this["day"]?.let { if (it == "יומיים") 2 else if (it == "שבוע") 7 else 1 } ?: this["days"]?.let(::number)
+            weak = days == null && !has("off") && amid()
+            if (inWords.containsMatchIn(earlier) || has("off") && halved.containsMatchIn(earlier)) null else calendar(CalendarEvent.BEFORE, days?.times(24 * 3600) ?: this["off"]?.let { seconds(it) })
+        },
+        rule("""$L(?<off>$LONG) לפני ש(?:היא|הוא|זה|הן|הם) (?:$BEGUN)$R""") { if (Regex(MEET).containsMatchIn(earlier)) event(CalendarEvent.BEFORE, "", seconds(this["off"]!!)) else null },
+        // “תזכיר לי על פגישות רבע שעה לפני”
+        rule("""(?<=$L(?:$remind|$notify)(?: (?:לי|לנו|אותי))? )(?:על|לגבי|לפני) -?(?=(?<all>כל |(?:ה?(?:פגישות|ישיבות|אירועים|תורים|שיעורים|הרצאות)))?)${occasion(SHORT)}(?: (?<off>$LONG) (?:לפני(?: כן| הזמן| ההתחלה)?|מראש|קודם))?$R""") {
+            leaves = ""
+            if (has("off") || has("all")) calendar(CalendarEvent.BEFORE, this["off"]?.let { seconds(it) }) else null
+        },
+        // “תרטוט עשר דקות אחרי הפגישה”
+        rule("""$L(?:ו-?)?$ABOUT(?<off>$LONG) (?:אחרי|לאחר) (?:ש(?=ה)|(?:סוף|סיום|תום) |(?<begun>ש?(?:$BEGUN)|תחילת|התחלת) )?${occasion(SHORT, "$HELD|$SPOT|$LASTING")}(?: ש?(?:$ENDED|(?<begins>$BEGUN)))?$R""") {
+            if (inWords.containsMatchIn(earlier) || ofStep.containsMatchIn(earlier) || halved.containsMatchIn(earlier)) return@rule null
+            wait = within(1..3600, seconds(this["off"]!!) ?: return@rule null)
+            calendar(if (has("begun") || has("begins")) CalendarEvent.BEGINS else CalendarEvent.ENDS)
+        },
+        rule("""$L(?:(?:מיד|מייד|ישר) )?(?:(?:אחרי|לאחר)(?: (?:סוף|סיום|תום))?|בסוף|בסיום|בתום|עם סיום) ${occasion(SHORT, "$HELD|$SPOT|$LASTING")}(?: ש?(?:$ENDED))?$R(?! ש?(?:$BEGUN))""") { weak = amid(); if (inWords.containsMatchIn(earlier)) null else calendar(CalendarEvent.ENDS) },
+        // “מתחילת השיעור ועד הסוף”
+        rule("""$L(?:מתחילת|מרגע תחילת) ${occasion(SHORT)} ו?עד (?:ה?סוף|ה?סיום|סופה|סופו|סיומה|סיומו|ש(?:היא |הוא |זה )?(?:$ENDED))(?: שלה| שלו)?$R""") { calendar(CalendarEvent.BEGINS)?.also { lasts = true } },
+        rule("""$L(?:בתחילת|עם תחילת|בהתחלת|מתחילת) ${occasion(SHORT)}$R""") { if (inWords.containsMatchIn(earlier)) null else calendar(CalendarEvent.BEGINS) },
         // “תגיד לי מי מתקשר”: the words stay, for what they ask for.
         rule("""$L(?:$say|$read|$show|$notify|$remind)(?: (?:לי|לנו|בקול|רם))* מי (?:זה )?(?:מתקשרת?|מצלצלת?|מטלפנת?)(?: (?:אליי?|לי|עכשיו))*$R""") { leaves = whole; called(CallEvent.RINGS) },
         // “תענה להודעות ש…”: to each as it comes
@@ -614,6 +805,20 @@ internal object Hebrew : Tongue() {
             if (has("comes") || has("too") || has("last") || has("who") || "נכנס" in whole || "טלפון" in whole) called(CallEvent.RINGS, "who", "from") else null
         }
 
+        // The calendar
+        val SOON = """(?:(?:ב?עוד|תוך) (?:פחות מ-?)?(?<off>$LONG))"""
+        say("""(?:$BEGUN)(?: (?:לי|לנו|כבר|עכשיו))* ${occasion()}""") { calendar(CalendarEvent.BEGINS) }
+        say("""${occasion()}(?: (?:כבר|עכשיו|לי|לנו))* (?:$BEGUN)(?: (?:לי|לנו|עכשיו))*""") { calendar(CalendarEvent.BEGINS) }
+        say("""(?:תחילת|התחלת|(?:יש|מגיעה?|הגיעה?|הגיע זמן|הגיע הזמן של)(?: לי| לנו)?|$ME(?:נכנסים|נכנסת?|נכנסתי|מצטרפת?|הצטרפתי|הולכים|הולכת?|מתחילים|מתחילה?|התחלתי|עולה|עליתי)(?: ל-?| את| אל| עם)?) ?${occasion()}(?: עכשיו)?""") { calendar(CalendarEvent.BEGINS) }
+        say("""$ME(?:נמצאת? |נמצאים )?(?:ב|באמצע |בתוך |תוך כדי )-?${occasion()}(?: עכשיו)?""") { calendar(CalendarEvent.BEGINS)?.also { lasts = true } }
+        say("""(?:(?:$BEGUN|יש|תהיה|יהיה)(?: לי| לנו)? )?${occasion()}(?: (?:$BEGUN))?(?: $SOON| (?<soon>(?:עומדת?|עומדים|עומדות) להתחיל|מתקרבת?|מתקרבים|מתקרבות|(?:עוד מעט|תכף|תיכף|בקרוב)(?: (?:$BEGUN))?))""") { calendar(CalendarEvent.BEFORE, this["off"]?.let { seconds(it) }) }
+        say("""(?:$SOON (?:$BEGUN|יש|תהיה|יהיה)(?: לי| לנו)? |(?:נשארו|נותרו|יש)(?: לי| לנו)?(?: רק| עוד)? (?<left>$LONG) (?:ל|לפני |עד )-?(?:תחילת )?)${occasion()}""") { calendar(CalendarEvent.BEFORE, seconds((this["off"] ?: this["left"])!!)) }
+        say("""(?:$ENDED)(?: (?:לי|לנו|כבר))* ${occasion()}""") { calendar(CalendarEvent.ENDS) }
+        say("""${occasion()}(?: (?:כבר|לי|לנו))* (?:$ENDED)""") { calendar(CalendarEvent.ENDS) }
+        say("""(?:סוף|סיום|תום|$ME(?:יוצאים|יוצאת?|יצאתי|מסיימים|מסיימת?|סיימתי|גומרת?|גמרתי|עוזבת?|עזבתי|מתנתקת?|התנתקתי)(?: את| עם| מ-?)?|$ME(?:כבר )?לא (?:נמצאת? )?(?:יותר )?ב-?) ?${occasion()}(?<more> יותר)?""") {
+            if (" לא " in " $whole" && !has("more") && !Regex("$L(?:כבר לא|יותר)").containsMatchIn(whole)) null else calendar(CalendarEvent.ENDS)
+        }
+
         // The kind of message, then who it is from and what it says
         say("""(?<comes>$COMES )?(?:ה|איזה )?$MAIL(?: חדש(?:ים)?)?(?<too> ש?$COMES)?(?: מ(?:את |את ה)?-?(?<who>.+?))?$SAYS""") {
             if (has("comes") || has("too") || has("who") || has("text")) Trigger.Email(person("who"), text("text")) else null
@@ -645,7 +850,7 @@ internal object Hebrew : Tongue() {
                 else -> LevelCondition.EQUALS
             })
         }
-        say("""(?:(?:נשארו|נשארה|נשאר|נותרו|נותרה|נותר|יש)(?: (?:לי|לו|לנו|בסוללה|בטלפון))* (?:רק )?|$ME(?:מגיעה? ל|יורדת? ל|נמצאת? ב|ב|על |מתחת ל|פחות מ))(?:-? ?)(?:פחות מ-?|מתחת ל-?)?(?<n>$NUM) ?(?:%|אחוזים|אחוז)(?: (?:של )?ה?(?:סוללה|בטרי?יה))?""") { battery(number(this["n"]!!), LevelCondition.FALLS_BELOW) }
+        say("""(?:(?:נשארו|נשארה|נשאר|נותרו|נותרה|נותר|יש)(?: (?:לי|לו|לנו|בסוללה|בטלפון))* (?:רק )?|$ME(?:מגיעה? ל|יורדת? מתחת ל|יורדת? ל|נמצאת? ב|ב|על |מתחת ל|פחות מ))(?:-? ?)(?:פחות מ-?|מתחת ל-?)?(?<n>$NUM) ?(?:%|אחוזים|אחוז)(?: (?:של )?ה?(?:סוללה|בטרי?יה))?""") { charge(number(this["n"]!!), less = Regex("יורד|מתחת|פחות|נשאר|נותר|רק").containsMatchIn(whole)) }
         say("""$BATTERY (?:כבר |כמעט |מאוד )?(?:חלשה|נמוכה|נגמרת|גמורה|ריקה|עומדת להיגמר)(?: לי)?|נגמרת (?:לי )?$BATTERY""") { Trigger.BatteryLevel(LevelCondition.FALLS_BELOW, 20) }
         say("""(?:$BATTERY|ה?$PHONE)(?: כבר| סוף סוף)? (?:מלאה|מלא|מתמלאת?|התמלאה?|טעונה?(?: לגמרי| במלואה?)?|נטענה?(?: לגמרי| במלואה?| עד הסוף))|ה?טעינה (?:הושלמה|הסתיימה|נגמרה|מסתיימת)""") { Trigger.BatteryLevel(LevelCondition.EQUALS, 100) }
         say(state(SAVER)) { Trigger.LowPowerMode(isOn()) }
@@ -659,7 +864,7 @@ internal object Hebrew : Tongue() {
         say(state(PLANE)) { Trigger.AirplaneMode(isOn()) }
         say(state(DND)) { Trigger.Focus(isOn()) }
         say("""$ME(?:עושה|עשיתי|לוחצת? על|לחצתי על) ?(?:נודניק|סנוז|snooze)(?: (?:ל|ב|על |של )-?$ALARM)?|$ME(?:דוחה|דחיתי) (?:את )?$ALARM""") { Trigger.Alarm(AlarmEvent.SNOOZED) }
-        say("""$ME(?:מכבה|כיביתי|מבטלת?|ביטלתי|סוגרת?|עוצרת?|עצרתי|מפסיקה?) (?:את )?$ALARM(?: בבוקר)?|$ALARM (?:נכבה|כבה|מפסיק(?: לצלצל)?|נעצר)""") { Trigger.Alarm(AlarmEvent.STOPPED) }
+        say("""$ME(?:מכבה|כיביתי|מבטלת?|ביטלתי|סוגרת?|עוצרת?|עצרתי|מפסיקה?) (?:את )?$ALARM(?: בבוקר)?|$ALARM (?:נכבה|כבה|(?:מפסיק|הפסיק)(?: לצלצל)?|נעצר)""") { Trigger.Alarm(AlarmEvent.STOPPED) }
         say("""$ALARM (?:מצלצל|צלצל|פועל|מתחיל(?: לצלצל)?|נשמע|דופק|עובד)|(?:מצלצל|נשמע) $ALARM""") { Trigger.Alarm(AlarmEvent.GOES_OFF) }
         say("""$ME(?:הולכים|הולכת?|הלכתי|נכנסת?|נכנסתי|אלך|עולה) (?:לישון|לשינה|למיטה)|(?:מגיע ה?)?(?:ה?זמן|ה?שעת) ה?(?:שינה|לישון)(?: (?:מתחילה?|מגיעה?))?|$ME(?:נרדמת?|נרדמתי|ישנה?|ישנים|במיטה)""") { Trigger.Sleep(SleepPhase.BEDTIME) }
         say("""$ME(?:מתעוררת|מתעוררים|מתעורר|התעוררתי|קמתי|קמה|קם|אתעורר|אקום)(?: (?:מהמיטה|משינה|מהשינה|בבוקר))*""") { Trigger.Sleep(SleepPhase.WAKING_UP) }
@@ -754,6 +959,24 @@ internal object Hebrew : Tongue() {
         val ON = """(?<state>דלוקה?|פעילה?|מופעלת?|פועלת?|דולקת?|כבויה?|מכובה|מבוטלת?)"""
         fun Found.on() = !Regex("כבוי|מכובה|מבוטל").containsMatchIn(this["state"]!!) == yes()
         val I = """(?:אני|אנחנו|ה?$PHONE|הוא)"""
+
+        // The calendar, before all that one can be at
+        val TIMES = """(?:מחר|היום|עכשיו|כרגע|הערב)(?: בבוקר| בערב)?"""
+        fun Found.day() = if (Regex("${L}מחר$R").containsMatchIn(whole)) CalendarDay.TOMORROW else if (Regex("$L(?:היום|הערב)$R").containsMatchIn(whole)) CalendarDay.TODAY else if (Regex("$L(?:עכשיו|כרגע)$R").containsMatchIn(whole)) CalendarDay.NOW else null
+        val HERE = """ב-?ה?$DIARY(?: שלי| שלנו)?"""
+        fun Found.noted() = this["word"]!!.replace(Regex("^(?:(?:שום|איזה|איזו|אירוע|פגישה|ש?יש(?: לי)?|ש?אני ב|ש?זה|ה?מילה) ?)+(?=.)"), "").let { said ->
+            when {
+                Regex("(?:$MEET|משהו|כלום|דבר|שום דבר)").matches(said) -> planned(day(), yes(), "")
+                said.count { it == ' ' } > 2 -> null
+                else -> planned(day(), yes(), said)
+            }
+        }
+        say("""(?:$TIMES )?(?:(?:יש|אין)(?: לי| לנו)?|$I$NOT (?:נמצאת? |נמצאים )?(?:ב|באמצע |בתוך )-?)(?: $TIMES)? ?${occasion()}(?: (?:קבועה?|קבועות|קבועים|מתוכננת?|רשומה?))?(?: $TIMES)?(?<then> $AT)?""") { which()?.let { planned(day(), yes(), it) } }
+        say("""(?:$TIMES )?(?:יש|אין)(?: לי| לנו)?(?: $TIMES)? (?:משהו|כלום|שום דבר|דבר)(?: אחר)?(?: (?:$HERE|מתוכנן|קבוע|$TIMES))+""") { if (Regex("$DIARY|מתוכנן|קבוע").containsMatchIn(whole)) planned(day(), yes(), "") else null }
+        say("""(?:$TIMES )?ה?$DIARY(?: שלי| שלנו)?$NOT(?: (?:לגמרי|די))? ?(?:(?<free>ריק|פנוי|נקי)|מלא|עמוס|תפוס)(?: לגמרי)?(?: $TIMES)?""") { planned(day() ?: CalendarDay.TODAY, has("free") != yes(), "") }
+        say("""(?:$TIMES )?(?:לא )?(?:כתוב|רשום|מופיע|מסומן|קבוע)(?: לי)?(?: $TIMES)? $HERE(?: $TIMES)? (?<word>.+?)(?: $TIMES)?""") { noted() }
+        say("""$HERE(?: $TIMES)? (?:לא )?(?:כתוב|רשום|מופיע|מסומן|קבוע|יש|אין)(?: לי)?(?: $TIMES)? (?<word>.+?)(?: $TIMES)?""") { noted() }
+        say("""(?:$TIMES )?(?:יש|אין)(?: לי| לנו)?(?: $TIMES)? (?<word>.+?) $HERE(?: $TIMES)?""") { noted() }
 
         say("""$BATTERY(?: (?:היא|עדיין|כבר|עכשיו))* (?<way>מתחת ל|מתחת|פחות מ|נמוכה מ|מעל ל|מעל|יותר מ|גבוהה מ|לפחות) ?-?(?<n>$NUM)(?: ?(?:%|אחוזים|אחוז))?""") {
             val n = number(this["n"]!!) ?: return@say null
@@ -870,17 +1093,19 @@ internal object Hebrew : Tongue() {
         }
         one("""(?:$raise|$lower|$set$ME2(?! (?:את )?$ALARM))$ME2 $IT(?<stream>$STREAM)(?: (?<how>.+))?""") { Action.SetVolume(stream(this["stream"]), much(this["how"]) ?: return@one null) }
         one("""(?:$raise|${any(causing("נמיך"), causing("חליש"))})$ME2(?: (?<how>קצת|טיפה|מעט|עוד|עוד קצת|הרבה))?""") { Action.SetVolume(VolumeStream.MEDIA, much(this["how"]) ?: return@one null) }
-        one("""(?:$off|$release)$ME2(?: את ה?$PHONE)? (?:את |מ-?(?=ה|מצב))?(?:ה?מצב )?ה?-?(?:שקטה?|השתקה|סיי?לנט|רטט|ויברציה)|(?:$set|$bring|$keep|$STAYS)$ME2(?: אותו)?(?: את)?(?: ה?(?:$PHONE|צלצול))? ?(?:ל|על |את |ה)?-?ה?(?:מצב )?ה?(?:צלצול רגיל|צלצול|רגיל|מצב רגיל|קול)|(?:$bring|$on)$ME2 (?:את )?ה?(?:צלצול|קול)(?: ה?רגיל)?""") { Action.SetRinger(RingerMode.NORMAL) }
+        one("""(?:$off|$release)$ME2(?: את ה?$PHONE)? (?:את |מ-?(?=ה|מצב))?(?:ה?מצב )?ה?-?(?:שקטה?|השתקה|סיי?לנט|רטט|ויברציה)|(?:$set|$bring|$keep|$STAYS)$ME2(?: אותו)?(?: את)?(?: ה?(?:$PHONE|צלצול))? ?(?:ל|על |את |ה)?-?ה?(?:מצב )?ה?(?:צלצול רגיל|צלצול|רגיל|מצב רגיל|קול)|(?:$bring|$on)$ME2 (?:את )?ה?(?:צלצול|צליל|קול)(?: ה?רגיל)?""") { Action.SetRinger(RingerMode.NORMAL) }
         one("""(?:$set|$bring|$on|$keep|$STAYS)$ME2(?: אותו)?(?: את)?(?: ה?(?:$PHONE|צלצול))? ?(?:ל|על |ב|את )?-?ה?(?:מצב )?ה?$MODE(?: בלבד)?""") { Action.SetRinger(ringer(this["mode"]!!) ?: return@one null) }
-        one("""$mute$ME2(?: $IT(?:$PHONE|צלצול|צלצולים|שיחות|הכל))?|(?:ה?$PHONE )?(?:על |ל|ב)?-?(?:מצב )?(?:שקט|סיי?לנט|silent)""") { Action.SetRinger(RingerMode.SILENT) }
+        one("""$mute$ME2(?: $IT(?:$PHONE|צלצול|צלצולים|שיחות|הכל))?|(?:(?:את )?ה?$PHONE )?(?:על |ל|ב)?-?(?:מצב )?(?:שקט|סיי?לנט|silent)""") { Action.SetRinger(RingerMode.SILENT) }
         one("""(?:ה?$PHONE )?(?:על |ל|ב)?-?(?:מצב )?(?:רטט|ויברציה|vibrate)""") { Action.SetRinger(RingerMode.VIBRATE) }
-        one("""$buzz$ME2(?: $IT$PHONE)?(?: (?:פעם אחת|פעם|פעמיים|קצת|לרגע|חזק))?(?: ל-?$LONG)?""") { Action.Vibrate() }
+        one("""(?:תן|תני|תיתן|תתני)(?: לי)? רטט(?: (?:קצר|אחד|קטן|ארוך))?|רטט (?:קצר|אחד|קטן)|(?<buzz>$buzz)$ME2(?<own> $IT$PHONE)?(?: (?:פעם אחת|פעם|פעמיים|קצת|לרגע|חזק))?(?: ל-?$LONG)?""") {
+            if (reader.lasting && whole == listOfNotNull(this["buzz"], this["own"]).joinToString(" ")) Action.SetRinger(RingerMode.VIBRATE) else Action.Vibrate()
+        }
 
         // Until someone stops it
         val LOUDLY = """(?: (?:חזק(?: חזק)?|בקול(?: רם| גדול)?|הכי חזק(?: שאפשר| שיש)?|בפול (?:ווליום|עוצמה)|במלוא ה?עוצמה|בעוצמה (?:מלאה|מקסימלית|מרבית|גבוהה)|בלי הפסקה|ללא הפסקה|בלי סוף|כל הזמן|שוב ושוב|(?<until>עד ש.+?)|""" +
             """(?:גם|אפילו) (?:אם|כש).+?|(?:גם|אפילו) (?:ב|על )(?:מצב )?(?:שקט|השתקה|סיי?לנט|רטט)))*"""
         val HORN = """(?:אזעקה|סירנה|צפירה|אלרם(?! ל)|שעון ה?מעורר(?! ל)|מעורר(?! ל))"""
-        one("""(?:$ring|ה?$PHONE (?:יצלצל|יצפצף)|$wake|(?:$run|$on|$play|$set)$ME2 (?:את )?(?:איזו |איזה )?ה?$HORN)$ME2(?: (?:את |ב)?ה?$PHONE)?$LOUDLY(?: (?:עם ה?(?:טקסט|מילים|הודעה|כיתוב)|ו?שכתוב|ו?שאומר) (?<text>.+))?""") {
+        one("""(?:$ring|ה?$PHONE (?:יצלצל|יצפצף)|$wake|$set$ME2 (?:את )?שעון|(?:$run|$on|$play|$set)$ME2 (?:את )?(?:איזו |איזה )?ה?$HORN)$ME2(?: (?:את |ב)?ה?$PHONE)?$LOUDLY(?: (?:עם ה?(?:טקסט|מילים|הודעה|כיתוב)|ו?שכתוב|ו?שאומר) (?<text>.+))?""") {
             if (has("until")) open = true
             Action.Ring(words("text"))
         }
@@ -965,7 +1190,20 @@ internal object Hebrew : Tongue() {
         val TELL = """(?:$say|$read|$notify|$show|$set)(?: לי| לנו)?(?: בקול(?: רם)?)?(?: את)?"""
         val THAT = """(?:אותו|אותה|אותם|אותן|את זה|זה|(?:את )?ה?(?:תוכן )?(?:של )?ה?(?:הודעה|הודעות|מייל|אימייל|מסרון|סמס|וואטסאפ|התראה|תוכן|טקסט|נושא)(?: ה?(?:זאת|הזאת|הזו|חדשה|המלאה))?|מה (?:שכתוב|כתוב|כתבו|כתבה|כתב|נכתב|נאמר)(?: (?:שם|בה|בו|לי|בהודעה|במייל))?)"""
         one("""$play(?: לי| לנו)? $THAT(?: לי| לנו)?""") { if (trigger is Trigger.Message || trigger is Trigger.Email || trigger is Trigger.Notification) Action.Speak(whatCame()) else null }
-        one("""(?:$say|$read)(?: לי| לנו)?(?: בקול(?: רם)?)? $THAT(?: לי| לנו)?(?: בקול(?: רם)?)?|$read(?: לי| לנו)?(?: בקול(?: רם)?)?""") { if (trigger is Trigger.Message || trigger is Trigger.Email || trigger is Trigger.Notification) Action.Speak(whatCame()) else null }
+        one("""(?:$say|$read)(?: לי| לנו)?(?: בקול(?: רם)?)? $THAT(?: לי| לנו)?(?: בקול(?: רם)?)?|$read(?: לי| לנו)?(?: בקול(?: רם)?)?""") {
+            // “תקריא לי” at eight: then nothing came
+            if (trigger is Trigger.Message || trigger is Trigger.Email || trigger is Trigger.Notification) Action.Speak(whatCame())
+            else if (trigger is Trigger.TimeOfDay && !Regex("הודע|מייל|סמס|מסרון|וואטסאפ|התרא").containsMatchIn(whole)) Action.Speak("") else null
+        }
+        // What comes next in the calendar, or what it was that started it
+        val NEXT = """(?:(?:מה|מהי|מהו|מתי|איפה|ב-?איזו שעה|את|על) )?ה(?:$MEET|דבר) (?:הבאה?|הקרובה?|הראשונה?)(?: שלי| שלנו)?(?: היום)?(?:(?: שיש(?: לי| לנו)?)? (?:ב|מ)-?ה?$DIARY(?: שלי)?)?|מה (?:הלאה|עכשיו|הבא) ב-?ה?$DIARY"""
+        val LIST = """(?:מה (?:יש|כתוב|רשום|קבוע|מתוכנן)(?: לי| לנו)?(?: היום| מחר)? ב-?ה?$DIARY(?: שלי)?|מה יש(?: לי| לנו)?(?= (?:היום|מחר))|(?:(?:את|מה|מתי) )?ה$MEET הראשונה?(?: שלי)?(?= (?:מחר|של מחר))|(?:את |מה )?ה(?:פגישות|אירועים|$DIARY)(?: שלי| שלנו)?|מה הלו"?ז(?: שלי)?)(?: (?:של |ל)?(?:היום|מחר))?"""
+        val WHICH = """(?:(?:את |על |מה )?ה?(?:כותרת|שם|פרטים)(?: של ה?(?:$MEET|$HELD)| שלה| שלו| ה?$MEET)?|(?:איזו|איזה|מה|את|על) ?ה?(?:$MEET|$HELD)(?: (?:יש לי|זו|זה|זאת|היא|הוא|(?:ש-?)?(?:$BEGUN)|עכשיו|הזאת|הזו|הזה))*|מה (?:זה|זו|היא|הוא|מתחיל)|על זה)"""
+        one("""(?:$say|$read|$play)(?: לי| לנו)?(?: בקול(?: רם)?)? $NEXT(?: בקול(?: רם)?)?""") { Action.Speak(Detail.NEXT_EVENT.mark) }
+        one("""(?:$say|$read|$play)(?: לי| לנו)?(?: בקול(?: רם)?)? $LIST(?: בקול(?: רם)?)?""") { note(t("It is only the next event, not all of them.")); Action.Speak(Detail.NEXT_EVENT.mark) }
+        one("""(?:$show|$remind|$notify|$send)(?: לי| לנו| אותי)?(?: (?:התראה|הודעה|תזכורת)(?: עם| על)?)? $NEXT""") { Action.ShowNotification(Detail.NEXT_EVENT.mark) }
+        one("""(?:$say|$read|$play)(?: לי| לנו)?(?: בקול(?: רם)?)? (?:$WHICH|אותה|אותו)(?: בקול(?: רם)?)?""") { if (trigger is Trigger.Calendar) Action.Speak(whatCame()) else null }
+        one("""(?:$show|$remind|$notify)(?: לי| לנו| אותי)? (?:$WHICH|עליה|עליו|אותה|אותו)""") { if (trigger is Trigger.Calendar) tell() else null }
         val CALLS = """מי (?:(?:זה )?(?:מתקשרת?|התקשרה?|מצלצלת?|צלצלה?|מטלפנת?|חיפשה?|חייגה?))(?: (?:אליי?|לי|אותי|עכשיו))*"""
         one("""(?:$show|$remind|$notify|$send)(?: לי| לנו)?(?: (?:התראה|הודעה|תזכורת)(?: עם| על)?)? $CALLS""") { Action.ShowNotification(whoCame()) }
         one("""$TELL (?:$CALLS|(?:את )?(?:ה?שם (?:של )?)ה?(?:מתקשרת?|מצלצלת?)|ממי ה?שיחה|מי (?:זה|השולחת?|שולחת?|שלחה?|כתבה?|כותבת?|כתב|סימסה?)(?: (?:אותה|אותו|לי|את זה|את ה?הודעה|ה?הודעה))*|ממי (?:זה|זו|היא|הוא|ה?הודעה|ה?מייל|קיבלתי(?: הודעה)?)(?: הגיעה?| נשלחה?| באה?)?|(?:את )?שם ה?שולחת?)""") { Action.Speak(whoCame()) }
@@ -985,6 +1223,10 @@ internal object Hebrew : Tongue() {
         one("""(?:(?:$set|$on|תוסיפי?|הוסף)$ME2 )?(?:את )?$ALARM(?: ל?מחר)?(?: בבוקר)?(?: (?:ל|ב|על )-? ?(?:ה?שעה )?-?| )(?<at>$TIME)(?: מחר)?|$wake$ME2(?: מחר)?(?: בבוקר)? (?:ב|ל)-? ?(?:שעה )?-?(?<up>$TIME)(?: מחר)?""") {
             val at = time((this["at"] ?: this["up"])!!)?.let { (moment, part) -> moment.early(part) } ?: return@one null
             Action.SetAlarm(at.hour, at.minute)
+        }
+        // “תכוון שעון ל-6, ואם לא תכוון ל-8”
+        one("""(?:$set$ME2(?: אותו)? )?(?:ל|על |ב)-? ?(?:ה?שעה )?-?(?<at>$TIME)""") {
+            if (before.lastOrNull() !is Action.SetAlarm) null else time(this["at"]!!)?.let { (moment, part) -> moment.early(part) }?.let { Action.SetAlarm(it.hour, it.minute) }
         }
         one("""(?:(?:$set|$on|תוסיפי?|הוסף)$ME2 )?(?:את )?ה?(?:טיימר|קוצב זמן|ספירה לאחור)(?: ?(?:של |ל-?|על |למשך |ב-?))? ?(?<long>$LONG)|(?:תספרי?|תספור|ספור)$ME2 (?<count>$LONG)""") { Action.StartTimer(seconds((this["long"] ?: this["count"])!!) ?: return@one null) }
         one("""(?:(?:$set|$on)$ME2 )?ה?טיימר""") { note(t("You didn't say how long, so it is 5 minutes.")); Action.StartTimer() }
@@ -1012,7 +1254,7 @@ internal object Hebrew : Tongue() {
         }
 
         // Messages
-        val SPEECH = """(?:ש-?(?=(?:אני|אנחנו|אתה|את|הוא|היא|הם|יש|אין|צריכה?|זה|זאת|לא|כבר|עוד|מחר|היום|הגיע|הגעתי|אפשר|נגמרה?|הכל|ה\p{L}+)$R))?"""
+        val SPEECH = """(?:ש-?(?=(?:אני|אנחנו|אתה|את|הוא|היא|הם|יש|אין|צריכה?|זה|זאת|לא|כבר|עוד|מחר|היום|הגיע|הגעתי|הגענו|יצאתי|יצאנו|סיימתי|סיימנו|חזרתי|חזרנו|אגיע|אאחר|אחזור|אפשר|נגמרה?|הכל|ה\p{L}+)$R|[${Reader.QUOTES}]))?"""
         val NAME = """(?!(?:י|נו|ך)$R)[\p{L}'-]+(?: שלי)?|\+?\d[\d -]{4,}\d"""
         val TEXTS = """(?:הודעת (?:טקסט|$SMS)|$SMS|הודעה)"""
         // “… בוואטסאפ”: Cuelet can't send there without a tap, so it stays in what isn't understood.
@@ -1026,7 +1268,7 @@ internal object Hebrew : Tongue() {
         }
         one("""$answer(?: (?:לו|לה|להם|אוטומטית|להודעה))*""") { open = true; Action.Reply() }
         one("""$send $TEXTS$HERE(?! ל-?$NAME)(?: (?:שאומרת|שכתוב בה|עם ה?טקסט|עם))?:? $SPEECH(?<text>.+)""") { sms(null, words("text")) }
-        one("""$send ל-?(?<who>$NAME) $TEXTS$HERE(?: (?:שאומרת|שכתוב בה|עם ה?טקסט|עם))?:? $SPEECH(?<text>.+)|$send $TEXTS ל-?(?<whom>$NAME)$HERE(?: (?:שאומרת|שכתוב בה|עם ה?טקסט|עם))?:? $SPEECH(?<words>.+)|$send ל-?(?<one>$NAME):? (?=ש|[${Reader.QUOTES}])$SPEECH(?<said>.+)|(?:תסמסי?|סמסי?|לסמס) ל-?(?<to>$NAME):? $SPEECH(?<sms>.+)""") {
+        one("""$send ל-?(?<who>$NAME) $TEXTS$HERE(?: (?:שאומרת|שכתוב בה|עם ה?טקסט|עם))?:? $SPEECH(?<text>.+)|$send $TEXTS ל-?(?<whom>$NAME)$HERE(?: (?:שאומרת|שכתוב בה|עם ה?טקסט|עם))?:? $SPEECH(?<words>.+)|$send ל-?(?<one>$NAME)(?:: ?|:? (?=ש|[${Reader.QUOTES}]))$SPEECH(?<said>.+)|(?:תסמסי?|סמסי?|לסמס) ל-?(?<to>$NAME):? $SPEECH(?<sms>.+)""") {
             sms((this["who"] ?: this["whom"] ?: this["one"] ?: this["to"])!!, words(listOf("text", "words", "said", "sms").first { has(it) }))
         }
         one("""$send(?: ל-?(?<who>$NAME))? $TEXTS(?: ל-?(?<whom>$NAME))?|(?:תסמסי?|סמסי?|לסמס) ל-?(?<to>$NAME)""") { open = true; sms(this["who"] ?: this["whom"] ?: this["to"], "") }
@@ -1044,9 +1286,9 @@ internal object Hebrew : Tongue() {
             if (asks.containsMatchIn(whole)) null else Action.ShowNotification(words(if (has("text")) "text" else "what")).also { listing = it.title.startsWith("ל") }
         }
         one("""(?:(?:$show|$set)$ME2|$send(?: (?:לי|לנו)|(?! (?:את )?ה?הודעה))) (?:את )?ה?(?:התראה|הודעה|פופ-?אפ|פתק|נוטיפיקציה)(?: (?:על ה?מסך|למסך))?(?: (?:שאומרת|שכתוב בה|עם ה?(?:טקסט|מילים)|עם|על))?:? $SPEECH(?<text>.+)|ה?התראה(?: (?:שאומרת|עם|על))?:? (?<note>.+)""") { Action.ShowNotification(words(if (has("text")) "text" else "note")) }
-        one("""(?:$show|$send|$set)$ME2 (?:התראה|הודעה|תזכורת|נוטיפיקציה)|(?:$notify|$remind|$say)(?: לי| אותי| לנו)?""") { open = true; Action.ShowNotification(cause) }
-        one("""$notify(?: לי| אותי| לנו)?(?: (?:על|כי|בהתראה))?:? $SPEECH(?<text>.+)""") { if (asks.containsMatchIn(whole)) null else Action.ShowNotification(words("text")) }
-        one("""(?:$say|$read)(?: לי| לנו| להם)?(?: בקול(?: רם)?)?(?: את ה(?:מילים|משפט|טקסט))?:? $SPEECH(?<text>.+?)(?: בקול(?: רם)?)?""") { if (own(this["text"]!!) || asks.containsMatchIn(whole)) null else Action.Speak(words("text")) }
+        one("""(?:$show|$send|$set)$ME2 (?:התראה|הודעה|תזכורת|נוטיפיקציה)|(?:$notify|$remind|$say)(?: לי| אותי| לנו)?|ה?(?:תזכורת|התראה)""") { open = true; tell() }
+        one("""$notify(?: לי| אותי| לנו)?(?: (?:על|כי|בהתראה))?:? $SPEECH(?<text>.+)""") { if (asks.containsMatchIn(whole)) null else Action.ShowNotification(words("text")).also { if (question.containsMatchIn(whole)) unanswered() } }
+        one("""(?:$say|$read)(?: לי| לנו| להם)?(?: בקול(?: רם)?)?(?: את ה(?:מילים|משפט|טקסט))?:? $SPEECH(?<text>.+?)(?: בקול(?: רם)?)?""") { if (own(this["text"]!!) || asks.containsMatchIn(whole)) null else Action.Speak(words("text")).also { if (question.containsMatchIn(whole)) unanswered() } }
         one("""$copy(?: לי)?(?: ללוח)?(?: את ה(?:מילים|משפט|טקסט|מספר(?= [\d+*]))(?! של |$)| את)?:? (?<text>.+?)(?: ללוח)?""") { Action.CopyToClipboard(words("text")) }
 
         // Apps and shortcuts, by the names they have here
@@ -1059,7 +1301,7 @@ internal object Hebrew : Tongue() {
             val app = if (name in listOf("אותו", "אותה", "את זה")) (trigger as? Trigger.App)?.apps?.singleOrNull() else app(name)
             app?.let { Action.ForceStop(it) }
         }
-        one("""(?<app>.{2,}?)(?: (?:ייפתח|תיפתח|יפתח))?""") { known.exact(known.apps, this["app"]!!) { it.name }?.let { weak = true; Action.OpenApp(it) } }
+        one("""(?:ש-?(?=.* (?:ייפתח|תיפתח|יפתח)$R))?(?<app>.{2,}?)(?: (?:ייפתח|תיפתח|יפתח)(?: לבד| מעצמו| מעצמה)?)?""") { known.exact(known.apps, this["app"]!!) { it.name }?.let { weak = true; Action.OpenApp(it) } }
         val opens = Regex("^$open")
         one("""(?:$open|$on|$show|כנסי?|תיכנסי?|תכנסי?|להיכנס|עברי?|תעברי?)$ME2 (?:את |ל-?)?(?<app>.+?)|(?<own>.+?) (?:ייפתח|תיפתח|יפתח)""") {
             val name = (this["app"] ?: this["own"])!!
@@ -1076,10 +1318,10 @@ internal object Hebrew : Tongue() {
         rule<String>("""^(?:$FILL)?קיצור (?:בשם|שנקרא) (?<name>.+?)(?:,| (?=ש|כש|ו))""") { this["name"] },
     )
 
-    private val THEN = """(?:ו?אז|ו?אחר כך|ו?אחרי זה|ו?אחרי כן|ו?לאחר מכן|ו?גם(?! (?:אם |כש|(?:ב|על )(?:מצב )?(?:שקט|השתקה|רטט)))|ו?בסוף|ו?לבסוף|ו?בנוסף|ואחרי(?! $LONG))"""
+    private val THEN = """(?:ו?אז|ו?אחר כך|ו?אחרי זה|ו?אחרי כן|ו?לאחר מכן|ו?גם(?! (?:אם |כש|(?:ב|על )(?:מצב )?(?:שקט|השתקה|רטט)))|ו?בסוף(?! (?:ה?שבוע|(?:כל |ה)?(?:$MEET|$HELD))$R)|ו?לבסוף|ו?בנוסף|ואחרי(?! $LONG| (?:כל |ה)?(?:$MEET|$HELD)$R))"""
     /** Words that begin with the letter that is also the “and” */
     private const val WHOLE = """ו|ידאו|יטמי|יברצי|יזה|ילון|ילה|עד |עדה|תיק|רוד|רד$R|דאי|תודה|דוי"""
     override val between: Pattern = Pattern.compile(
-        """[\s,.]+(?:(?:אה )?לא,? (?:סליחה|רגע|בעצם|התכוונתי)|בעצם|סליחה|התכוונתי|טעות)[\s,.]+(?:ל(?=$order))?|\s*(?:[\n;]|,|[.?!:](?=\s|$))\s*(?:$THEN\s+)*(?:ו-?(?=$order|$infinitive))?|\s+$THEN\s+(?:ו(?=$order))?|\s+(?:(?<and>ו)(?=ל(?!א ))|ו-?(?!$WHOLE|רבע$R|חצי$R|$NUM)(?=[\p{L}\p{N}]))""",
+        """[\s,.]+(?:(?:אה )?לא,? (?:סליחה|רגע|בעצם|התכוונתי)|בעצם|סליחה|התכוונתי|טעות)[\s,.]+(?:ל(?=$order))?|\s*(?:[\n;]|,|[.?!:](?=\s|$))\s*(?:$THEN\s+)*(?:ו-?(?=$order|$infinitive|(?:ב-?(?:יום |ימי )?|ב?כל )$LIST$R[^,;.\n]{0,30}? $order|(?:כש-?ה?|(?:אחרי|לאחר) (?:כל |ה)?)(?:$MEET|$HELD)$R))?|\s+$THEN\s+(?:ו(?=$order))?|\s+(?:(?<and>ו)(?=ל(?!א ))|ו-?(?=$LONG (?:לפני|אחרי|לאחר) |(?!$WHOLE|רבע$R|חצי$R|$NUM)[\p{L}\p{N}]))""",
     )
 }

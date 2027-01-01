@@ -144,6 +144,7 @@ fun EditScreen(editing: Editing, others: List<Automation>, refresh: Int, run: Ru
     val gaps = remember(draft, others) { draft.gaps(others) }
     var answers by remember { mutableIntStateOf(0) }
     val setup = remember(draft, others, refresh, answers) { Permissions.missing(ctx, draft.build(), others) }
+    val lost = lostCalendars(remember(draft) { draft.build() }, others, refresh)
     // What the saved automation lacks was seen before; only what the changes brought along is asked about at the end.
     val known = remember(editing, others, refresh, answers) { editing.base?.let { Permissions.missing(ctx, it, others) }.orEmpty() }
     val fresh = setup.filter { it !in known }
@@ -162,7 +163,7 @@ fun EditScreen(editing: Editing, others: List<Automation>, refresh: Int, run: Ru
     SearchForSun(editing)
 
     // The rows above the trigger. A list stays where it is when one appears above its first row, so it has to be taken there.
-    val above = listOf(heard != null, setup.isNotEmpty(), draft.trigger != null && !draft.enabled).count { it }
+    val above = listOf(heard != null, setup.isNotEmpty() || lost.isNotEmpty(), draft.trigger != null && !draft.enabled).count { it }
     LaunchedEffect(above) { if (list.firstVisibleItemIndex <= above && list.firstVisibleItemScrollOffset == 0) list.animateScrollToItem(0) }
 
     // A step that was just added, or the first card that still lacks something, comes into sight with room below it for its settings.
@@ -228,8 +229,8 @@ fun EditScreen(editing: Editing, others: List<Automation>, refresh: Int, run: Ru
         val details = remember(draft, others) { draft.details(others) }
         CompositionLocalProvider(LocalDetails provides details) { LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, contentPadding = PaddingValues(beside, 10.dp, beside, 28.dp)) {
             if (heard != null) item(key = "heard") { HeardCard(heard, events.onHintClosed, Modifier.padding(bottom = 16.dp)) }
-            if (setup.isNotEmpty()) {
-                item(key = "setup") { Box(Modifier.padding(bottom = 16.dp)) { SetupCard(setup, events.onConnections) { answers++ } } }
+            if (setup.isNotEmpty() || lost.isNotEmpty()) {
+                item(key = "setup") { Box(Modifier.padding(bottom = 16.dp)) { SetupCard(setup, lost, events.onConnections) { answers++ } } }
             }
             if (draft.trigger != null && !draft.enabled) {
                 item(key = "off") {

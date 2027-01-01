@@ -24,6 +24,7 @@ import com.tuvin.pixelautomations.model.Condition
 import com.tuvin.pixelautomations.model.Toggle
 import com.tuvin.pixelautomations.model.flatten
 import com.tuvin.pixelautomations.model.Automation
+import com.tuvin.pixelautomations.model.CalendarEvent
 import com.tuvin.pixelautomations.model.Detail
 import com.tuvin.pixelautomations.model.RunLogRow
 import com.tuvin.pixelautomations.model.RunMode
@@ -36,8 +37,10 @@ import com.tuvin.pixelautomations.outside.Outside
 import com.tuvin.pixelautomations.setup.Clock
 import com.tuvin.pixelautomations.setup.Permissions
 import com.tuvin.pixelautomations.triggers.ArriveLeaveTrigger
+import com.tuvin.pixelautomations.triggers.CalendarTrigger
 import com.tuvin.pixelautomations.triggers.NfcTrigger
 import com.tuvin.pixelautomations.triggers.TimeOfDayTrigger
+import com.tuvin.pixelautomations.triggers.moment
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -91,7 +94,7 @@ object Engine {
     /** A trigger fired for one known automation (e.g. its alarm). [details]: what its steps may use of it. */
     suspend fun onTriggered(ctx: Context, id: Long, why: String, details: Details = Details()) = inOrder {
         endWhatIsOver(ctx) // it may be over in the same minute in which it starts again
-        ctx.app.repo.get(id)?.let { if (it.enabled) fire(ctx, it, why, details) }
+        ctx.app.repo.get(id)?.let { if (it.enabled) fire(ctx, it, why, listOf(details)) }
     }
 
     /** A system event happened; fire every enabled automation whose trigger [matches] it. [details]: what its steps may use of it. */
@@ -103,14 +106,36 @@ object Engine {
             val over = Automation(g.id, trigger = g.trigger.end() ?: return@forEach)
             if (matches(over)) finish(ctx, g, why(over))
         }
-        ctx.app.repo.all().filter { it.enabled && matches(it) }.forEach { fire(ctx, it, why(it), details) }
+        ctx.app.repo.all().filter { it.enabled && matches(it) }.forEach { fire(ctx, it, why(it), listOf(details)) }
     }
 
     /** The clock has reached a time until which something is to stay. */
     suspend fun timeIsUp(ctx: Context) = inOrder { endWhatIsOver(ctx) }
 
-    /** A question that is there, and what started the automation that asks. A tap on another one has another [number]. */
-    class Asked(val number: Long, val details: Details)
+    /** It is time for something in the calendar, or something there has changed. [look]: as in [endWhatIsOver]. */
+    suspend fun calendar(ctx: Context, look: Boolean = false) = inOrder {
+        val now = System.currentTimeMillis() // the same for both, or an end between them would be nobody's
+        endWhatIsOver(ctx, look, now)
+        startWhatIsDue(ctx, now)
+    }
+
+    private suspend fun startWhatIsDue(ctx: Context, now: Long) {
+        for ((waiting, events) in CalendarTrigger.due(ctx, ctx.app.repo.all(), now).groupBy({ it.first }, { it.second })) {
+            val a = ctx.app.repo.get(waiting.id)?.takeIf { it.enabled && it.trigger == waiting.trigger } ?: continue // it may have been changed just now
+            val why = when ((waiting.trigger as Trigger.Calendar).event) {
+                CalendarEvent.BEGINS -> t("Calendar event began")
+                CalendarEvent.ENDS -> t("Calendar event ended")
+                CalendarEvent.BEFORE -> t("Before a calendar event")
+            }
+            // Of several at the same minute each has a run of its own, but there is one question for all of them. The titles only stand there, and not in the run log.
+            val those = if (a.once) events.take(1) else events
+            val says = those.joinToString(" · ") { "${it.name}, ${moment(it.begin, System.currentTimeMillis(), it.allDay, stays = true)}" }
+            fire(ctx, a, why, those.map { Details(event = it) }, says)
+        }
+    }
+
+    /** A question that is there, and what started the automation that asks, with a run for each of them. A tap on another one has another [number]. */
+    class Asked(val number: Long, val details: List<Details>)
 
     /** By the ids of the automations. */
     val asked = ConcurrentHashMap<Long, Asked>()
@@ -154,9 +179,11 @@ object Engine {
         val seen = steps.toMutableList()
         steps.forEachIndexed { i, step ->
             if (step !is Action.If) return seen to true
-            val holds = Conditions.holds(step.condition, Conditions.read(ctx, step.condition))
+            val now = Conditions.read(ctx, step.condition)
+            val holds = Conditions.holds(step.condition, now)
             val (inside, does) = settled(ctx, if (holds) step.then else step.otherwise)
-            seen[i] = if (holds) step.copy(condition = Condition.Chance(100), then = inside) else step.copy(condition = Condition.Chance(0), otherwise = inside)
+            // If the calendar couldn't be read, the run has to say so.
+            if (now.planned != null) seen[i] = if (holds) step.copy(condition = Condition.Chance(100), then = inside) else step.copy(condition = Condition.Chance(0), otherwise = inside)
             if (does) return seen to true
         }
         return seen to false
@@ -164,17 +191,19 @@ object Engine {
 
     /**
      * Someone taps Run on [a]. If it lasts until a time of day, that begins now, or its own start would find everything changed already, and
-     * nothing would go back. Other reasons are there or not, whoever taps.
+     * nothing would go back. So does an event that is in the calendar now. Other reasons are there or not, whoever taps.
      */
     private suspend fun byHand(ctx: Context, a: Automation): Details {
-        if (a.end == null) return Details()
+        val known = Details(event = (a.trigger as? Trigger.Calendar)?.let { CalendarTrigger.example(ctx, it) })
+        if (a.end == null) return known
         var held = false
         inOrder {
             endWhatIsOver(ctx, look = true)
             val saved = ctx.app.repo.get(a.id)?.takeIf { it.enabled && it.trigger == a.trigger } ?: return@inOrder
-            held = if (saved.end is Trigger.TimeOfDay) starts(ctx, saved, byHand = true)?.end != null else Afterwards.going(ctx).any { it.id == a.id && it.trigger == a.trigger }
+            val begins = saved.end is Trigger.TimeOfDay || saved.trigger is Trigger.Calendar && CalendarTrigger.going(ctx, saved.trigger) == true
+            held = if (begins) starts(ctx, saved, byHand = true)?.end != null else Afterwards.going(ctx).any { it.id == a.id && it.trigger == a.trigger }
         }
-        return if (held) Details().heldBy(a.id) else Details()
+        return if (held) known.heldBy(a.id) else known
     }
 
     private fun Details.of(a: Automation) = if (a.end == null) this else heldBy(a.id)
@@ -208,7 +237,7 @@ object Engine {
      * Puts back what no event will end any more: the automation was turned off, deleted or changed, or its time is up. With [look] also
      * what is over by the looks of the phone, but not at once, because some of that takes a moment to show.
      */
-    private suspend fun endWhatIsOver(ctx: Context, look: Boolean = false) {
+    private suspend fun endWhatIsOver(ctx: Context, look: Boolean = false, now: Long = System.currentTimeMillis()) {
         val going = Afterwards.going(ctx).ifEmpty { return }
         val all = ctx.app.repo.all()
         for (g in going) {
@@ -219,6 +248,11 @@ object Engine {
                 !a.enabled -> t("Turned off")
                 a.trigger != g.trigger || end == null -> t("Changed")
                 end is Trigger.TimeOfDay -> if (TimeOfDayTrigger.scheduleEnd(ctx, g.id, g.since, end)) null else t("Until %s", Clock.text(end.hour, end.minute))
+                g.trigger is Trigger.Calendar -> when {
+                    CalendarTrigger.going(ctx, g.trigger, now) != false -> null
+                    CalendarTrigger.allowed(ctx) -> t("Calendar event ended")
+                    else -> t("%s permission is off", Permissions.describe(Permissions.CALENDAR))
+                }
                 look && System.currentTimeMillis() - g.since > 10_000 && g.trigger.isOver(Conditions.read(ctx), Afterwards.restarted(ctx, g)) -> end.label()
                 else -> null
             }
@@ -226,25 +260,26 @@ object Engine {
         }
     }
 
-    private suspend fun fire(ctx: Context, saved: Automation, why: String, details: Details) {
+    /** [details]: there is a run for each of them. */
+    private suspend fun fire(ctx: Context, saved: Automation, why: String, details: List<Details>, says: String = why) {
         val a = starts(ctx, saved) ?: return
         Log.i(TAG, "trigger: ${a.title} ($why)")
         when (val d = RunRules.decide(a)) {
-            RunRules.Decision.AskFirst -> ask(ctx, a, why, details.of(a))
-            is RunRules.Decision.RunNow -> begin(ctx, a, why, d.notify, details)
+            RunRules.Decision.AskFirst -> ask(ctx, a, why, details.map { it.of(a) }, says)
+            is RunRules.Decision.RunNow -> details.forEach { begin(ctx, a, why, d.notify, it) }
         }
     }
 
     /**
      * Asks with a notification whether [a] may run, and [ConfirmReceiver] hears the answer. Returns what went wrong if it couldn't ask.
-     * [says]: as in [Notifications.askToRun].
+     * [says] and [hand]: as in [Notifications.askToRun].
      */
-    suspend fun ask(ctx: Context, a: Automation, why: String, details: Details = Details(), says: String = why): String? {
+    suspend fun ask(ctx: Context, a: Automation, why: String, details: List<Details> = listOf(Details()), says: String = why, hand: Boolean = false): String? {
         val failure = try {
-            val replyTo = replyTo(ctx, a, details)
+            val replyTo = replyTo(ctx, a, details.first())
             synchronized(asked) { // of two messages at once, the question must name the one that gets the reply
-                asked[a.id] = Asked(++questions, details.orElse(mapOf(Detail.REASON to why)))
-                Notifications.askToRun(ctx, a, why, replyTo, questions, says)
+                asked[a.id] = Asked(++questions, details.map { it.orElse(mapOf(Detail.REASON to why)) })
+                Notifications.askToRun(ctx, a, why, replyTo, questions, says, hand)
             }
             null
         } catch (e: Exception) {
@@ -394,10 +429,11 @@ object Engine {
                 TimeOfDayTrigger.syncAlarms(ctx, all)
                 ArriveLeaveTrigger.sync(ctx, all)
                 NfcTrigger.sync(ctx, all)
+                CalendarTrigger.sync(ctx, all)
                 synchronized(this@Engine) { AutomationService.update(ctx, needed = running > 0 || all.any { it.waits }) }
                 Outside.sync(ctx, all)
             }
-            launchCatching { inOrder { endWhatIsOver(ctx, look = true) } }
+            launchCatching { calendar(ctx, look = true) }
         }
     }
 

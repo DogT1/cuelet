@@ -59,6 +59,7 @@ Without these, time / geofence / notification triggers may fire late or not at a
 | Set Do Not Disturb | Do Not Disturb access; from Android 15, Cuelet can only end a Do Not Disturb that it turned on itself | action fails, with the reason in the run log |
 | Screen Rotation, Screen Timeout, Set Brightness | "Modify system settings" allowed | action fails, with the reason in the run log |
 | Phone Call, when it comes in or is missed | notification access, and a phone app that marks its notifications as calls, as Android asks for | nothing starts; "a call begins" and "a call ends" need neither |
+| Calendar trigger and condition, Next Event | the Calendar permission, and a calendar app that shares its events with other apps. In Google Calendar that is Settings > General > "Share Google Calendar data with other apps", in Outlook "Sync calendars" in the settings of the account | nothing starts, and what such an automation had changed goes back; an If counts the calendar as empty, and Next Event says "nothing planned". Without the permission, a step that uses Next Event fails, with the reason in the run log |
 | Headphones trigger and condition | "Nearby devices" allowed, to tell headphones from a speaker or a car | a Bluetooth speaker can count as headphones |
 | Ring Until Stopped | notifications allowed, and full-screen notifications for the page over the lock screen | without notifications it doesn't ring, and the run log says why; without full-screen notifications it rings all the same, with Stop in the notification. It stops after ten minutes, or when the phone is unlocked, if that takes a PIN, a pattern, a password, a fingerprint or a face; silent if Do Not Disturb lets no alarms through |
 | Hide Notification | notification access | action fails, with the reason in the run log |
@@ -110,6 +111,9 @@ notes above are the most likely rough edges.
 - **Calls on a Galaxy:** Samsung marks a call that rings like one that goes on. Cuelet tells them apart by the phone's sound, about
   two seconds after it began to ring, so one that you answer sooner doesn't count. Built from other developers' reports, and not
   tried on one yet.
+- **Calendars:** Cuelet reads what is stored in Android's own calendar storage, where Google Calendar, Samsung Calendar and Outlook can put
+  their events. It is tested with invented events, not with those apps. An event made on a computer counts once the phone has synced it.
+  Google Tasks, apps that keep their events to themselves, and the calendar of a separate work profile can't be read.
 - **Missed calls in chat apps** count only where the app marks them as such. Telegram, for one, reports them as a message.
 - **Put It Back Afterwards and Do Not Disturb:** a silent ringer can only go back by ending every Do Not Disturb, so a schedule that
   began meanwhile ends with it. On Android 14, which has one Do Not Disturb for all apps, the Do Not Disturb step does the same.

@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +22,7 @@ import com.tuvin.pixelautomations.setup.Permissions
 import com.tuvin.pixelautomations.setup.t
 import com.tuvin.pixelautomations.ui.ActionRow
 import com.tuvin.pixelautomations.ui.Group
+import com.tuvin.pixelautomations.ui.NoteRow
 
 /** The page of Android's settings where [permission] can be given or taken away. */
 fun openSettings(ctx: Context, permission: String) {
@@ -70,6 +72,7 @@ fun helpFor(permission: String): String? = when {
     // Since Android 15 this also holds for texts, if the app was installed from a downloaded file.
     permission == Permissions.SEND_SMS && Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM ->
         t("If Android says the app was denied access to SMS: App info › ⋮ › Allow restricted settings, then try again.")
+    permission == Permissions.CALENDAR -> t("Android gives it for all calendars on the phone at once. Cuelet only reads them.")
     permission == Permissions.SHIZUKU && !ShizukuShell.available() ->
         t("Open the Shizuku app and start it first (needed again after each reboot), then tap Allow.")
     else -> null
@@ -77,13 +80,13 @@ fun helpFor(permission: String): String? = when {
 
 /** What an automation still needs from the phone, one row for each: a tap asks for it. */
 @Composable
-fun SetupCard(missing: List<String>, onConnections: () -> Unit, onAnswer: () -> Unit) {
+fun SetupCard(missing: List<String>, lost: List<String>, onConnections: () -> Unit, onAnswer: () -> Unit) {
     val allow = rememberAllow(onAnswer)
     // An address or a token is typed in the app itself: there is nothing to allow.
     val here = missing.all(Permissions::isInApp)
     Group(
         title = t("Needs setup"),
-        note = if (here) t("Tap to set it up. Until then it can't do its job.") else t("Tap to allow. Until then it can't do its job."),
+        note = if (missing.isEmpty()) null else if (here) t("Tap to set it up. Until then it can't do its job.") else t("Tap to allow. Until then it can't do its job."),
     ) {
         missing.forEach { permission ->
             ActionRow(Permissions.describe(permission), Icons.Rounded.ErrorOutline, helpFor(permission)) {
@@ -96,5 +99,6 @@ fun SetupCard(missing: List<String>, onConnections: () -> Unit, onAnswer: () -> 
                 }
             }
         }
+        if (lost.isNotEmpty()) NoteRow(t("“%s” isn't on this phone.", lost.joinToString()), color = MaterialTheme.colorScheme.error)
     }
 }

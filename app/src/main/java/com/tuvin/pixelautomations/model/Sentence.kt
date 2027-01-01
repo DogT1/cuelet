@@ -9,7 +9,7 @@ enum class Slot(val label: String) {
     // Triggers
     EVENT("Event"), TIME("Time"), DAYS("Repeat"), BEFORE("When"), PLACE("Place"), DESTINATION("Destination"),
     HOURS("Time Range"), LEVEL("Level"), DEVICE("Device"), NETWORK("Network"), SENDER("Sender"), WORDS("Words"),
-    APPS("App"), TAG("NFC tag"), WORKOUT("Workout type"),
+    APPS("App"), TAG("NFC tag"), WORKOUT("Workout type"), CALENDARS("Calendars"),
 
     // Actions and conditions
     TEXT("Text"), URL("Web address"), METHOD("Method"), SERVICE("Service"), ENTITY("Entity"), STREAM("Sound"), MODE("Mode"),

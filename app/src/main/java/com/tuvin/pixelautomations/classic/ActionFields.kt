@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.tuvin.pixelautomations.editor.about
 import com.tuvin.pixelautomations.editor.address
 import com.tuvin.pixelautomations.editor.currentNetwork
 import com.tuvin.pixelautomations.editor.options
@@ -204,6 +205,7 @@ fun ConditionFields(c: Condition, seen: MutableMap<KClass<out Condition>, Condit
             OneApp(c.app) { onChange(c.copy(app = it)) }
             Small(t("Needs the App-trigger accessibility service on."))
         }
+        is Condition.InCalendar -> Events(c.which, { about(c) }, asks = true) { onChange(c.copy(which = it)) }
         else -> {}
     }
 }

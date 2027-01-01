@@ -13,12 +13,15 @@ import com.tuvin.pixelautomations.actions.ShizukuShell
 import com.tuvin.pixelautomations.model.Action
 import com.tuvin.pixelautomations.model.Automation
 import com.tuvin.pixelautomations.model.Condition
+import com.tuvin.pixelautomations.model.Detail
 import com.tuvin.pixelautomations.model.RingerMode
 import com.tuvin.pixelautomations.model.RunMode
 import com.tuvin.pixelautomations.model.SendMode
 import com.tuvin.pixelautomations.model.SendVia
 import com.tuvin.pixelautomations.model.Trigger
 import com.tuvin.pixelautomations.model.VolumeStream
+import com.tuvin.pixelautomations.model.details
+import com.tuvin.pixelautomations.model.calendars
 import com.tuvin.pixelautomations.model.everyStep
 import com.tuvin.pixelautomations.model.flatten
 
@@ -30,6 +33,8 @@ object Permissions {
     const val CAMERA = Manifest.permission.CAMERA
     const val RECORD_AUDIO = Manifest.permission.RECORD_AUDIO
     const val SEND_SMS = Manifest.permission.SEND_SMS
+    /** Android has no permission for only one of the calendars, or for less than their events. */
+    const val CALENDAR = Manifest.permission.READ_CALENDAR
     const val POST_NOTIFICATIONS = Manifest.permission.POST_NOTIFICATIONS
     /** Not a runtime permission: switched on in Settings › Notification read, reply & control. */
     const val NOTIFICATION_ACCESS = "special:notification_access"
@@ -45,17 +50,21 @@ object Permissions {
     const val HOME_ASSISTANT = "special:home_assistant"
     /** Battery optimisation exemption, so triggers fire on time in the background. */
     const val BATTERY = "special:battery"
+    /** A chosen calendar that isn't on this phone, with its name behind this. There is nothing to allow: another one has to be chosen. */
+    private const val LOST_CALENDAR = "lost_calendar:"
 
     /** Every permission the app can use, for the Settings checklist (ordered most-to-least foundational). */
     fun all(): List<String> = listOf(
         NOTIFICATION_ACCESS, ACCESSIBILITY, POST_NOTIFICATIONS,
         FINE_LOCATION, BACKGROUND_LOCATION, NEARBY,
-        CAMERA, RECORD_AUDIO, SEND_SMS,
+        CAMERA, RECORD_AUDIO, SEND_SMS, CALENDAR,
         DND_ACCESS, WRITE_SETTINGS,
         SHIZUKU, HOME_ASSISTANT, BATTERY,
     )
 
-    fun needed(a: Action): List<String> = when (a) {
+    fun needed(a: Action): List<String> = if (Detail.NEXT_EVENT in a.details()) forItself(a) + CALENDAR else forItself(a)
+
+    private fun forItself(a: Action): List<String> = when (a) {
         is Action.SetDnd -> listOf(DND_ACCESS)
         // Silent is a kind of Do Not Disturb to Android. Vibrate isn't, and any app may switch to it.
         is Action.SetRinger -> if (a.mode == RingerMode.VIBRATE) emptyList() else listOf(DND_ACCESS)
@@ -85,6 +94,7 @@ object Permissions {
         // Headphones: without it a car or a speaker counts as some, and private messages would be read out there.
         is Condition.BluetoothConnected, is Condition.Headphones -> listOf(NEARBY)
         is Condition.AppInFront -> listOf(ACCESSIBILITY)
+        is Condition.InCalendar -> listOf(CALENDAR)
         else -> emptyList()
     }
 
@@ -121,12 +131,19 @@ object Permissions {
     fun missing(ctx: Context, a: Automation, all: List<Automation>): List<String> =
         needed(a, all, granted(ctx, ACCESSIBILITY)).filterNot { granted(ctx, it) }
 
-    /** The same for all of them at once, by their ids: Android is asked only once for each permission. */
-    fun missing(ctx: Context, all: List<Automation>): Map<Long, List<String>> {
+    /**
+     * The same for all of them at once, by their ids: Android is asked only once for each permission. [calendars]: the names of those on the
+     * phone, if somebody knows them.
+     */
+    fun missing(ctx: Context, all: List<Automation>, calendars: Set<String>? = null): Map<Long, List<String>> {
         val answers = mutableMapOf<String, Boolean>()
         fun has(permission: String) = answers.getOrPut(permission) { granted(ctx, permission) }
-        return all.associate { a -> a.id to needed(a, all, has(ACCESSIBILITY)).filterNot(::has) }
+        return all.associate { a -> a.id to needed(a, all, has(ACCESSIBILITY)).filterNot(::has) + lost(a, all, calendars).map { LOST_CALENDAR + it } }
     }
+
+    /** Which of the calendars that [a] was made for, with the automations it runs, aren't among those [there]. None, as long as nobody knows them. */
+    fun lost(a: Automation, all: List<Automation>, there: Set<String>?): List<String> =
+        if (there == null) emptyList() else a.calendars(all).map { it.name }.distinct().filter { it !in there }
 
     /**
      * Whether [actions], with the automations they run, use the camera and the microphone. Stops at a Choose from Menu:
@@ -185,6 +202,7 @@ object Permissions {
         // Anyone may know that there is a call, but only the notification says that one rings, and whose it is.
         is Trigger.Call -> if (t.event.named) listOf(NOTIFICATION_ACCESS) else emptyList()
         is Trigger.App -> listOf(ACCESSIBILITY)
+        is Trigger.Calendar -> listOf(CALENDAR)
         else -> emptyList()
     }
 
@@ -220,12 +238,14 @@ object Permissions {
         else -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${ctx.packageName}"))
     }
 
-    fun describe(permission: String): String = t(describeEnglish(permission))
+    fun describe(permission: String): String =
+        if (permission.startsWith(LOST_CALENDAR)) t("Calendar “%s”", permission.removePrefix(LOST_CALENDAR)) else t(describeEnglish(permission))
 
     private fun describeEnglish(permission: String): String = when (permission) {
         CAMERA -> "Camera"
         RECORD_AUDIO -> "Microphone"
         SEND_SMS -> "Send SMS"
+        CALENDAR -> "Calendar"
         POST_NOTIFICATIONS -> "Show notifications"
         BATTERY -> "Unrestricted battery"
         NEARBY -> "Nearby devices"

@@ -47,6 +47,7 @@ import com.tuvin.pixelautomations.editor.details
 import com.tuvin.pixelautomations.editor.gallery
 import com.tuvin.pixelautomations.editor.gaps
 import com.tuvin.pixelautomations.editor.helpFor
+import com.tuvin.pixelautomations.editor.lostCalendars
 import com.tuvin.pixelautomations.editor.onceNote
 import com.tuvin.pixelautomations.editor.rememberAllow
 import com.tuvin.pixelautomations.editor.runners
@@ -82,6 +83,7 @@ fun EditScreen(
     val red = if (editing.strict) gaps.groupBy({ it.at }, { it.text }) else emptyMap()
     var answers by remember { mutableIntStateOf(0) }
     val setup = remember(draft, others, refresh, answers) { Permissions.missing(ctx, draft.build(), others) }
+    val lost = lostCalendars(remember(draft) { draft.build() }, others, refresh)
     var asking by rememberSaveable { mutableStateOf<Asking?>(null) }
     SearchForSun(editing)
 
@@ -158,7 +160,7 @@ fun EditScreen(
             red[emptyList()]?.forEach { Wrong(it) }
             TriggerFields(trigger, editing.triggers, draft.once, editing.sun) { editing.edit { copy(trigger = it) } }
         }
-        if (setup.isNotEmpty()) SetupCard(setup, onConnections) { answers++ }
+        if (setup.isNotEmpty() || lost.isNotEmpty()) SetupCard(setup, lost, onConnections) { answers++ }
         Section(t("Do")) {
             if (draft.actions.isEmpty()) red[listOf(0)]?.forEach { Wrong(it) }
             val groups = remember(I18n.setting) { actionGroups() }
@@ -245,13 +247,13 @@ fun EditScreen(
 
 /** What the automation still needs from the phone, and where to find what Android hides well. */
 @Composable
-private fun SetupCard(missing: List<String>, onConnections: () -> Unit, onAnswer: () -> Unit) =
+private fun SetupCard(missing: List<String>, lost: List<String>, onConnections: () -> Unit, onAnswer: () -> Unit) =
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.errorContainer)) {
         val allow = rememberAllow(onAnswer)
         val android = missing.filterNot(Permissions::isInApp)
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
-            Text(t("Needs setup: %s", missing.joinToString { Permissions.describe(it) }), style = MaterialTheme.typography.titleSmall)
+            Text(t("Needs setup: %s", (missing.map(Permissions::describe) + lost.map { t("Calendar “%s”", it) }).joinToString()), style = MaterialTheme.typography.titleSmall)
             missing.mapNotNull(::helpFor).forEach { Small(it) }
-            OutlinedButton({ if (android.isEmpty()) onConnections() else allow(android) }) { Text(if (android.isEmpty()) t("Set Up") else t("Allow")) }
+            if (missing.isNotEmpty()) OutlinedButton({ if (android.isEmpty()) onConnections() else allow(android) }) { Text(if (android.isEmpty()) t("Set Up") else t("Allow")) }
         }
     }

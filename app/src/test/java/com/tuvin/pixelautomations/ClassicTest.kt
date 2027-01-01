@@ -1,5 +1,7 @@
 package com.tuvin.pixelautomations
 
+import java.time.LocalDate
+import java.time.ZoneOffset
 import android.Manifest
 import android.content.ClipboardManager
 import android.content.ComponentName
@@ -37,8 +39,11 @@ import com.tuvin.pixelautomations.model.AppRef
 import com.tuvin.pixelautomations.model.Apps
 import com.tuvin.pixelautomations.model.Automation
 import com.tuvin.pixelautomations.model.BtDevice
+import com.tuvin.pixelautomations.model.CalendarDay
+import com.tuvin.pixelautomations.model.CalendarRef
 import com.tuvin.pixelautomations.model.Condition
 import com.tuvin.pixelautomations.model.Detail
+import com.tuvin.pixelautomations.model.EventFilter
 import com.tuvin.pixelautomations.model.MenuOption
 import com.tuvin.pixelautomations.model.Place
 import com.tuvin.pixelautomations.model.RunMode
@@ -896,4 +901,181 @@ class ClassicTest : Touches() {
 
     @Test fun aDetailIsInsertedInTheClassicDesign() = insertsADetail(classic = true)
     @Test fun aDetailIsInsertedInTheNewDesign() = insertsADetail(classic = false)
+
+    private val hour = 3_600_000L
+
+    /** Invented events: a dentist in two hours, a piano lesson in four, and a day off that lasts all day. */
+    private fun fillCalendars() {
+        val now = System.currentTimeMillis()
+        val tomorrow = LocalDate.now().plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        FakeCalendar.event(1, "Dentist", now + 2 * hour, now + 3 * hour)
+        FakeCalendar.event(2, "Piano lesson", now + 4 * hour, now + 5 * hour, calendar = FakeCalendar.FAMILY)
+        FakeCalendar.event(3, "Vacation", tomorrow, tomorrow + 24 * hour, allDay = true)
+    }
+
+    private fun next(title: String) = soon("$title comes next") { read().any { it.startsWith("Next: ") && it.endsWith(title) } }
+
+    /** Someone answers Android's question, or changes something in its settings, and comes back. */
+    private fun comeBack() {
+        activity.windowFocusChanged(false)
+        pass(100)
+        activity.windowFocusChanged(true)
+    }
+
+    /** Whatever is chosen, the page says at once what would start it. */
+    private fun choosesEvents(classic: Boolean) {
+        FakeCalendar.install(allowed = false)
+        fillCalendars()
+        start(classic = classic)
+        model.new(Trigger.Calendar())
+        fun which() = (draft.trigger as Trigger.Calendar).which
+        soon("the question for the permission") { shows("Allow Calendar to see which event comes next.") }
+        FakeCalendar.allow(true)
+        comeBack()
+        next("Dentist")
+
+        type("Title or place contains", "piano")
+        next("Piano lesson")
+        type("Title or place contains", "vacation")
+        soon("why it doesn't count") { shows("“Vacation” lasts all day or is marked as free, so it doesn't count.") }
+        tap("All-day and free events")
+        next("Vacation")
+        assertEquals(EventFilter("vacation", allDay = true), which())
+        tap("All-day and free events")
+        type("Title or place contains", "")
+        assertEquals(EventFilter(), which())
+
+        if (!classic) tap("Calendars")
+        soon("the calendars") { shows("Family") && shows("Holidays") }
+        tap("Family")
+        assertEquals(listOf("Family"), which().calendars.map { it.name })
+        if (!classic) tap("Done")
+        next("Piano lesson")
+        if (!classic) tap("Calendars")
+        tap("Holidays")
+        tap("Family")
+        assertEquals(listOf("Holidays"), which().calendars.map { it.name })
+        if (!classic) tap("Done")
+        soon("nothing") { findsNothing() && !shows("All-day and free events") }
+
+        FakeCalendar.broken = true
+        comeBack()
+        soon("that it can't look") { shows("Couldn't read the calendar") }
+        assertEquals(listOf("Holidays"), which().calendars.map { it.name })
+    }
+
+    @Test fun eventsAreChosenInTheClassicDesign() = choosesEvents(classic = true)
+    @Test fun eventsAreChosenInTheNewDesign() = choosesEvents(classic = false)
+
+    /** “Is there a Vacation today?” is about a day that is marked so, which no event with hours is. */
+    private fun asksTheCalendar(classic: Boolean) {
+        FakeCalendar.install()
+        fillCalendars()
+        start(classic = classic)
+        model.new(null)
+        model.editing!!.run { unfold(add(listOf(0), Action.If(Condition.InCalendar(CalendarDay.TOMORROW), listOf(Action.Vibrate())))) }
+        fun asked() = (draft.actions.single() as Action.If).condition as Condition.InCalendar
+        fun says(title: String) = soon("$title is what it asks about") { read().any { it.endsWith(title) && (it.startsWith("Next: ") || it.startsWith("Tomorrow: ")) } }
+        says("Dentist")
+        type("Title or place contains", "Vacation")
+        soon("the day") { shows("Tomorrow: Vacation") }
+        assertEquals(EventFilter("Vacation", allDay = true), asked().which)
+        type("Title or place contains", "")
+        says("Dentist")
+        assertEquals(Condition.InCalendar(CalendarDay.TOMORROW), asked())
+        // From the first tap on it, the switch is the owner's.
+        tap("All-day and free events")
+        type("Title or place contains", "Vac")
+        type("Title or place contains", "")
+        assertEquals(EventFilter(allDay = true), asked().which)
+        tap("All-day and free events")
+        type("Title or place contains", "Vac")
+        assertEquals(EventFilter("Vac"), asked().which)
+    }
+
+    @Test fun anIfAsksTheCalendarInTheClassicDesign() = asksTheCalendar(classic = true)
+    @Test fun anIfAsksTheCalendarInTheNewDesign() = asksTheCalendar(classic = false)
+
+    /** The line that says so also says where to look, and nothing else on the page says it once more. */
+    private fun findsNothing() = read().filter { "Is one missing?" in it }.let { it.size == 1 && it.single().startsWith("Nothing in the next 7 days. ") }
+
+    /** Someone goes to the calendar app while the list of calendars is open, and comes back. */
+    @Test fun theOpenListSeesWhatWasChangedOutside() {
+        FakeCalendar.install()
+        start(classic = false)
+        model.new(Trigger.Calendar())
+        soon("the card") { findsNothing() }
+        tap("Calendars")
+        soon("the calendars") { shows("Family") && read().none { it.endsWith("Dentist") } }
+        FakeCalendar.calendar(9, "Choir")
+        soon("the new one, without leaving the page") { shows("Choir") }
+        activity.pause()
+        fillCalendars()
+        activity.resume()
+        next("Dentist")
+    }
+
+    private fun missesACalendar(classic: Boolean) {
+        FakeCalendar.install()
+        start(Automation(name = "Choir practice", trigger = Trigger.Calendar(which = EventFilter(calendars = listOf(CalendarRef(9, "Choir")))), actions = listOf(Action.Vibrate())), classic = classic)
+        soon("what it needs") { read().any { "Calendar “Choir”" in it } }
+    }
+
+    @Test fun aLostCalendarIsMissedInTheClassicDesign() = missesACalendar(classic = true)
+    @Test fun aLostCalendarIsMissedInTheNewDesign() = missesACalendar(classic = false)
+
+    /** The next sync brings it, and the app is still open. */
+    private fun findsTheCalendarAgain(classic: Boolean) {
+        missesACalendar(classic)
+        FakeCalendar.calendar(9, "Choir")
+        soon("it is there again") { read().none { "Calendar “Choir”" in it } }
+    }
+
+    @Test fun aCalendarThatIsBackIsSeenInTheClassicDesign() = findsTheCalendarAgain(classic = true)
+    @Test fun aCalendarThatIsBackIsSeenInTheNewDesign() = findsTheCalendarAgain(classic = false)
+
+    /** The page says what the list means, also if it is the shortcut that this one runs that misses a calendar. */
+    private fun saysWhichCalendarIsGone(classic: Boolean) {
+        FakeCalendar.install()
+        val choir = Condition.InCalendar(which = EventFilter(calendars = listOf(CalendarRef(9, "Choir"))))
+        start(
+            Automation(1, "Quiet choir", trigger = Trigger.Manual, actions = listOf(Action.If(choir, listOf(Action.Vibrate())))),
+            Automation(2, "Runs it", trigger = Trigger.Manual, actions = listOf(Action.RunAutomation(1, "Quiet choir"))), classic = classic,
+        )
+        saved().forEach { a ->
+            model.edit(a)
+            soon("what ${a.name} lacks") { shows(if (classic) "Needs setup: Calendar “Choir”" else "“Choir” isn't on this phone.") }
+            assertFalse(shows("Allow"), "there is nothing to allow")
+            back()
+            soon("the list") { model.editing == null }
+        }
+    }
+
+    @Test fun thePageSaysWhichCalendarIsGoneInTheClassicDesign() = saysWhichCalendarIsGone(classic = true)
+    @Test fun thePageSaysWhichCalendarIsGoneInTheNewDesign() = saysWhichCalendarIsGone(classic = false)
+
+    private fun hasNoCalendars(classic: Boolean) {
+        FakeCalendar.install()
+        FakeCalendar.none()
+        start(classic = classic)
+        model.new(Trigger.Calendar())
+        soon("where to look") { read().any { it.startsWith("There are no calendars on this phone.") } }
+        assertEquals(1, read().count { "Is one missing?" in it }, "${read()}")
+    }
+
+    /** There are calendars, but the one with the events may not be among them. */
+    private fun findsNoEvents(classic: Boolean) {
+        FakeCalendar.install()
+        start(classic = classic)
+        model.new(Trigger.Calendar())
+        soon("where to look") { findsNothing() }
+        model.new(null)
+        model.editing!!.run { unfold(add(listOf(0), Action.If(Condition.InCalendar(), listOf(Action.Vibrate())))) }
+        soon("where an If looks") { findsNothing() }
+    }
+
+    @Test fun aPhoneWithoutEventsInTheClassicDesign() = findsNoEvents(classic = true)
+    @Test fun aPhoneWithoutEventsInTheNewDesign() = findsNoEvents(classic = false)
+    @Test fun aPhoneWithoutCalendarsInTheClassicDesign() = hasNoCalendars(classic = true)
+    @Test fun aPhoneWithoutCalendarsInTheNewDesign() = hasNoCalendars(classic = false)
 }

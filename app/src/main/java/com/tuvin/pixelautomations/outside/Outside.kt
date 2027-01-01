@@ -14,11 +14,13 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.setValue
 import com.tuvin.pixelautomations.app
 import com.tuvin.pixelautomations.car.forTheCar
+import com.tuvin.pixelautomations.editor.currentNames
 import com.tuvin.pixelautomations.editor.look
 import com.tuvin.pixelautomations.editor.picture
 import com.tuvin.pixelautomations.editor.signature
 import com.tuvin.pixelautomations.editor.symbol
 import com.tuvin.pixelautomations.editor.withCurrentNames
+import com.tuvin.pixelautomations.editor.withNames
 import com.tuvin.pixelautomations.engine.Engine
 import com.tuvin.pixelautomations.engine.TAG
 import com.tuvin.pixelautomations.model.Automation
@@ -27,6 +29,7 @@ import com.tuvin.pixelautomations.model.sends
 import com.tuvin.pixelautomations.setup.bare
 import com.tuvin.pixelautomations.setup.t
 import kotlin.math.roundToInt
+import kotlinx.coroutines.runBlocking
 
 /**
  * What runs a shortcut without opening the app: icons on the home screen, the list that comes with a long press on Cuelet's own icon,
@@ -65,10 +68,10 @@ object Outside {
         val all = ctx.app.repo.all().withCurrentNames()
         val a = all.firstOrNull { it.id == id } ?: return t("This one isn't in the list any more.")
         if (id !in Engine.runs) {
-            if (a.sends(all)) return Engine.ask(ctx, a, why, says = t("It sends a message without asking again."))
+            if (a.sends(all)) return Engine.ask(ctx, a, why, says = t("It sends a message without asking again."), hand = true)
             Engine.launchRun(ctx, id) { Engine.run(ctx, a, why, notify = false, tapped = true) }
         }
-        return t("Running “%s”…", name(a))
+        return t("Running “%s”…", name(a.clean(all)))
     }
 
     // ---- Icons ----
@@ -82,7 +85,7 @@ object Outside {
     /** The home screen asks whether it may put the icon there, and where. */
     fun pin(ctx: Context, a: Automation) {
         manager(ctx).enableShortcuts(listOf("${a.id}")) // it may have been deleted and brought back just now
-        manager(ctx).requestPinShortcut(icon(ctx, a), null)
+        manager(ctx).requestPinShortcut(icon(ctx, a.clean(runBlocking { ctx.app.repo.all() })), null)
     }
 
     private fun manager(ctx: Context) = ctx.getSystemService(ShortcutManager::class.java)
@@ -96,6 +99,9 @@ object Outside {
 
     /** As in the car, others may read along here, and the home screen keeps the name for itself. */
     private fun name(a: Automation) = a.forTheCar().title.bare()
+
+    /** The shortcut that it runs is called by a name that others may read, too. The app's own pages call it by its calendars as well. */
+    private fun Automation.clean(all: List<Automation>) = withNames(all.currentNames { it.forTheCar().title })
 
     // ---- The tile ----
 
@@ -127,7 +133,7 @@ object Outside {
     fun addTile(ctx: Context, a: Automation) {
         val before = tile
         choose(ctx, a.id)
-        val face = face(a)
+        val face = face(a.clean(runBlocking { ctx.app.repo.all() }))
         ctx.getSystemService(StatusBarManager::class.java).requestAddTileService(service(ctx), face.name, face.icon, ctx.mainExecutor) { answer ->
             when {
                 answer == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> {}
